@@ -73,14 +73,18 @@ func (s *Server) showCarry(w http.ResponseWriter, r *http.Request, status int, r
 		}
 	}
 	var others []neighbour
+	var home neighbour // where the runner came from, to take something back
 	for _, n := range s.net.list() {
 		if n.Trust != blocked {
 			others = append(others, n)
+			if rc != nil && n.Key != "" && n.Code == rc.Code {
+				home = n
+			}
 		}
 	}
 	s.render(w, r, status, "carry", "Carry updates", "carry", map[string]any{
-		"Code": s.ownCode(), "Key": s.net.id.Key, "Outposts": others, "Files": s.carryFiles(), "Program": size, "Tools": tools, "Version": s.opt.Version,
-		"Receipt": rc, "Error": problem, "Pictures": s.imageUse(),
+		"Code": s.ownCode(), "Outposts": others, "Files": s.carryFiles(), "Program": size, "Tools": tools, "Version": s.opt.Version,
+		"Receipt": rc, "Home": home, "Error": problem, "Pictures": s.imageUse(),
 	})
 }
 
@@ -170,12 +174,6 @@ func (s *Server) carryDrop(w http.ResponseWriter, r *http.Request) {
 func sentence(err error) string {
 	t := err.Error()
 	return strings.TrimSuffix(strings.ToUpper(t[:1])+t[1:], ".")
-}
-
-// carryReceive is opened by another outpost's app, which then hands over its
-// parcel. See the end of app.js.
-func (s *Server) carryReceive(w http.ResponseWriter, r *http.Request) {
-	s.render(w, r, 200, "receive", "Hand over a parcel", "carry", map[string]any{"Code": s.ownCode(), "Key": s.net.id.Key})
 }
 
 func (s *Server) apiParcelDrop(w http.ResponseWriter, r *http.Request) {

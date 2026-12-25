@@ -4,7 +4,7 @@
 {{template "byline" $p}}
 <div class="prose">{{$p.HTML}}</div>
 {{if $p.Signed}}<p class="meta">Signed {{date $p.SignedAt}}. <a href="/signed/{{$p.ID}}">Signed original</a></p>{{end}}
-{{template "prov" $p.Prov}}</div>
+{{template "source" $p.Prov}}</div>
 {{template "own" $d.Access}}
 {{if $v.Operator}}{{template "moderate" args $p $v.Here}}{{end}}
 <section><h2>Replies</h2>

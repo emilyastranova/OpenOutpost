@@ -572,7 +572,6 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("GET /carry", s.carryPage)
 	m.HandleFunc("POST /carry", s.carryDrop)
 	m.HandleFunc("GET /carry/parcel", s.carryParcel)
-	m.HandleFunc("GET /carry/receive", s.carryReceive)
 	m.HandleFunc("GET /operator/outposts", s.requireOperator(s.outpostsPage))
 	m.HandleFunc("POST /operator/outposts", s.requireOperator(s.outpostsSave))
 

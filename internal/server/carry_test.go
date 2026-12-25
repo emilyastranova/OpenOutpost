@@ -3,12 +3,15 @@ package server
 import (
 	"bytes"
 	"encoding/json"
+	"html"
 	"image"
 	"image/png"
 	"io"
+	"mime/multipart"
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -130,6 +133,8 @@ func TestCarrying(t *testing.T) {
 		t.Fatalf("%+v %s", rc, e)
 	}
 	_, body := c.do("GET", "/board/"+post.ID, "", "")
+	// A note is folded away, unless it is a warning.
+	has(t, body, `<details class="source" open>`)
 	if !strings.Contains(body, "Says it is from Alder") || !strings.Contains(body, "Passed on by Birch") {
 		t.Error("the way it came is not shown")
 	}
@@ -308,7 +313,7 @@ func TestPlannedUpdates(t *testing.T) {
 func TestOutpostPages(t *testing.T) {
 	a, b := start(t).named("Alder"), start(t).named("Birch")
 	a.add(store.Record{Kind: "post", Title: "Hello", Author: "Ana"})
-	for _, p := range []string{"/carry", "/carry/receive", "/bulletins", "/api/v1/outposts"} {
+	for _, p := range []string{"/carry", "/bulletins", "/api/v1/outposts"} {
 		if r, body := a.do("GET", p, "", ""); r.StatusCode != 200 || !strings.Contains(body, a.s.ownCode()) && p != "/bulletins" {
 			t.Error(p, r.StatusCode)
 		}
@@ -360,4 +365,44 @@ func TestVersionIn(t *testing.T) {
 			t.Errorf("%s: %s", name, got)
 		}
 	}
+}
+
+// A runner hands over a file on the page and is offered one for the way back.
+func TestCarryRoundTrip(t *testing.T) {
+	a, b := start(t).named("Alder"), start(t).named("Birch")
+	a.add(store.Record{Kind: "post", Title: "Hello", Author: "Ana"})
+	b.add(store.Record{Kind: "post", Title: "And back", Author: "Bo"})
+	hand := func(to *site, parcel []byte) string {
+		var form bytes.Buffer
+		m := multipart.NewWriter(&form)
+		m.WriteField("runner", "Ada")
+		f, _ := m.CreateFormFile("parcel", "alder (1).parcel")
+		f.Write(parcel)
+		m.Close()
+		r, page := to.do("POST", "/carry", m.FormDataContentType(), form.String())
+		if r.StatusCode != 200 {
+			t.Fatal(r.StatusCode)
+		}
+		return page
+	}
+	hasNot(t, b.get("/carry"), "Take a parcel back")
+	page := hand(b, a.parcel(""))
+	has(t, page, "Parcel received from Alder", "Take a parcel back to Alder")
+	link := regexp.MustCompile(`/carry/parcel\?[^"]+`).FindString(page)
+	r, back := b.do("GET", html.UnescapeString(link), "", "")
+	if r.StatusCode != 200 || !strings.HasSuffix(r.Header.Get("Content-Disposition"), `.parcel"`) {
+		t.Fatal(link, r.StatusCode)
+	}
+	has(t, hand(a, []byte(back)), "Parcel received from Birch", "1 waiting")
+}
+
+func TestSourceNote(t *testing.T) {
+	a, b := start(t).named("Alder"), start(t).named("Birch")
+	p := a.add(store.Record{Kind: "post", Title: "Hello", Author: "Ana"})
+	b.trust(a)
+	b.drop(a.parcel(""))
+	for _, x := range []*site{a, b} {
+		has(t, x.get("/board/"+p.ID), `<details class="source"><summary>`, "Community contribution")
+	}
+	has(t, b.get("/board/"+p.ID), "from Alder</span>")
 }

@@ -3,7 +3,7 @@
 <div class="sheet"><h1>{{$p.Title}}</h1>{{template "byline" $p}}
 {{if $p.Expired}}<p class="notice">This ended {{date $p.Expires}}.</p>{{else if $p.Expires}}<p>Until {{date $p.Expires}}</p>{{end}}
 <p class="coords">{{$p.Lat}}, {{$p.Lon}}</p><p><a class="button" href="/maps#at={{$p.Lat}},{{$p.Lon}}">Show on the map</a> <a class="button" href="{{$p.GeoLink}}">Open in a map app</a>{{if $d.Access.May}} <a class="button" href="/maps/place/{{$d.Root}}?edit=1">Change</a>{{end}}</p>
-<div class="prose">{{$p.HTML}}</div>{{template "prov" $p.Prov}}</div>
+<div class="prose">{{$p.HTML}}</div>{{template "source" $p.Prov}}</div>
 <div class="after"><p><button type="button" data-save hidden>Save for offline</button> <span data-save-status role="status"></span></p>
 {{if gt (len $d.Revs) 1}}<h2>Earlier versions</h2><ul class="list">{{range $d.Revs}}{{if ne .ID $p.ID}}<li class="item"><strong>{{.Title}}</strong>, {{.Lat}}, {{.Lon}}<p class="meta">{{.Author}}, {{date .Time}} {{template "tag" .Prov}}</p></li>{{end}}{{end}}</ul>{{end}}
 {{template "own" $d.Access}}

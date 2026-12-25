@@ -4,11 +4,11 @@ When there is no network between outposts, people walk the news from one to the 
 
 ## For runners
 
-1. **Pick up.** Open **Carry updates** at the first outpost, at the foot of every page. Say where you are going if it is in the list, since the parcel is then smaller. Press **Carry it in this app** or **Download the parcel**.
-2. **Drop off.** At the next outpost, join its Wi-Fi.
-   - From the app: open it, go to **Carry updates**, type the outpost's address and press **Hand it over**.
-   - With the file: open the other outpost's own **Carry updates** page and upload it. A USB stick works as well.
-3. **Bring one back.** The outpost offers you a parcel for home. The app hands it in by itself the next time you open it there.
+1. **Pick up.** Open **Carry updates** at the first outpost, at the foot of every page. Say where you are going if it is in the list, since the parcel is then smaller. Press **Download the parcel**. On a phone, the file goes to your downloads. You can also put it on a USB stick.
+2. **Drop off.** At the next outpost, join its Wi-Fi and open its own **Carry updates** page. Under **Drop off**, choose the file and press **Hand it over**.
+3. **Bring one back.** The page then offers a parcel for the outpost you came from. Take it along and drop it off there in the same way.
+
+The app does not carry parcels, because a phone keeps the app of each outpost apart. What one saves, the other cannot open.
 
 You cannot spoil a parcel. If a single letter in it changes, the outpost refuses it and says so. It is safe to deliver the same parcel twice, to deliver parcels out of order, and to have several runners on the same route.
 

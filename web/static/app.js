@@ -12,9 +12,11 @@
   // site. So everything kept here is filed under the outpost it belongs to.
   // Only what is about the person or the device is shared.
   var me = doc.body.getAttribute("data-outpost") || "", hide = doc.body.getAttribute("data-hide") || "";
-  var SHARED = /^(carrying|lastoutpost|mapstyle|field\.author|outposts|here|moved|first)$/;
+  var SHARED = /^(mapstyle|field\.author|outposts|here|moved|first)$/;
   function named(k, id) { return SHARED.test(k) || !me ? k : (id || me) + ":" + k; }
   function load(k, d, id) { try { var v = JSON.parse(localStorage.getItem(named(k, id))); return v === null ? d : v; } catch (e) { return d; } }
+  // An earlier version carried parcels in the app. The worker drops their files.
+  ["carrying", "lastoutpost"].forEach(function (k) { try { localStorage.removeItem(k); } catch (e) {} });
   function keep(k, v) { try { localStorage.setItem(named(k), JSON.stringify(v)); return true; } catch (e) { return false; } }
   // Versions before this one did not file anything. What they left belongs to
   // the first outpost seen since.
@@ -363,7 +365,6 @@
     clearTimeout(slow); range("in"); arrive();
     flush();
     autoSync();
-    return r.json().then(function (a) { handIn(a.key); });
   }).catch(function () {
     clearTimeout(slow); range("out");
     if (doc.querySelector("[data-packs]") && location.pathname !== "/offline") {
@@ -584,23 +585,6 @@
       keep("basics", Date.now()); worker.then(function () { return store.cache("saved"); }).then(basics).catch(function () {});
     }
     if (can && Object.keys(rulesNow().packs).length && Date.now() - load("synced", 0) > 2 * 60 * 1000) sync(function () {}).catch(function () {});
-  }
-
-  // Parcels brought back from other outposts are handed in without asking.
-  function handIn(key) {
-    if (!can) return;
-    var held = load("carrying", []).filter(function (p) { return p.key && p.key !== key; });
-    held.reduce(function (done, p) {
-      return done.then(function () { return caches.match("/carry/held/" + p.id); }).then(function (r) { return r ? r.blob() : null; }).then(function (b) {
-        if (b) return ask("/api/v1/parcels?runner=" + encodeURIComponent(load("field.author", "")), { method: "POST", body: b }).then(function (r) { return r.status === 429 || r.status >= 500 ? null : r.json(); });
-        return {};
-      }).then(function (a) {
-        if (!a) return;
-        keep("carrying", load("carrying", []).filter(function (x) { return x.id !== p.id; }));
-        note(a.error ? "The parcel from " + p.name + " was refused: " + a.error + "." : "Handed in your parcel from " + p.name + ". " + (a.held ? "It is waiting for the operator." : (a.added || 0) + " new, " + (a.updated || 0) + " updated."));
-        return caches.open("carry").then(function (c) { return c["delete"]("/carry/held/" + p.id); });
-      });
-    }, Promise.resolve()).catch(function () {});
   }
 
   function amount(n) { return n < 1e6 ? Math.max(1, Math.round(n / 1000)) + " KB" : (n / 1e6).toFixed(1) + " MB"; }

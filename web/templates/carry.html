@@ -1,9 +1,8 @@
-{{define "scripts"}}<script src="/static/carry.js?v={{.V}}" defer></script>
-{{end}}{{define "content"}}{{$d := .Data}}<div class="wrap read"><h1>Carry updates</h1>
-<p>Outposts with no connection to each other stay in step when someone walks between them. Pick up a parcel here, drop it off at the next outpost, and bring one back.</p>
-{{if $d.Error}}<p class="error" role="alert">{{$d.Error}}.</p>{{end}}{{with $d.Receipt}}{{template "receipt" .}}{{end}}
+{{define "content"}}{{$d := .Data}}<div class="wrap read"><h1>Carry updates</h1>
+<p>Outposts with no connection to each other stay in step when someone walks between them. A parcel is a file. Download it here, upload it at the next outpost, and bring one back. A phone, a laptop or a USB stick can carry it.</p>
+{{if $d.Error}}<p class="error" role="alert">{{$d.Error}}.</p>{{end}}{{with $d.Receipt}}{{template "receipt" .}}{{end}}{{with $d.Home}}{{if .Key}}<p><a class="button main" href="/carry/parcel?pictures=1&amp;for={{.Key}}" download>Take a parcel back to {{.Name}}</a></p>{{end}}{{end}}
 <section id="pick-up"><h2>1. Pick up</h2>
-<form action="/carry/parcel" class="form" data-carry-form data-name="{{.Site}}" data-key="{{$d.Key}}">
+<form action="/carry/parcel" class="form">
 <label>Where are you taking it?<select name="for"><option value="">Any outpost</option>{{range $d.Outposts}}{{if .Key}}<option value="{{.Key}}">{{.Name}}{{if ne .Trust "trusted"}} (not confirmed){{end}}</option>{{end}}{{end}}</select></label>
 <p class="hint">For a named outpost, the parcel leaves out what is known to have arrived there.</p>
 <p>Always inside: bulletins, posts, pages, places on the map, and listings from the market, supplies and other plugins.</p>
@@ -12,11 +11,11 @@
 {{if $d.Program}}<label class="radio"><input type="checkbox" name="program" value="1"> OpenOutpost itself, version {{$d.Version}}, {{size $d.Program}}</label>{{end}}
 {{if $d.Tools}}<label class="radio"><input type="checkbox" name="tools" value="1"> OpenOutpost and the dev kit, for changing it, {{size $d.Tools}} more</label>{{end}}
 <label>Your name <span class="hint">optional, for the delivery log</span><input name="runner" maxlength="60" data-remember="author"></label>
-<p><button>Download the parcel</button> <button type="button" class="main" data-carry-take hidden>Carry it in this app</button></p><p data-carry-status role="status"></p></form></section>
-<section data-carrying hidden><h2>What you are carrying</h2><ul class="list" data-carried></ul></section>
-<section id="drop"><h2>2. Drop off</h2>
+<button>Download the parcel</button></form>
+<p class="hint">On a phone it goes to your downloads. At the next outpost, join its Wi-Fi and open <strong>Carry updates</strong> there.</p></section>
+<section id="drop"><h2>2. Drop off</h2><p>Did you bring a parcel from another outpost? Hand it over to {{.Site}} here.</p>
 <form method="post" action="/carry" enctype="multipart/form-data" class="form"><label>Your name <span class="hint">optional</span><input name="runner" maxlength="60" data-remember="author"></label>
-<label>Parcel<input type="file" name="parcel" accept=".parcel" required></label><button>Hand it over</button></form>
+<label>Parcel <span class="hint">a file ending in .parcel, on a phone usually in your downloads</span><input type="file" name="parcel" required></label><button>Hand it over</button></form>
 <p class="hint">Anyone can do this. Everything inside is signed by the outpost it came from, so a parcel that was changed on the way is refused.</p></section>
 <section id="outposts"><h2>Is it genuine?</h2>
 <p>Every outpost has its own code. This one is:</p><p class="code">{{$d.Code}}</p>

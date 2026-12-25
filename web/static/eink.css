@@ -30,7 +30,7 @@ button,.button{display:inline-block;font-weight:bold;text-decoration:none;margin
 table{border-collapse:collapse;font-size:.9em}th,td{border:1px solid #000;padding:.3em;text-align:left;vertical-align:top}
 pre{white-space:pre-wrap;border:1px solid #000;padding:.5em;font-size:.85em}
 .error,.notice,.saved-copy{border:3px solid #000;padding:.5em .8em}
-.moderate form{display:inline-block}.sheet{border:1px solid #000;padding:.8em;margin:.8em 0 1.2em}.sheet h1{margin-top:0}.sheet .prose h2{font-size:1.15em}.sheet .prose h3,.sheet .prose h4{font-size:1em}.sheet>.prov{border:0;border-top:2px solid #000;padding:.5em 0 0;margin:1em 0 0}.sheet>.prov.community{border-top-style:dashed}.sheet.reply{padding:.2em .8em .6em}.downloads a,.filter a{margin-right:1em}.filter .on{font-weight:bold;text-decoration:none}
+.moderate form{display:inline-block}.sheet{border:1px solid #000;padding:.8em;margin:.8em 0 1.2em}.sheet h1{margin-top:0}.sheet .prose h2{font-size:1.15em}.sheet .prose h3,.sheet .prose h4{font-size:1em}.source{margin:1em 0 0}.source>.prov{margin:.5em 0 .3em}.sheet.reply{padding:.2em .8em .6em}.downloads a,.filter a{margin-right:1em}.filter .on{font-weight:bold;text-decoration:none}
 footer{border-top:3px solid #000;margin-top:2em;padding:.5em 0 6em}footer a{margin-right:1em}
 .pager{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:2px solid #000}
 .pager button{width:50%;margin:0;border:0;padding:.7em 0}.pager button+button{border-left:2px solid #000}

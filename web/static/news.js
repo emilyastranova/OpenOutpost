@@ -314,7 +314,7 @@
   // --- Out of range -----------------------------------------------------------
   // Links to pages that are not saved here are greyed out, and so are buttons
   // that need the outpost.
-  var WAITS = (secure ? "form[action='/search'],[data-find]," : "") + "[data-later],[data-outbox],[data-theme-form],[data-rules],[data-carried] form";
+  var WAITS = (secure ? "form[action='/search'],[data-find]," : "") + "[data-later],[data-outbox],[data-theme-form],[data-rules]";
   function saved(u) { return secure ? outpost.match(u, { ignoreVary: true }).then(function (x) { return !!x; }, function () { return false; }) : Promise.resolve(false); }
   function leave() {
     var known = {};
@@ -334,7 +334,7 @@
       if (f.matches(WAITS)) return;
       all("button:not([type=button]),input[type=submit]", f).forEach(function (b) { if (!b.disabled) { b.disabled = true; b.setAttribute("data-away", ""); } });
     });
-    all("[data-save]:not([data-kept]),[data-carry-take]").forEach(function (b) { if (!b.disabled) { b.disabled = true; b.setAttribute("data-away", ""); } });
+    all("[data-save]:not([data-kept])").forEach(function (b) { if (!b.disabled) { b.disabled = true; b.setAttribute("data-away", ""); } });
   }
   // An archive is too large to keep, but pages saved from it are shown with it.
   function insideArchives() {

@@ -60,6 +60,9 @@
 
 {{define "tag"}}{{if eq .Kind "source"}}<span class="tag source">Backup</span>{{else if eq .Kind "outpost"}}<span class="tag outpost">Outpost</span>{{else}}<span class="tag community">{{if .Guest}}Guest{{else}}Community{{end}}</span>{{if .Endorsed}} <span class="tag endorsed">Endorsed</span>{{end}}{{if .Signature}} <span class="tag signed">{{if eq .Signature "vouched"}}Signed, verified{{else}}Signed{{end}}</span>{{end}}{{end}}{{with .From}} <span class="from">{{if .Trusted}}from {{.Outpost}}{{else}}says it is from {{.Outpost}}{{end}}</span>{{end}}{{if eq .Integrity "changed"}} <span class="tag bad">Changed</span>{{end}}{{end}}
 
+{{/* The tag by the date says it in short. The rest is a press away, unless it is a warning. */}}
+{{define "source"}}<details class="source"{{if eq .Integrity "changed"}} open{{else if .From}}{{if not .From.Trusted}} open{{end}}{{end}}><summary>Where this came from</summary>{{template "prov" .}}</details>{{end}}
+
 {{define "prov"}}<aside class="prov {{.Kind}}" aria-label="Where this came from">
 {{if eq .Kind "source"}}<p><strong>Backup copy</strong>{{if .Origin}} of {{if isURL .Origin}}<a href="{{.Origin}}">{{origin .Origin}}</a>{{else}}{{.Origin}}{{end}}{{end}}{{if .Retrieved}}, saved {{.Retrieved}}{{end}}.
 {{if eq .Integrity "verified"}}Matches the checksum recorded when it was saved.{{else if eq .Integrity "checking"}}Checking it against its recorded checksum.{{else if eq .Integrity "changed"}}<strong class="warn">This file has changed since it was saved. Do not rely on it until an operator has checked it.</strong>{{else}}No checksum was recorded for it.{{end}}</p>
