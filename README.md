@@ -9,7 +9,7 @@ An offline knowledge hub for when the Internet is gone. Run it on almost any com
 - **Search inside everything.** Build an index to search every word at once, or save the space and let visitors run a slower deep search.
 - **Clear origins.** Every page says whether it is a backup, was added by the operator, or came from the community. Checksums catch changed files.
 - **Board and community pages.** Anyone can contribute, with or without an account. Posts can have pictures, which are made small unless someone needs the full detail. Operators can pin, endorse, hide and remove. PGP signatures are optional.
-- **Accounts, if you want one.** A name and a password, with no email or phone number. Passkeys work too. Only you, the helpers you choose and the operator can change what you add. Guests get a code for each thing they add instead, and are marked as guests.
+- **Accounts, if you want one.** A username and a password, with no email or phone number. Passkeys work too. People can add a display name, pronouns and any way to reach them, from a Meshtastic node to a bench at noon on Sundays. Only you, the helpers you choose and the operator can change what you add. Guests get a code for each thing they add instead, and are marked as guests.
 - **News that travels by hand.** Runners carry signed parcels from outpost to outpost, in the app or as a file. Everything shows where it was written, and anything changed on the way is refused. New versions of OpenOutpost travel the same way. See [docs/CARRYING.md](docs/CARRYING.md).
 - **Maps.** Street maps that work offline, with wells, clinics, shelters and hazards marked by the people nearby. Operators cut out the area they need, and places can be exchanged with GPS units as .gpx.
 - **Video.** Plays Khan Academy, TED and other video archives from Kiwix, with subtitles.
@@ -91,7 +91,7 @@ Copy `dist/` to `data/kit/`. The outpost then offers programs for 15 platforms, 
 
 ## Offline use in browsers needs HTTPS
 
-Browsers only allow offline web apps on secure sites, and public certificates need the Internet. OpenOutpost makes its own certificate authority, limited to its own names and private network addresses. Visitors who want the app accept it once, following the steps on the Offline page. Everyone else can use the downloads, which need no setup.
+Browsers only allow offline web apps on secure sites, and public certificates need the Internet. OpenOutpost makes its own certificate authority, limited to private network addresses, its own names and any the operator adds. Visitors who want the app accept it once, following the steps on the Offline page. Everyone else can use the downloads, which need no setup.
 
 ## Accounts and passkeys
 
@@ -99,7 +99,9 @@ People make an account on the sign-in page and get a recovery code to keep on pa
 
 Browsers only allow passkeys on secure sites with a name, never at a number such as 192.168.1.5. So the outpost answers to `outpost.local` on the network. After accepting the certificate, visitors open `https://outpost.local:8443`. A password works everywhere. If another device should have that name, start the outpost with `-announce=false`.
 
-An account belongs to one outpost. Accounts, passwords and the list of who owns what never travel in parcels.
+To use other names, such as `library.lan`, add them under Operator, **Certificate**. Devices that already accepted the certificate keep working at the old addresses, and accept the new one only to use a new name. The same page can replace the certificate, for example if someone may have copied its key.
+
+An account belongs to one outpost. Accounts, passwords, contact methods and the list of who owns what never travel in parcels. The username and display name go along with what someone wrote.
 
 ## Security
 

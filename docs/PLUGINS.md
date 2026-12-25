@@ -47,7 +47,7 @@ outpost.page("/", { title: "Hello", nav: true }, function (req) {
 
 The address is `/x/<id>` plus the path. `nav: true` adds it to the site menu. `offline: true` lists it on the Offline page, so people can save and download it. Paths match exactly.
 
-`req` has `method` ("GET" or "POST"), `path`, `query`, `form`, `body` (for JSON posts), `operator` (true if an operator is signed in), `user` (with `accounts`: the `id` and `name` of the account signed in, or null), `download` (true if the page is going into a file, so forms are no use), and `from` and `to` (with `download`, the dates to include, in milliseconds, or 0 for no limit).
+`req` has `method` ("GET" or "POST"), `path`, `query`, `form`, `body` (for JSON posts), `operator` (true if an operator is signed in), `user` (with `accounts`: the account signed in, or null, with `id`, `username`, the `name` to show, `pronouns` and `contact`, the first way to reach them), `download` (true if the page is going into a file, so forms are no use), and `from` and `to` (with `download`, the dates to include, in milliseconds, or 0 for no limit).
 
 Return a string of HTML, shown inside the site layout, or an object:
 
@@ -84,7 +84,8 @@ if (!own.may(req, entry)) error = own.refusal(entry);    // when changing
 | `only(x)` | A line for everyone else, saying who can change it |
 | `settings(req, x)`, `save(req, x)` | A form for choosing helpers, and what applies it when `req.form.action` is `"owner"`. `save` returns an error or "". |
 | `keep(from, to)` | Copies the owner when you replace an entry with a new object |
-| `label(x, name)` | The name to show, with guests marked |
+| `label(x, name)` | The name to show, with guests marked. This is text, so escape it. |
+| `person(x, name, plain)` | The same as HTML, with pronouns and a link to their page. Pass `true` for no link, as in downloads. |
 | `nameError(req, name)` | An error if a guest typed the name of an account |
 | `open(x)` | A copy without owner, helpers and code. Use it for JSON answers and for sharing. |
 | `list(fn)` | `fn(id)` returns what an account has added, as `{title, path, snippet}`, for their account page |

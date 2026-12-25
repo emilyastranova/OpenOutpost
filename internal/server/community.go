@@ -39,6 +39,7 @@ type post struct {
 	URL     string
 	Label   string // category name
 	Prov    library.Provenance
+	Person  string // username, if they have a page here
 	Replies int
 	slim    bool // without links to full-size pictures
 }
@@ -73,6 +74,15 @@ func (s *Server) present(it store.Item) post {
 	}
 	p.Prov = library.Provenance{Kind: library.Community, Author: it.Author, Endorsed: it.Endorsed}
 	p.Prov.Official = it.Kind == store.Bulletin
+	p.Prov.User = it.User
+	if a := s.acc.Author(it.User, it.Time); a != nil && it.From == nil {
+		if !a.Suspended {
+			p.Person, p.Prov.Pronouns = a.Username, a.Pronouns
+		}
+		if it.Fingerprint == "" { // people can change the name they go by
+			p.Author, p.Prov.Author = a.Shown(), a.Shown()
+		}
+	}
 	p.Prov.Guest = !it.Member && it.Kind != store.Bulletin && it.Fingerprint == ""
 	if f := it.From; f != nil {
 		p.Prov.From = &library.From{Outpost: f.Outpost, Code: carry.Code(f.Key), Trusted: s.net.trusts(f.Key), Endorsed: f.Endorsed, Via: via(f.Path)}
@@ -186,7 +196,7 @@ func (s *Server) contributeAs(r store.Record, by actor) (store.Record, string, e
 		}
 		r.Member = by.user != nil || by.operator
 		if by.user != nil {
-			r.Author = by.user.Name
+			r.Author, r.User = by.user.Shown(), by.user.Username
 		}
 		if r.Replaces != "" {
 			old, ok := s.db.Get(r.Replaces)
@@ -209,7 +219,7 @@ func (s *Server) contributeAs(r store.Record, by actor) (store.Record, string, e
 }
 
 func (s *Server) check(r store.Record, by actor) (store.Record, error) {
-	in := store.Record{Member: r.Member,
+	in := store.Record{Member: r.Member, User: r.User,
 		Kind: r.Kind, Title: strings.Join(strings.Fields(r.Title), " "), Category: r.Category,
 		Body: strings.TrimSpace(strings.ReplaceAll(r.Body, "\r\n", "\n")), Parent: r.Parent, Replaces: r.Replaces,
 		Author: strings.Join(strings.Fields(r.Author), " "), Expires: r.Expires,
@@ -341,7 +351,7 @@ func (s *Server) memberOnly(w http.ResponseWriter, r *http.Request) bool {
 	if !s.config().AccountsOnly || s.user(r) != nil || s.isOperator(r) {
 		return true
 	}
-	s.showAccount(w, r, http.StatusForbidden, accountPage{Error: sentence(errSignIn) + ".", Back: localPath(r.URL.RequestURI())})
+	s.showAccount(w, r, http.StatusForbidden, accountPage{Error: full(errSignIn), Back: localPath(r.URL.RequestURI())})
 	return false
 }
 

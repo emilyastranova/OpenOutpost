@@ -16,7 +16,9 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -199,8 +201,10 @@ func serve(data, libDir, httpAddr, httpsAddr, name string, tell bool) (err error
 		port = p
 	}
 	restart := make(chan bool, 1)
+	names := &answering{on: map[string]*announce.Responder{}}
+	defer names.set(nil)
 	s, err := server.New(server.Options{DataDir: data, LibraryDir: libDir, PluginDirs: pluginDirs(data), Name: name, Version: version, HTTPSPort: port,
-		Restart: func() { restart <- true }})
+		Restart: func() { restart <- true }, Named: names.also})
 	if err != nil {
 		return err
 	}
@@ -225,11 +229,13 @@ func serve(data, libDir, httpAddr, httpsAddr, name string, tell bool) (err error
 	}
 	go func() { fail <- plain.Serve(l) }()
 	servers := []*http.Server{plain}
+	var extra []string
 	if httpsAddr != "" {
 		ca, err := s.Authority()
 		if err != nil {
 			return err
 		}
+		extra = ca.Extra()
 		tl, err := net.Listen("tcp", httpsAddr)
 		if err != nil {
 			return err
@@ -255,7 +261,8 @@ func serve(data, libDir, httpAddr, httpsAddr, name string, tell bool) (err error
 		}
 	}
 	if tell && httpsAddr != "" && (ip == nil && host != "localhost" || ip != nil && !ip.IsLoopback()) {
-		defer announce.Start(announceName, ip).Close()
+		names.start(ip)
+		names.also(extra)
 		fmt.Printf("  https://%s:%s (accept the certificate first, see the Offline page)\n", announceName, port)
 	}
 	if s.FirstPassword != "" {
@@ -277,6 +284,42 @@ func serve(data, libDir, httpAddr, httpsAddr, name string, tell bool) (err error
 		x.Shutdown(end)
 	}
 	return nil
+}
+
+// answering keeps the outpost reachable at its names ending in .local.
+type answering struct {
+	mu      sync.Mutex
+	started bool
+	ip      net.IP
+	on      map[string]*announce.Responder
+}
+
+func (a *answering) start(ip net.IP) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.started, a.ip = true, ip
+}
+
+// also sets which names to answer for besides the usual one.
+func (a *answering) also(names []string) { a.set(append([]string{announceName}, names...)) }
+
+func (a *answering) set(names []string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if !a.started {
+		return
+	}
+	for n, r := range a.on {
+		if !slices.Contains(names, n) {
+			r.Close()
+			delete(a.on, n)
+		}
+	}
+	for _, n := range names {
+		if a.on[n] == nil && strings.HasSuffix(n, ".local") {
+			a.on[n] = announce.Start(n, a.ip)
+		}
+	}
 }
 
 type quiet struct{}

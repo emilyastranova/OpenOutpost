@@ -53,6 +53,7 @@ Everything readable has a `provenance` object. **Show it to the reader.**
 | `origin`, `retrieved`, `license` | For backups |
 | `integrity` | `verified`, `changed` or `checking`. Missing if no checksum was recorded. |
 | `author`, `endorsed` | For community items |
+| `user`, `pronouns` | The username and pronouns of an author with an account. `author` is the name to show. |
 | `guest` | `true` if the author was not signed in, so the name could be anyone's. Say so next to the name. |
 | `signature` | `signed` (valid, but the key's owner is unconfirmed) or `vouched` (the operator confirmed the owner) |
 | `fingerprint` | The signing key |

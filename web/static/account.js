@@ -1,6 +1,12 @@
-/* Passkeys. Signing in with a name and password works without this file. */
+/* Passkeys. Signing in with a username and password works without this file. */
 (function () {
   "use strict";
+  // Usernames have no spaces or capitals, so show what will be used.
+  var u = document.querySelector("[data-username]");
+  if (u) u.addEventListener("input", function () {
+    var at = u.selectionStart, v = u.value.toLowerCase().replace(/\s/g, "-");
+    if (v !== u.value) { u.value = v; u.setSelectionRange(at, at); }
+  });
   if (!window.PublicKeyCredential || !navigator.credentials || !window.fetch) return;
   var $ = function (s) { return document.querySelector(s); }, out = $("[data-passkey-status]");
   function say(t) { if (out) out.textContent = t; }
@@ -33,7 +39,7 @@
       ev.preventDefault(); say("Follow the steps your device shows.");
       post("new").then(function (o) {
         return navigator.credentials.create({ publicKey: {
-          challenge: bytes(o.challenge), rp: { id: o.site, name: o.outpost }, user: { id: text(o.id), name: o.name + " at " + o.outpost, displayName: o.name },
+          challenge: bytes(o.challenge), rp: { id: o.site, name: o.outpost }, user: { id: text(o.id), name: o.username + " at " + o.outpost, displayName: o.name },
           pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -8 }, { type: "public-key", alg: -257 }],
           excludeCredentials: (o.have || []).map(function (id) { return { type: "public-key", id: bytes(id) }; }),
           authenticatorSelection: { residentKey: "required", requireResidentKey: true, userVerification: "required" }, timeout: 120000

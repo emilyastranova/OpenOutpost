@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"openoutpost/internal/accounts"
 	"openoutpost/internal/store"
 )
 
@@ -27,11 +28,14 @@ func (x *site) join(name string) *site {
 	v := x.visitor()
 	// Each device may only make a few accounts, and here everyone shares one.
 	x.s.limit = limiter{}
-	st, page := v.form("/account/new", "name", name, "password", "a good password", "long", "1")
+	st, page := v.form("/account/new", "username", accounts.Suggest(name), "password", "a good password", "long", "1")
 	if st != 200 {
 		x.t.Fatal(st, page)
 	}
 	secret(x.t, page)
+	if st, page = v.form("/account", "do", "profile", "display", name); st != 200 {
+		x.t.Fatal(st, page)
+	}
 	return v
 }
 
@@ -118,7 +122,7 @@ func TestGuests(t *testing.T) {
 	if st, _ := guest.post(map[string]string{"title": "x", "body": "x"}); st != 400 && st != 403 {
 		t.Error("a guest posted:", st)
 	}
-	if st, _ := guest.form("/account/new", "name", "Dee", "password", "a good password"); st != 400 {
+	if st, _ := guest.form("/account/new", "username", "Dee", "password", "a good password"); st != 400 {
 		t.Error("someone signed up:", st)
 	}
 	if st, _ := ann.post(map[string]string{"title": "x", "body": "x"}); st != 201 {
@@ -189,26 +193,26 @@ func TestAccountPages(t *testing.T) {
 	x := start(t)
 	v := x.visitor()
 	for _, name := range []string{"Operator", "Test <script>", "x"} {
-		if st, _ := v.form("/account/new", "name", name, "password", "a good password"); st != 400 {
+		if st, _ := v.form("/account/new", "username", name, "password", "a good password"); st != 400 {
 			t.Error("made an account named", name)
 		}
 	}
-	_, page := v.form("/account/new", "name", "Ann", "password", "a good password")
+	_, page := v.form("/account/new", "username", "Ann", "password", "a good password")
 	code := secret(t, page)
-	has(t, v.get("/account"), "Ann", "signed in on 1 device")
+	has(t, v.get("/account"), "<h1>ann</h1>", "signed in on 1 device")
 	r, _ := v.do("GET", "/account", "", "")
 	if r.Header.Get("Cache-Control") != "no-store" {
 		t.Error("account pages could be cached")
 	}
 	v.do("POST", "/account/sign-out", "", "")
 	hasNot(t, v.get("/account"), "Sign out")
-	if st, _ := v.form("/account/sign-in", "name", "Ann", "password", "wrong"); st != 403 {
+	if st, _ := v.form("/account/sign-in", "username", "Ann", "password", "wrong"); st != 403 {
 		t.Error(st)
 	}
-	v.form("/account/recover", "name", "Ann", "recovery", code, "password", "another password")
+	v.form("/account/recover", "username", "Ann", "recovery", code, "password", "another password")
 	has(t, v.get("/account"), "Sign out")
 	other := x.visitor()
-	r, _ = other.do("POST", "/account/sign-in", "application/x-www-form-urlencoded", "name=Ann&password=another+password&back=//evil.example/")
+	r, _ = other.do("POST", "/account/sign-in", "application/x-www-form-urlencoded", "username=ann&password=another+password&back=//evil.example/")
 	if r.Request.URL.Host != strings.TrimPrefix(x.url, "http://") || r.Request.URL.Path != "/account" {
 		t.Error("sent to", r.Request.URL)
 	}
@@ -222,7 +226,7 @@ func TestAccountPages(t *testing.T) {
 	}
 	limited := false
 	for range 12 {
-		if r, _ := v.do("POST", "/account/sign-in", "application/x-www-form-urlencoded", "name=Ann&password=guess"); r.StatusCode == http.StatusTooManyRequests {
+		if r, _ := v.do("POST", "/account/sign-in", "application/x-www-form-urlencoded", "username=ann&password=guess"); r.StatusCode == http.StatusTooManyRequests {
 			limited = true
 		}
 	}
@@ -314,4 +318,107 @@ func TestSuppliesTampering(t *testing.T) {
 	has(t, list(), `"count":2`)
 	has(t, ann.get("/account"), "Clinic", "Water", "Kit", "Insulin")
 	has(t, x.get(at+"/log"), "by Bo")
+}
+
+func TestCertificatePage(t *testing.T) {
+	x := start(t)
+	if _, err := x.s.Authority(); err != nil {
+		t.Fatal(err)
+	}
+	var told []string
+	x.s.opt.Named = func(n []string) { told = n }
+	if st, _ := x.form("/operator/certificate", "do", "names", "names", "evil.lan"); st != 403 && st != 401 {
+		t.Error("a visitor changed the certificate:", st)
+	}
+	x.login()
+	_, page := x.form("/operator/certificate", "do", "names", "names", "library.lan, <b>.lan")
+	has(t, page, "not a name that can be used", "library.lan")
+	_, page = x.form("/operator/certificate", "do", "names", "names", "library.lan\r\nhall.local")
+	has(t, page, "Saved.", "https://library.lan:8443", "https://hall.local:8443")
+	if len(told) != 2 || len(x.s.auth.Extra()) != 2 {
+		t.Error(told)
+	}
+	has(t, x.get("/offline"), "library.lan")
+	old := x.s.auth.Fingerprint()
+	x.form("/operator/certificate", "do", "renew")
+	if x.s.auth.Fingerprint() != old {
+		t.Error("renewed without confirming")
+	}
+	_, page = x.form("/operator/certificate", "do", "renew", "sure", "1")
+	has(t, page, "new certificate", x.s.auth.Fingerprint())
+	if x.s.auth.Fingerprint() == old {
+		t.Error("not renewed")
+	}
+}
+
+func TestProfiles(t *testing.T) {
+	x := start(t)
+	ann, guest := x.visitor(), x.visitor()
+	st, page := ann.form("/account/new", "username", "Ann Lee", "password", "a good password")
+	if st != 400 {
+		t.Error("a username with a space was taken as it is:", st)
+	}
+	has(t, page, "How about “ann-lee”?", `value="ann-lee"`)
+	ann.form("/account/new", "username", "Ann-Lee", "password", "a good password")
+	_, p := ann.post(map[string]string{"title": "Hello", "body": "x"})
+	id := p["id"].(string)
+	if p["author"] != "ann-lee" {
+		t.Error(p["author"])
+	}
+	form := func(more ...string) (int, string) {
+		return ann.form("/account", append([]string{"do", "profile", "display", "Ann <Lee"}, more...)...)
+	}
+	if st, _ := form(); st != 400 {
+		t.Error("brackets in a display name:", st)
+	}
+	// Forms repeat fields, one pair for each way.
+	body := "do=profile&display=Ann+Lee+%F0%9F%8C%B2&pronouns=she%2Fthey&seen=everyone" +
+		"&how=Meshtastic&detail=Node+%21a1b2c3d4+%3Cb%3E&how=Letter&detail=4+Mill+Lane%0D%0ACedar+Hollow&how=Radio&detail=144.390&how=Phone&detail=555+0100&how=&detail="
+	r, page := ann.do("POST", "/account", "application/x-www-form-urlencoded", body)
+	if r.StatusCode != 200 {
+		t.Fatal(r.StatusCode, page)
+	}
+	page = guest.get("/people/ann-lee")
+	has(t, page, "Ann Lee 🌲", "@ann-lee, she/they", "Node !a1b2c3d4 &lt;b&gt;", "4 Mill Lane\nCedar Hollow", "Hello", `href="tel:5550100"`)
+	hasNot(t, page, "tel:144")
+	// The new name shows on what was written before, with a link.
+	has(t, guest.get("/board/"+id), `<a href="/people/ann-lee">Ann Lee 🌲</a> (she/they)`, "(@ann-lee)")
+	has(t, guest.get("/api/v1/posts"), `"user":"ann-lee"`)
+
+	ann.do("POST", "/account", "application/x-www-form-urlencoded", strings.Replace(body, "everyone", "members", 1))
+	page = guest.get("/people/ann-lee")
+	hasNot(t, page, "Mill Lane", "a1b2c3d4")
+	has(t, page, "to see how to reach")
+	bo := x.join("Bo")
+	has(t, bo.get("/people/ann-lee"), "Mill Lane")
+
+	// Nobody can pass for someone else.
+	for _, name := range []string{"ann lee", "ANN-LEE", "Operator", "Ann\u202eLee", "🌲"} {
+		if st, _ := bo.form("/account", "do", "profile", "display", name); st != 400 {
+			t.Errorf("took the display name %q", name)
+		}
+	}
+	bo.form("/account", "do", "profile", "display", "Captain Bo")
+	if st, _ := guest.form("/account/new", "username", "captain-bo", "password", "a good password"); st != 400 {
+		t.Error("a username copied someone's display name")
+	}
+	if st, _ := guest.post(map[string]string{"title": "x", "body": "x", "author": "captain bo"}); st != 400 {
+		t.Error("a guest used a display name")
+	}
+	if st, _ := guest.form("/account/sign-in", "username", "captain bo", "password", "a good password"); st != 403 {
+		t.Error("signed in with a display name:", st)
+	}
+
+	// Listings show the name, and forms start with the first contact.
+	x.enable("market")
+	has(t, ann.get("/x/market/add?kind=sell"), "Meshtastic: Node !a1b2c3d4")
+	ann.form("/x/market/add", "kind", "sell", "title", "Honey", "contact", "x")
+	has(t, guest.get("/x/market/"), `<a href="/people/ann-lee">Ann Lee 🌲</a> (she/they)`)
+
+	x.s.limit = limiter{}
+	x.form("/operator/accounts", "do", "clear", "id", x.s.acc.ByName("ann-lee").ID)
+	hasNot(t, bo.get("/people/ann-lee"), "Mill Lane", "she/they")
+	// A later account with the same username did not write the old posts.
+	x.s.acc.Delete(x.s.acc.ByName("ann-lee").ID)
+	hasNot(t, guest.get("/board/"+id), "/people/")
 }

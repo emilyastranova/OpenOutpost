@@ -14,6 +14,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -61,6 +62,9 @@ func provenanceLine(p library.Provenance) (out string) {
 		return s
 	case library.Community:
 		s := "Community contribution by " + p.Author
+		if p.User != "" && p.User != p.Author {
+			s += " (@" + p.User + ")"
+		}
 		if p.Guest {
 			s += " (guest)"
 		}
@@ -110,6 +114,9 @@ func (s *Server) offline(w http.ResponseWriter, r *http.Request) {
 	d := map[string]any{"Packs": s.packs(), "Archives": s.lib.Archives(), "What": r.URL.Query().Get("what"), "Categories": Categories}
 	if s.opt.HTTPSPort != "" {
 		d["Secure"] = "https://" + net.JoinHostPort(strings.Trim(host, "[]"), s.opt.HTTPSPort) + "/offline"
+	}
+	if s.auth != nil {
+		d["Names"] = append(slices.Clone(s.auth.Base()), s.auth.Extra()...)
 	}
 	s.render(w, r, 200, "offline", "Offline", "offline", d)
 }

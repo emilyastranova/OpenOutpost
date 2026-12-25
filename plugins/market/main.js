@@ -5,7 +5,7 @@ var KINDS = [["sell", "For sale", "I am selling"], ["trade", "To trade", "I want
 var CATS = ["Food and plants", "Animals", "Tools", "Building materials", "Clothing", "Home and furniture", "Children", "Books and games", "Power and electronics", "Transport", "Medical", "Other"];
 var STATE = [["open", "Available"], ["held", "Set aside for someone"], ["done", "Gone"]];
 var DAYS = [["7", "1 week"], ["30", "1 month"], ["90", "3 months"]];
-var FIELDS = { title: 100, details: 2000, price: 100, swap: 160, amount: 60, place: 100, contact: 120, name: 60 };
+var FIELDS = { title: 100, details: 2000, price: 100, swap: 160, amount: 60, place: 100, contact: 300, name: 60 };
 var MOST = 3000, DAY = 86400000, e = outpost.escape, own = outpost.owner;
 
 function load() { return outpost.storage.get("listings", []).filter(function (x) { return x.ends > Date.now() - 30 * DAY; }); }
@@ -37,7 +37,7 @@ function facts(x) {
 function show(x, plain, from) {
   return '<li class="item"' + (from ? "" : ' id="' + e(x.id) + '"') + "><strong>" + (plain || from ? e(x.title) : '<a href="' + e(outpost.url("/listing", { id: x.id })) + '">' + e(x.title) + "</a>") + '</strong> <span class="tag community">' + named(KINDS, x.kind) + "</span>" +
     (x.state === "held" ? ' <span class="tag bad">Set aside</span>' : "") + (plain || from ? outpost.markdown(x.details || "") : "") + "<p>" + facts(x) + "</p>" +
-    '<p class="meta">' + e(from ? x.name || "Anonymous" : own.label(x, x.name)) + ", " + e(x.cat) + ", until " + day(x.ends) + (from ? ". From " + e(from.from) + (from.trusted ? "" : ", not confirmed by the operator") : "") + "</p></li>";
+    '<p class="meta">' + (from ? e(x.name || "Anonymous") : own.person(x, x.name, plain)) + ", " + e(x.cat) + ", until " + day(x.ends) + (from ? ". From " + e(from.from) + (from.trusted ? "" : ", not confirmed by the operator") : "") + "</p></li>";
 }
 function option(v, t, now) { return '<option value="' + e(v) + '"' + (v === now ? " selected" : "") + ">" + e(t) + "</option>"; }
 
@@ -80,7 +80,7 @@ function alarm(t) { return t ? '<p class="error" role="alert">' + e(t) + "</p>" 
 function pairs(x, l) { var f = fits(x, l); return f.length ? '<h2>This might fit</h2><ul class="list">' + f.map(function (y) { return show(y); }).join("") + "</ul>" : ""; }
 
 outpost.page("/add", { title: "Add a listing" }, function (req) {
-  var v = { kind: req.query.kind }, error = "";
+  var v = { kind: req.query.kind, contact: req.user ? req.user.contact : "" }, error = "";
   if (req.method === "POST") {
     v = read(req.form); if (req.user) v.name = req.user.name; error = wrong(v) || own.nameError(req, v.name); var l = load();
     if (!error && l.length >= MOST) { l = l.filter(live); if (l.length >= MOST) error = "The market is full. Ask the operator to clear out old listings."; }
@@ -107,12 +107,12 @@ outpost.page("/listing", { title: "Market" }, function (req) {
       l[l.indexOf(x)] = v; save(l); return { redirect: "/listing?id=" + v.id };
     }
   }
-  return '<p><a href="' + e(outpost.url("/")) + '">Market</a></p><h1>' + e(x.title) + '</h1><p><span class="tag community">' + named(KINDS, x.kind) + "</span> " + named(STATE, x.state) + "</p>" + outpost.markdown(x.details || "") + "<p>" + facts(x) + '</p><p class="meta">' + e(own.label(x, x.name)) + ", " + e(x.cat) + ", posted " + day(x.time) + ", until " + day(x.ends) + "</p>" +
+  return '<p><a href="' + e(outpost.url("/")) + '">Market</a></p><h1>' + e(x.title) + '</h1><p><span class="tag community">' + named(KINDS, x.kind) + "</span> " + named(STATE, x.state) + "</p>" + outpost.markdown(x.details || "") + "<p>" + facts(x) + '</p><p class="meta">' + own.person(x, x.name) + ", " + e(x.cat) + ", posted " + day(x.time) + ", until " + day(x.ends) + "</p>" +
     alarm(error) + (own.possible(req, x) ? "<details" + (error ? " open" : "") + '><summary>Change this listing</summary><form method="post" class="form"><label>Is it still there?<select name="state">' + STATE.map(function (s) { return option(s[0], s[1], v.state || "open"); }).join("") + "</select></label>" + fields(req, own.keep(x, v), x.ends) +
     own.field(req, x) + "<button>Save changes</button>" + (own.known(req, x) && !own.controls(req, x) ? "" : '<button name="action" value="remove" class="quiet">Remove the listing</button>') + "</form></details>" + own.settings(req, x) : own.only(x)) + pairs(x, l);
 });
 
-function open(x) { var o = own.open(x); o.guest = own.guest(x); return o; }
+function open(x) { var o = own.open(x); if (x.owner) o.name = own.label(x, x.name); o.guest = own.guest(x); return o; }
 own.list(function (id) { return load().filter(function (x) { return x.owner === id; }).map(function (x) { return { title: x.title, path: "/listing?id=" + x.id, snippet: named(STATE, x.state) + ", until " + day(x.ends) }; }); });
 // For other devices and apps: /x/market/list
 outpost.page("/list", {}, function () { return { json: { listings: load().filter(live).map(open) } }; });

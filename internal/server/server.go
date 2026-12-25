@@ -39,9 +39,10 @@ type Options struct {
 	PluginDirs []string
 	Name       string // overrides the saved name when set
 	Version    string
-	HTTPSPort  string // "" when HTTPS is off
-	Idle       bool   // do not continue downloads
-	Restart    func() // starts the program again after an update, or nil
+	HTTPSPort  string               // "" when HTTPS is off
+	Named      func(names []string) // called when the operator changes the added names
+	Idle       bool                 // do not continue downloads
+	Restart    func()               // starts the program again after an update, or nil
 }
 
 // Config is saved as config.json in the data folder.
@@ -321,6 +322,7 @@ type view struct {
 	Theme                string // "light", "dark" or "" if nothing was chosen
 	User                 *accounts.Account
 	Fresh                string // a code to show once
+	Saved                bool
 	AccountsOnly         bool
 	Nav                  []plugins.NavLink
 	HasMap, HasApps      bool
@@ -336,7 +338,7 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, page
 	v := view{
 		Brand: c.Branding, BrandV: c.Branding.version(),
 		Site: c.Name, Title: title, Section: section, Here: r.URL.RequestURI(),
-		Eink: wantsEink(r), Theme: theme(r), Operator: s.isOperator(r), User: s.user(r), Fresh: takeFresh(w, r), AccountsOnly: c.AccountsOnly, Nav: s.plug.Nav(), HasMap: s.hasMap(), HasApps: s.hasKind("app"), V: s.assetHash,
+		Eink: wantsEink(r), Theme: theme(r), Operator: s.isOperator(r), User: s.user(r), Fresh: takeFresh(w, r), Saved: r.URL.Query().Get("saved") != "", AccountsOnly: c.AccountsOnly, Nav: s.plug.Nav(), HasMap: s.hasMap(), HasApps: s.hasKind("app"), V: s.assetHash,
 		Rendered: time.Now().Unix(), Data: data,
 	}
 	if r.Method != http.MethodGet {
@@ -352,7 +354,7 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, page
 	h.Set("Content-Type", "text/html; charset=utf-8")
 	h.Set("Content-Security-Policy", pageCSP)
 	h.Set("Cache-Control", "no-cache")
-	if section == "account" || v.Fresh != "" {
+	if section == "account" || section == "people" || v.Fresh != "" {
 		h.Set("Cache-Control", "no-store")
 	}
 	send(w, r, status, buf.Bytes())
@@ -491,12 +493,15 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("GET /keys", s.keys)
 	m.HandleFunc("POST /own", s.own)
 	m.HandleFunc("GET /account", s.account)
+	m.HandleFunc("GET /people/{username}", s.person)
 	m.HandleFunc("POST /account", s.accountChange)
 	m.HandleFunc("POST /account/new", s.accountNew)
 	m.HandleFunc("POST /account/sign-in", s.accountSignIn)
 	m.HandleFunc("POST /account/sign-out", s.accountSignOut)
 	m.HandleFunc("POST /account/recover", s.accountRecover)
 	m.HandleFunc("POST /account/passkey/{step}", s.passkey)
+	m.HandleFunc("GET /operator/certificate", s.requireOperator(s.certificate))
+	m.HandleFunc("POST /operator/certificate", s.requireOperator(s.certificateSave))
 	m.HandleFunc("GET /operator/accounts", s.requireOperator(s.accountsPage))
 	m.HandleFunc("POST /operator/accounts", s.requireOperator(s.accountsSave))
 	m.HandleFunc("POST /keys", s.keyAdd)

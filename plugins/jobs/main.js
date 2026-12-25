@@ -2,7 +2,7 @@
 // anyone tidying it. Whoever posts one owns it, through
 // their account or a code.
 
-var FIELDS = { title: 100, details: 2000, pay: 100, place: 100, contact: 120, name: 60 };
+var FIELDS = { title: 100, details: 2000, pay: 100, place: 100, contact: 300, name: 60 };
 var DAYS = [["7", "1 week"], ["30", "1 month"], ["90", "3 months"]];
 var MOST = 2000, DAY = 86400000;
 var e = outpost.escape, own = outpost.owner;
@@ -24,7 +24,7 @@ function show(j, plain, req) {
   var facts = [["Pay or trade", j.pay], ["Where", j.place], ["Contact", j.contact]].filter(function (f) { return f[1]; });
   return '<li class="item" id="' + e(j.id) + '"><strong>' + e(j.title) + "</strong>" + (j.filled ? ' <span class="tag bad">Filled</span>' : "") + outpost.markdown(j.details) +
     "<p>" + facts.map(function (f) { return f[0] + ": <strong>" + e(f[1]) + "</strong>"; }).join("<br>") + "</p>" +
-    '<p class="meta">' + e(own.label(j, j.name)) + ", posted " + day(j.time) + ", until " + day(j.ends) + ' <span class="tag community">Community</span>' +
+    '<p class="meta">' + own.person(j, j.name, plain) + ", posted " + day(j.time) + ", until " + day(j.ends) + ' <span class="tag community">Community</span>' +
     (plain || !own.possible(req, j) ? "" : ' <a href="' + e(outpost.url("/edit", { id: j.id })) + '" aria-label="Change ' + e(j.title) + '">Change</a>') + "</p></li>";
 }
 
@@ -47,7 +47,7 @@ function away(j, o) {
   return '<li class="item"><strong>' + e(j.title) + "</strong>, " + (j.kind === "work" ? "looking for work" : "help wanted") + outpost.markdown(j.details || "") + "<p>" + [j.pay, j.place, j.contact].filter(Boolean).map(e).join("<br>") + "</p>" +
     '<p class="meta">From ' + e(o.from) + (o.trusted ? "" : ", not confirmed by the operator") + ", until " + day(j.ends) + "</p></li>";
 }
-function plain(j) { var o = own.open(j); o.guest = own.guest(j); return o; }
+function plain(j) { var o = own.open(j); if (j.owner) o.name = own.label(j, j.name); o.guest = own.guest(j); return o; }
 own.list(function (id) { return load().filter(function (j) { return j.owner === id; }).map(function (j) { return { title: j.title, path: "/edit?id=" + j.id, snippet: (j.filled ? "filled" : "until " + day(j.ends)) }; }); });
 outpost.share.provide(function () { return load().filter(function (j) { return open(j) && !j.sample; }).map(function (j) { return { id: j.id, time: j.time, data: plain(j) }; }); });
 
@@ -76,7 +76,7 @@ function howLong(keep) {
 }
 
 outpost.page("/add", { title: "Add a job" }, function (req) {
-  var v = { kind: req.query.kind }, error = "";
+  var v = { kind: req.query.kind, contact: req.user ? req.user.contact : "" }, error = "";
   if (req.method === "POST") {
     v = read(req.form); if (req.user) v.name = req.user.name; error = wrong(v) || own.nameError(req, v.name);
     var list = load();

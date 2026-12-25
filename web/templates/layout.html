@@ -16,7 +16,7 @@
 <a class="skip" href="#main">Skip to content</a>
 <header class="top"><div class="wrap">
 <a class="brand" href="/">{{if .Brand.Logo}}<img class="seal" src="/branding/{{.Brand.Logo}}" alt="" height="44">{{else}}<span class="mark" aria-hidden="true"></span>{{end}}{{.Site}}</a>
-{{if not .Eink}}<a class="who" href="/account{{if and (not .User) (ne .Here "/")}}?back={{.Here}}{{end}}" aria-label="{{if .User}}My account, {{.User.Name}}{{else}}Sign in{{end}}" title="{{if .User}}{{.User.Name}}{{else}}Sign in{{end}}"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"{{if .User}} class="in"{{end}}><circle cx="12" cy="8" r="4"/><path d="M4 21c.6-4.4 3.8-7 8-7s7.4 2.6 8 7"/></svg></a>
+{{if not .Eink}}<a class="who" href="/account{{if and (not .User) (ne .Here "/")}}?back={{.Here}}{{end}}" aria-label="{{if .User}}My account, {{.User.Shown}}{{else}}Sign in{{end}}" title="{{if .User}}{{.User.Shown}}{{else}}Sign in{{end}}"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"{{if .User}} class="in"{{end}}><circle cx="12" cy="8" r="4"/><path d="M4 21c.6-4.4 3.8-7 8-7s7.4 2.6 8 7"/></svg></a>
 <form method="post" action="/view" class="theme" data-theme-form><input type="hidden" name="back" value="{{.Here}}">
 <button name="theme" value="dark" class="to-dark" aria-label="Switch to dark colours" title="Dark colours"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z"/></svg></button>
 <button name="theme" value="light" class="to-light" aria-label="Switch to light colours" title="Light colours"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1"/></svg></button></form>
@@ -52,10 +52,12 @@
 {{if eq .Kind "source"}}<p><strong>Backup copy</strong>{{if .Origin}} of {{if isURL .Origin}}<a href="{{.Origin}}">{{origin .Origin}}</a>{{else}}{{.Origin}}{{end}}{{end}}{{if .Retrieved}}, saved {{.Retrieved}}{{end}}.
 {{if eq .Integrity "verified"}}Matches the checksum recorded when it was saved.{{else if eq .Integrity "checking"}}Checking it against its recorded checksum.{{else if eq .Integrity "changed"}}<strong class="warn">This file has changed since it was saved. Do not rely on it until an operator has checked it.</strong>{{else}}No checksum was recorded for it.{{end}}</p>
 {{else if eq .Kind "outpost"}}<p><strong>Added by the operator.</strong> No outside source is recorded.{{if eq .Integrity "changed"}} <strong class="warn">This file has changed since its checksum was recorded.</strong>{{end}}</p>
-{{else}}<p><strong>Community contribution</strong> by {{.Author}}{{if .Guest}}, a guest{{end}}. {{if .Endorsed}}The operator has endorsed it.{{else}}The operator has not checked it.{{end}}
+{{else}}<p><strong>Community contribution</strong> by {{.Author}}{{if and .User (ne .User .Author)}} (@{{.User}}){{end}}{{if .Guest}}, a guest{{end}}. {{if .Endorsed}}The operator has endorsed it.{{else}}The operator has not checked it.{{end}}
 {{if eq .Signature "vouched"}}It is signed, and the operator has confirmed who holds the key.{{else if eq .Signature "signed"}}It is signed, but nobody here has confirmed who holds the key.{{end}}</p>{{if .Fingerprint}}<p class="fp">Key {{.Fingerprint}}</p>{{end}}{{end}}
 {{with .From}}<p>{{if .Trusted}}Sent by <strong>{{.Outpost}}</strong>, an outpost the operator has confirmed.{{else}}<span class="warn">Says it is from {{.Outpost}}. Nobody here has confirmed that outpost.</span>{{end}}{{if .Via}} Passed on by {{.Via}}.{{end}}{{if .Endorsed}} The operator there endorses it.{{end}}</p><p class="fp">Outpost {{.Code}}</p>{{end}}
 {{if .License}}<p>License: {{.License}}</p>{{end}}</aside>{{end}}
+
+{{define "by"}}{{if .Person}}<a href="/people/{{.Person}}">{{.Author}}</a>{{else}}{{.Author}}{{end}}{{if .Prov.Pronouns}} ({{.Prov.Pronouns}}){{end}}{{end}}
 
 {{define "row"}}<li class="item{{if .Hidden}} hidden-item{{end}}"><a href="{{.URL}}"><strong>{{.Title}}</strong></a>
 <p class="meta"><span class="cat">{{.Label}}</span> {{.Author}}, {{date .Time}}{{if .Replies}}, {{count .Replies "reply" "replies"}}{{end}}{{if .Images}}, {{count .ImageCount "picture" "pictures"}}{{end}} {{template "tag" .Prov}}{{if .Hidden}} <span class="tag bad">Hidden</span>{{end}}</p></li>{{end}}
@@ -77,7 +79,7 @@
 <label class="radio wide"><input type="radio" name="quality" value="full"> <span>Yes, keep the originals as well <strong data-size="full"></strong><span class="hint">For maps, documents and small print. Takes much more space on the outpost.</span></span></label></fieldset>
 <p class="hint">The place, time and camera details hidden in photos are removed either way.</p></div></fieldset>{{end}}
 
-{{define "tabs"}}<p class="filter"><a href="/operator"{{if eq . "overview"}} class="on"{{end}}>Overview</a> <a href="/operator/content"{{if eq . "content"}} class="on"{{end}}>Library content</a> <a href="/operator/apps"{{if eq . "apps"}} class="on"{{end}}>Apps</a> <a href="/operator/outposts"{{if eq . "outposts"}} class="on"{{end}}>Other outposts</a> <a href="/operator/accounts"{{if eq . "accounts"}} class="on"{{end}}>Accounts</a> <a href="/operator/branding"{{if eq . "branding"}} class="on"{{end}}>Name and contacts</a></p>{{end}}
+{{define "tabs"}}<p class="filter"><a href="/operator"{{if eq . "overview"}} class="on"{{end}}>Overview</a> <a href="/operator/content"{{if eq . "content"}} class="on"{{end}}>Library content</a> <a href="/operator/apps"{{if eq . "apps"}} class="on"{{end}}>Apps</a> <a href="/operator/outposts"{{if eq . "outposts"}} class="on"{{end}}>Other outposts</a> <a href="/operator/accounts"{{if eq . "accounts"}} class="on"{{end}}>Accounts</a> <a href="/operator/certificate"{{if eq . "certificate"}} class="on"{{end}}>Certificate</a> <a href="/operator/branding"{{if eq . "branding"}} class="on"{{end}}>Name and contacts</a></p>{{end}}
 
 {{define "contactlist"}}<ul class="list">{{range .}}<li class="item"><strong>{{.Name}}</strong>{{if .Detail}}<p class="detail">{{if .Link}}<a href="{{.Link}}">{{.Detail}}</a>{{else}}{{.Detail}}{{end}}</p>{{end}}{{if .Note}}<p class="meta">{{.Note}}</p>{{end}}</li>{{end}}</ul>{{end}}
 
@@ -89,14 +91,14 @@
 {{if $p.Hidden}}{{template "act" args $p.ID "unhide" "Show again" $here}}{{else}}{{template "act" args $p.ID "hide" "Hide" $here}}{{end}}
 {{template "act" args $p.ID "remove" "Remove for good" $here}}</div>{{end}}
 
-{{define "author"}}{{$v := index . 1}}{{if $v.User}}<p class="as">Posting as <strong>{{$v.User.Name}}</strong></p>{{else}}{{if and $v.AccountsOnly (not $v.Operator)}}<p class="notice">Only people with an account can post here. <a href="/account?back={{$v.Here}}">Sign in or make one</a></p>{{end}}<label>Your name <span class="hint">optional</span><input name="author" maxlength="60" value="{{index . 0}}" autocomplete="nickname" data-remember="author"></label>{{end}}{{end}}
+{{define "author"}}{{$v := index . 1}}{{if $v.User}}<p class="as">Posting as <strong>{{$v.User.Shown}}</strong></p>{{else}}{{if and $v.AccountsOnly (not $v.Operator)}}<p class="notice">Only people with an account can post here. <a href="/account?back={{$v.Here}}">Sign in or make one</a></p>{{end}}<label>Your name <span class="hint">optional</span><input name="author" maxlength="60" value="{{index . 0}}" autocomplete="nickname" data-remember="author"></label>{{end}}{{end}}
 
 {{define "codefield"}}{{if .}}{{if .AskCode}}<label>Code <span class="hint">given when this was added. If it is lost, ask the operator.</span><input name="code" maxlength="40" autocomplete="off" required></label>{{end}}{{end}}{{end}}
 
 {{define "own"}}{{if .CanTry}}<div class="own">
 {{if and .Shares (or .Controls .AskCode)}}<details><summary>Who can change this</summary><form method="post" action="/own" class="form"><input type="hidden" name="thing" value="{{.Thing}}">
-<label>Helpers <span class="hint">names of accounts, separated by commas</span><input name="helpers" maxlength="800" value="{{.Helpers}}"></label>
-{{if .Operator}}<label>Owner <span class="hint">name of an account</span><input name="owner" maxlength="60" value="{{.Owner}}"></label>{{end}}
+<label>Helpers <span class="hint">usernames, separated by commas</span><input name="helpers" maxlength="800" value="{{.Helpers}}"></label>
+{{if .Operator}}<label>Owner <span class="hint">a username</span><input name="owner" maxlength="60" value="{{.Owner}}"></label>{{end}}
 <label class="radio"><input type="checkbox" name="open" value="1"{{if .Open}} checked{{end}}> <span>Anyone may change it. Earlier versions are kept.</span></label>
 {{template "codefield" .}}<button name="do" value="share">Save</button></form></details>{{end}}
 {{if and .SignedIn .HasCode}}<details><summary>Move it to my account</summary><form method="post" action="/own" class="form"><input type="hidden" name="thing" value="{{.Thing}}"><label>Code <span class="hint">you will not need it afterwards</span><input name="code" maxlength="40" autocomplete="off" required></label><button name="do" value="adopt">Move it</button></form></details>{{end}}

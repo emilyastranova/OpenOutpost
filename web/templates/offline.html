@@ -30,5 +30,5 @@
 {{if $d.Secure}}<ol><li><a href="/outpost-ca.crt">Download the certificate</a>.</li>
 <li><strong>Android:</strong> open Settings, search for “CA certificate”, then choose the file.<br><strong>iPhone or iPad:</strong> open Settings, tap Profile Downloaded and install it. Then go to General, About, Certificate Trust Settings and turn it on.<br><strong>Computer:</strong> import it as an authority in your browser's certificate settings.</li>
 <li>Open <a href="{{$d.Secure}}">{{$d.Secure}}</a>.</li></ol>
-<p class="hint">The certificate is limited to this outpost's names and to private network addresses. It cannot vouch for sites on the Internet. Your device may still show a general warning. If you would rather not, use the downloads above.</p>{{else}}<p>The secure address is turned off on this outpost, so use the downloads above.</p>{{end}}</section>
+<p class="hint">The certificate is limited to private network addresses and these names: {{range $i, $n := $d.Names}}{{if $i}}, {{end}}{{$n}}{{end}}. It cannot vouch for any other site. If a name was added since you accepted it, accept it again to use that name. Your device may still show a general warning. If you would rather not, use the downloads above.</p>{{else}}<p>The secure address is turned off on this outpost, so use the downloads above.</p>{{end}}</section>
 </div>{{end}}

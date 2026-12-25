@@ -538,7 +538,7 @@ func (s *Server) pluginPage(w http.ResponseWriter, r *http.Request) {
 	}
 	req := plugins.Request{Method: r.Method, Path: "/" + strings.Trim(file, "/"), Query: map[string]string{}, Form: map[string]string{}, Operator: s.isOperator(r)}
 	if u := s.user(r); u != nil && p.Can("accounts") {
-		req.User = &plugins.User{ID: u.ID, Name: u.Name}
+		req.User = pluginUser(u)
 	}
 	for k := range r.URL.Query() {
 		req.Query[k] = r.URL.Query().Get(k)

@@ -1,0 +1,15 @@
+{{define "content"}}{{$d := .Data}}<div class="wrap read"><h1>Certificate</h1>{{template "tabs" "certificate"}}
+{{if not $d.On}}<p>The secure address is turned off, so no certificate is in use. Start the outpost without <code>-https ""</code> to turn it on.</p>{{else}}
+{{if $d.Error}}<p class="error" role="alert">{{$d.Error}}</p>{{end}}
+{{if eq $d.Done "names"}}<p class="notice" role="status">Saved. Devices need the <a href="/outpost-ca.crt">new certificate</a> to use a name you just added. The other addresses work as before.</p>{{end}}
+{{if eq $d.Done "renew"}}<p class="notice" role="status">The outpost has a new certificate. Every device has to <a href="/outpost-ca.crt">accept it</a>, including this one.</p>{{end}}
+<p>The certificate lets browsers open this outpost securely, which the offline app and passkeys need. It only works for the names below, anything under them, and private network addresses.</p>
+<section><h2>Names</h2><p>These always work:</p><ul>{{range $d.Base}}<li>https://{{.}}:{{$d.Port}}</li>{{end}}</ul>
+{{if $d.Extra}}<p>You added:</p><ul>{{range $d.Extra}}<li><a href="https://{{.}}:{{$d.Port}}/">https://{{.}}:{{$d.Port}}</a></li>{{end}}</ul>{{end}}
+<form method="post" action="/operator/certificate" class="form"><label>Other names for this outpost <span class="hint">one per line, such as library.lan</span><textarea name="names" rows="5" maxlength="6000" spellcheck="false" autocapitalize="none">{{$d.Text}}</textarea></label>
+<p class="hint">The outpost answers to names ending in .local by itself. For any other name, set your router or DNS server to point it here. Only add names that belong to this outpost, because everyone who accepts the certificate trusts it for them.</p>
+<button name="do" value="names">Save names</button></form></section>
+<section><h2>On people's devices</h2><p>People accept the certificate once, with the steps on the <a href="/offline">Offline page</a>. Its fingerprint, for comparing:</p><p><code class="long">{{$d.Fingerprint}}</code></p><p><a class="button" href="/outpost-ca.crt">Download the certificate</a></p></section>
+<section><h2>Start over</h2><details><summary>Make a new certificate</summary><form method="post" action="/operator/certificate" class="form"><p>Do this if someone may have copied <code>data/certs/ca.key</code>. The names stay. Devices that accepted the old certificate still trust it until people remove it there, so tell them to.</p>
+<label class="radio"><input type="checkbox" name="sure" value="1" required> <span>Every device has to accept the new certificate</span></label><button name="do" value="renew">Make a new certificate</button></form></details></section>{{end}}
+</div>{{end}}

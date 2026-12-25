@@ -38,15 +38,21 @@
     guest: function (x) { return !x.owner && !x.staff && !x.sample; },
     // label is the name to show. Guests can type any name, so they are marked.
     label: function (x, name) {
-      if (x.owner) return host.names([x.owner]) || name || "Someone who has left";
+      if (x.owner) { var p = host.person(x.owner); return p ? p.name : name || "Someone who has left"; }
       if (!own.guest(x)) return name || "The operator";
       return name ? name + " (guest)" : "A guest";
+    },
+    // person is the same as HTML, with a link to their page unless plain.
+    person: function (x, name, plain) {
+      var p = x.owner && host.person(x.owner);
+      if (!p) return e(own.label(x, name));
+      return (plain ? e(p.name) : '<a href="/people/' + e(p.username) + '">' + e(p.name) + "</a>") + (p.pronouns ? " (" + e(p.pronouns) + ")" : "");
     },
     nameError: function (req, name) { return host.nameFree(String(name || ""), !!req.user, !!req.operator); },
     settings: function (req, x) {
       if (!own.possible(req, x) || (helps(req, x) && !own.controls(req, x))) return "";
-      var out = '<details><summary>Who can change this</summary><form method="post" class="form"><input type="hidden" name="action" value="owner"><label>Helpers <span class="hint">names of accounts, separated by commas</span><input name="helpers" maxlength="400" value="' +
-        e(host.names(x.helpers || [])) + '"></label>' + (req.operator ? '<label>Owner <span class="hint">name of an account</span><input name="owner" maxlength="60" value="' + e(x.owner ? host.names([x.owner]) : "") + '"></label>' : "") +
+      var out = '<details><summary>Who can change this</summary><form method="post" class="form"><input type="hidden" name="action" value="owner"><label>Helpers <span class="hint">usernames, separated by commas</span><input name="helpers" maxlength="400" value="' +
+        e(host.usernames(x.helpers || [])) + '"></label>' + (req.operator ? '<label>Owner <span class="hint">a username</span><input name="owner" maxlength="60" value="' + e(x.owner ? host.usernames([x.owner]) : "") + '"></label>' : "") +
         own.field(req, x) + (req.user && x.code && !owns(req, x) ? '<label class="radio"><input type="checkbox" name="adopt" value="1" checked> <span>Move it to my account, so I no longer need the code</span></label>' : "") + "<button>Save</button></form></details>";
       return out;
     },

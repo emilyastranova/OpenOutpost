@@ -20,11 +20,11 @@ func TestAccounts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ann, rec, err := s.Create("  Ann  Lee ", "correct horse")
-	if err != nil || ann.Name != "Ann Lee" {
+	ann, rec, err := s.Create(" Ann-Lee ", "correct horse")
+	if err != nil || ann.Username != "ann-lee" {
 		t.Fatal(ann, err)
 	}
-	for _, bad := range [][2]string{{"ann-lee", "long enough"}, {"ＡＮＮ LEE", "long enough"}, {"A", "long enough"}, {"<b>", "long enough"}, {"Bo", "short"}, {"Bobby Tables", "bobby tables"}} {
+	for _, bad := range [][2]string{{"ann-lee", "long enough"}, {"annlee", "long enough"}, {"ann lee", "long enough"}, {"A", "long enough"}, {"<b>", "long enough"}, {"Bo", "short"}, {"bobby-tables", "bobby tables"}} {
 		if _, _, err := s.Create(bad[0], bad[1]); err == nil {
 			t.Error("accepted", bad)
 		}
@@ -76,7 +76,7 @@ func TestAccounts(t *testing.T) {
 func TestRights(t *testing.T) {
 	s, _ := Open(t.TempDir())
 	ann, _, _ := s.Create("Ann", "long enough")
-	bo, _, _ := s.Create("Bo Berg", "long enough")
+	bo, _, _ := s.Create("bo-berg", "long enough")
 	if c, _ := s.Claim("a", ann); c != "" {
 		t.Error("an account needs no code")
 	}
@@ -93,7 +93,7 @@ func TestRights(t *testing.T) {
 		}
 	}
 	ids, err := s.Helpers("bo berg, Ann")
-	if err != nil || len(ids) != 2 || s.Names(ids) != "Bo Berg, Ann" {
+	if err != nil || len(ids) != 2 || s.Usernames(ids) != "bo-berg, ann" {
 		t.Error(ids, err)
 	}
 	if _, err := s.Helpers("Cy"); err == nil {
@@ -175,5 +175,29 @@ func TestPasskeySite(t *testing.T) {
 		if p != want[0] || e != want[1] {
 			t.Errorf("%s: %q %q", host, p, e)
 		}
+	}
+}
+
+func TestSuggest(t *testing.T) {
+	for in, want := range map[string]string{"Ann Lee": "ann-lee", " José  Núñez! ": "jose-nunez", "O'Brien": "obrien", "王": "", "a": "", "x y": "x-y", strings.Repeat("ab ", 20): "ab-ab-ab-ab-ab-ab-ab-ab-ab-ab"} {
+		if got := Suggest(in); got != want {
+			t.Errorf("%q: %q", in, got)
+		}
+	}
+}
+
+// Accounts made when there was one name for everything.
+func TestOldAccounts(t *testing.T) {
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "accounts.json"), []byte(`{"accounts":{"u1":{"id":"u1","name":"Ann Lee","password":"`+hash("long enough")+`"},"u2":{"id":"u2","name":"王芳"},"u3":{"id":"u3","name":"Ann Leé 2"}}}`), 0o600)
+	s, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a, err := s.SignIn("Ann Lee", "long enough"); err != nil || a.Username != "ann-lee" || a.Shown() != "Ann Lee" {
+		t.Error(a, err)
+	}
+	if a := s.Get("u2"); a.Username != "member" || a.Shown() != "王芳" {
+		t.Errorf("%+v", a)
 	}
 }

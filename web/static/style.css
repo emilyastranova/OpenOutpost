@@ -35,12 +35,15 @@ h2{font-size:1.25rem;margin:2.2rem 0 .6rem}
 .theme button{background:none;border:0;color:inherit;padding:.6rem}.theme button:hover{color:var(--blaze)}
 .theme .to-light{display:none}
 :root[data-theme=dark] .to-dark{display:none}:root[data-theme=dark] .to-light{display:block}
-@media(min-width:60.01rem){.menu-box{display:none}.theme{order:3}.who{order:4}}
+/* A long menu wraps within itself, so the buttons stay on the first row. */
+@media(min-width:60.01rem){.menu-box{display:none}.top .wrap{flex-wrap:nowrap;gap:0 .6rem}.top nav{justify-content:flex-end;min-width:0;margin-right:.4rem}.brand,.theme,.who{flex:none}.theme{order:3}.who{order:4}}
 .top .who{padding:.6rem;border-radius:99px}.top .who:hover{color:var(--blaze)}.who .in{fill:var(--blaze);stroke:var(--blaze)}
+.way{white-space:pre-line;overflow-wrap:anywhere}.way-row{display:grid;grid-template-columns:minmax(8rem,1fr) 2fr;gap:0 1rem;align-items:start}@media(max-width:36rem){.way-row{grid-template-columns:1fr;border-bottom:1px solid color-mix(in srgb,currentColor 20%,transparent);padding-bottom:.6rem}}
+code.long{overflow-wrap:anywhere}
 .own details{margin:.4rem 0}.as{margin:0}
 @media(max-width:60rem){
 .top .wrap{flex-wrap:wrap;gap:0 .2rem;position:relative}
-.menu-button{display:block}.menu-box{right:.5rem;top:.5rem}
+.brand{flex:1 1 0;min-width:0}.menu-button{display:block}.menu-box{right:.5rem;top:.5rem}
 .menu-box:focus-visible+.menu-button{outline:3px solid var(--blaze)}
 .menu-box:checked+.menu-button{background:var(--pine-ink);color:var(--pine)}
 .top nav{display:none;flex-basis:100%;padding:.4rem 0 .6rem}.menu-box:checked~nav{display:grid;grid-template-columns:1fr 1fr;gap:0 1.5rem}

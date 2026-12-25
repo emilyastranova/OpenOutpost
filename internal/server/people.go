@@ -3,8 +3,10 @@ package server
 import (
 	"encoding/json"
 	"errors"
+	"html/template"
 	"log"
 	"net/http"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -134,10 +136,10 @@ func (s *Server) access(r *http.Request, i store.Item) access {
 	o := s.acc.Owner(thing)
 	x := access{Thing: thing, Kind: i.Kind, Right: s.rightTo(thing, by), HasCode: o.Code != "", Open: o.Open, SignedIn: by.user != nil}
 	if x.Controls() || x.HasCode {
-		x.Helpers = s.acc.Names(o.Helpers)
+		x.Helpers = s.acc.Usernames(o.Helpers)
 	}
 	if x.Operator() {
-		x.Owner = s.acc.Names([]string{o.Account})
+		x.Owner = s.acc.Usernames([]string{o.Account})
 	}
 	return x
 }
@@ -277,6 +279,14 @@ func (s *Server) own(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, s.present(it).URL, http.StatusSeeOther)
 }
 
+func full(err error) string {
+	t := sentence(err)
+	if strings.HasSuffix(t, "?") {
+		return t
+	}
+	return t + "."
+}
+
 // --- Account pages --------------------------------------------------------
 
 type accountPage struct {
@@ -290,6 +300,7 @@ type accountPage struct {
 	Devices                     int
 	Posts                       []post
 	Listed                      []plugins.Result
+	Profile                     accounts.Profile // as typed, with empty rows to fill in
 }
 
 func (s *Server) showAccount(w http.ResponseWriter, r *http.Request, status int, d accountPage) {
@@ -305,6 +316,12 @@ func (s *Server) showAccount(w http.ResponseWriter, r *http.Request, status int,
 		d.KeyAddress = "https://outpost.local:" + s.opt.HTTPSPort
 	}
 	if d.User != nil && d.Code == "" {
+		if d.Profile.Contacts == nil {
+			d.Profile = d.User.Profile
+		}
+		for more := 0; more < 2 && len(d.Profile.Contacts) < accounts.MaxContacts; more++ {
+			d.Profile.Contacts = append(d.Profile.Contacts, accounts.Contact{})
+		}
 		d.Devices = s.acc.Devices(d.User.ID)
 		mine := s.acc.Owned(d.User.ID)
 		d.Posts = s.presentAll(s.db.List(func(i store.Item) bool { return i.Replaces == "" && !i.Hidden && slices.Contains(mine, i.ID) }))
@@ -338,10 +355,27 @@ func (s *Server) slow(w http.ResponseWriter, r *http.Request, name string) bool 
 	return true
 }
 
+// reserved keeps people from using a name that would mislead others.
+func (s *Server) reserved(name string) error {
+	k := accounts.Key(name)
+	if slices.Contains([]string{"operator", "admin", "administrator", "anonymous", "guest", "outpost", accounts.Key(s.config().Name)}, k) {
+		return errors.New("that name is kept for the outpost. Choose another")
+	}
+	for _, x := range s.allKeys() {
+		if x.Endorsed && accounts.Key(x.Author) == k {
+			return errors.New("that name belongs to a verified signing key. Choose another, or ask the operator")
+		}
+	}
+	return nil
+}
+
 func (s *Server) accountNew(w http.ResponseWriter, r *http.Request) {
-	name := r.FormValue("name")
+	name := r.FormValue("username")
 	fail := func(err error) {
-		s.showAccount(w, r, 400, accountPage{NewError: sentence(err) + ".", Name: name, New: true})
+		if n := accounts.Suggest(name); n != "" {
+			name = n
+		}
+		s.showAccount(w, r, 400, accountPage{NewError: full(err), Name: name, New: true})
 	}
 	if s.config().NoSignUp && !s.isOperator(r) {
 		fail(errors.New("the operator has turned off new accounts"))
@@ -351,16 +385,9 @@ func (s *Server) accountNew(w http.ResponseWriter, r *http.Request) {
 		s.message(w, r, http.StatusTooManyRequests, "Slow down a little", "This device has made several accounts. Wait a few minutes, then try again.")
 		return
 	}
-	k := accounts.Key(name)
-	if slices.Contains([]string{"operator", "admin", "administrator", "anonymous", "guest", "outpost", accounts.Key(s.config().Name)}, k) {
-		fail(errors.New("that name is kept for the outpost. Choose another"))
+	if err := s.reserved(name); err != nil {
+		fail(err)
 		return
-	}
-	for _, x := range s.allKeys() {
-		if x.Endorsed && accounts.Key(x.Author) == k {
-			fail(errors.New("that name belongs to a verified signing key. Choose another, or ask the operator"))
-			return
-		}
 	}
 	a, code, err := s.acc.Create(name, r.FormValue("password"))
 	if err != nil {
@@ -373,11 +400,11 @@ func (s *Server) accountNew(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	s.showAccount(w, r, 200, accountPage{User: a, Code: code, CodeFor: a.Name})
+	s.showAccount(w, r, 200, accountPage{User: a, Code: code, CodeFor: a.Username})
 }
 
 func (s *Server) accountSignIn(w http.ResponseWriter, r *http.Request) {
-	name := r.FormValue("name")
+	name := r.FormValue("username")
 	if s.slow(w, r, name) {
 		return
 	}
@@ -386,7 +413,7 @@ func (s *Server) accountSignIn(w http.ResponseWriter, r *http.Request) {
 		err = s.enter(w, r, a, r.FormValue("long") != "")
 	}
 	if err != nil {
-		s.showAccount(w, r, http.StatusForbidden, accountPage{Error: sentence(err) + ".", Name: name})
+		s.showAccount(w, r, http.StatusForbidden, accountPage{Error: full(err), Name: name})
 		return
 	}
 	to := localPath(r.FormValue("back"))
@@ -405,7 +432,7 @@ func (s *Server) accountSignOut(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) accountRecover(w http.ResponseWriter, r *http.Request) {
-	name := r.FormValue("name")
+	name := r.FormValue("username")
 	if s.slow(w, r, name) {
 		return
 	}
@@ -414,10 +441,10 @@ func (s *Server) accountRecover(w http.ResponseWriter, r *http.Request) {
 		err = s.enter(w, r, a, false)
 	}
 	if err != nil {
-		s.showAccount(w, r, http.StatusForbidden, accountPage{Error: sentence(err) + ".", Name: name, Recover: true})
+		s.showAccount(w, r, http.StatusForbidden, accountPage{Error: full(err), Name: name, Recover: true})
 		return
 	}
-	s.showAccount(w, r, 200, accountPage{User: a, Code: code, CodeFor: a.Name})
+	s.showAccount(w, r, 200, accountPage{User: a, Code: code, CodeFor: a.Username})
 }
 
 // accountChange handles the forms of someone who is signed in.
@@ -428,7 +455,11 @@ func (s *Server) accountChange(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	do := r.FormValue("do")
-	if do != "devices" && s.slow(w, r, u.Name) {
+	if do == "profile" {
+		s.saveProfile(w, r, u)
+		return
+	}
+	if do != "devices" && s.slow(w, r, u.Username) {
 		return
 	}
 	token := ""
@@ -450,7 +481,7 @@ func (s *Server) accountChange(w http.ResponseWriter, r *http.Request) {
 		case "recovery":
 			var code string
 			if code, err = s.acc.NewRecovery(u.ID); err == nil {
-				s.showAccount(w, r, 200, accountPage{User: u, Code: code, CodeFor: u.Name})
+				s.showAccount(w, r, 200, accountPage{User: u, Code: code, CodeFor: u.Username})
 				return
 			}
 		case "delete":
@@ -463,10 +494,68 @@ func (s *Server) accountChange(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if err != nil {
-		s.showAccount(w, r, 400, accountPage{User: u, Error: sentence(err) + "."})
+		s.showAccount(w, r, 400, accountPage{User: u, Error: full(err)})
 		return
 	}
 	http.Redirect(w, r, "/account", http.StatusSeeOther)
+}
+
+func (s *Server) saveProfile(w http.ResponseWriter, r *http.Request, u *accounts.Account) {
+	if !s.limit.allow("own "+clientIP(r), 20, 10) {
+		s.message(w, r, http.StatusTooManyRequests, "Slow down a little", tooFast)
+		return
+	}
+	p := accounts.Profile{Name: r.FormValue("display"), Pronouns: r.FormValue("pronouns"), Members: r.FormValue("seen") == "members"}
+	how, detail := r.Form["how"], r.Form["detail"]
+	for i := range min(len(how), len(detail), accounts.MaxContacts+2) {
+		p.Contacts = append(p.Contacts, accounts.Contact{How: how[i], Detail: detail[i]})
+	}
+	err := s.reserved(p.Name)
+	if err == nil {
+		err = s.acc.SetProfile(u.ID, p)
+	}
+	if err != nil {
+		s.showAccount(w, r, 400, accountPage{User: u, Error: full(err), Profile: p})
+		return
+	}
+	http.Redirect(w, r, "/account?saved=1", http.StatusSeeOther)
+}
+
+// way is how to reach someone. A number is only a phone number if they say
+// so, because it can also be a radio frequency.
+type way struct{ Contact }
+
+var phoneLike = regexp.MustCompile(`(?i)phone|call|text|sms|mobile|cell`)
+
+func (w way) Link() template.URL {
+	l := w.Contact.Link()
+	if strings.HasPrefix(string(l), "tel:") && !phoneLike.MatchString(w.Name) {
+		return ""
+	}
+	return l
+}
+
+// person is the page about someone who has an account.
+func (s *Server) person(w http.ResponseWriter, r *http.Request) {
+	a := s.acc.ByName(r.PathValue("username"))
+	if a == nil || a.Username != r.PathValue("username") || a.Suspended && !s.isOperator(r) {
+		s.notFound(w, r)
+		return
+	}
+	u := s.user(r)
+	d := map[string]any{"Name": a.Shown(), "Username": a.Username, "Pronouns": a.Pronouns, "Self": u != nil && u.ID == a.ID, "Has": len(a.Contacts) > 0}
+	if !a.Members || u != nil || s.isOperator(r) {
+		var l []way
+		for _, c := range a.Contacts {
+			l = append(l, way{Contact{Name: c.How, Detail: c.Detail}})
+		}
+		d["Contacts"] = l
+	}
+	mine := s.acc.Owned(a.ID)
+	d["Posts"] = s.presentAll(s.db.List(func(i store.Item) bool {
+		return i.Replaces == "" && i.Kind != store.Reply && !i.Hidden && !i.Expired() && slices.Contains(mine, i.ID)
+	}))
+	s.render(w, r, 200, "person", a.Shown(), "people", d)
 }
 
 // --- Passkeys -------------------------------------------------------------
@@ -502,7 +591,7 @@ func (s *Server) passkey(w http.ResponseWriter, r *http.Request) {
 				have = append(have, k.ID)
 			}
 		}
-		reply(w, r, 200, map[string]any{"challenge": s.acc.Challenge(u.ID), "site": site, "outpost": s.config().Name, "id": u.ID, "name": u.Name, "have": have})
+		reply(w, r, 200, map[string]any{"challenge": s.acc.Challenge(u.ID), "site": site, "outpost": s.config().Name, "id": u.ID, "name": u.Shown(), "username": u.Username, "have": have})
 		return
 	case "start":
 		reply(w, r, 200, map[string]any{"challenge": s.acc.Challenge(""), "site": site})
@@ -553,9 +642,11 @@ func (s *Server) accountsSave(w http.ResponseWriter, r *http.Request) {
 		a := s.acc.Get(id)
 		var code string
 		if code, err = s.acc.NewRecovery(id); err == nil {
-			s.showAccounts(w, r, 200, map[string]any{"Code": code, "CodeFor": a.Name})
+			s.showAccounts(w, r, 200, map[string]any{"Code": code, "CodeFor": a.Username})
 			return
 		}
+	case "clear":
+		err = s.acc.SetProfile(id, accounts.Profile{})
 	case "suspend", "allow":
 		err = s.acc.Suspend(id, r.FormValue("do") == "suspend")
 	case "delete":
@@ -566,7 +657,7 @@ func (s *Server) accountsSave(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if err != nil {
-		s.showAccounts(w, r, 400, map[string]any{"Error": sentence(err) + "."})
+		s.showAccounts(w, r, 400, map[string]any{"Error": full(err)})
 		return
 	}
 	http.Redirect(w, r, "/operator/accounts", http.StatusSeeOther)
@@ -575,7 +666,28 @@ func (s *Server) accountsSave(w http.ResponseWriter, r *http.Request) {
 // --- For plugins ----------------------------------------------------------
 
 func (s *Server) PluginAccounts(names string) ([]string, error) { return s.acc.Helpers(names) }
-func (s *Server) PluginNames(ids []string) string               { return s.acc.Names(ids) }
+func (s *Server) PluginUsernames(ids []string) string           { return s.acc.Usernames(ids) }
+
+func (s *Server) PluginPerson(id string) *plugins.User {
+	if a := s.acc.Get(id); a != nil {
+		u := pluginUser(a)
+		u.Contact = "" // theirs to share
+		return u
+	}
+	return nil
+}
+
+func pluginUser(a *accounts.Account) *plugins.User {
+	u := &plugins.User{ID: a.ID, Name: a.Shown(), Username: a.Username, Pronouns: a.Pronouns}
+	if len(a.Contacts) > 0 {
+		u.Contact = a.Contacts[0].How + ": " + strings.ReplaceAll(a.Contacts[0].Detail, "\n", ", ")
+		if c := []rune(u.Contact); len(c) > 300 {
+			u.Contact = string(c[:300])
+		}
+	}
+	return u
+}
+
 func (s *Server) PluginNameFree(name string, user, operator bool) error {
 	by := actor{operator: operator}
 	if user {

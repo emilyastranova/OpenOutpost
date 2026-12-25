@@ -40,13 +40,14 @@ const (
 
 type Account struct {
 	ID        string    `json:"id"`
-	Name      string    `json:"name"`
+	Username  string    `json:"username"`
 	Password  string    `json:"password"` // salted hash
 	Recovery  string    `json:"recovery"` // salted hash
 	Passkeys  []Passkey `json:"passkeys,omitempty"`
 	Created   int64     `json:"created"`
 	Seen      int64     `json:"seen,omitempty"` // the day of the last visit
 	Suspended bool      `json:"suspended,omitempty"`
+	Profile
 }
 
 type session struct {
@@ -73,6 +74,7 @@ type Store struct {
 	dir    string
 	p      people
 	owners map[string]Owner
+	names  map[string]string // from Key of usernames and display names to IDs
 
 	challenges map[string]challenge
 	decoy      string
@@ -101,10 +103,38 @@ func Open(dir string) (*Store, error) {
 	if s.owners == nil {
 		s.owners = map[string]Owner{}
 	}
+	s.index()
+	for _, a := range s.p.Accounts { // version 0.1 had one name for everything
+		if a.Username != "" {
+			continue
+		}
+		base := Suggest(a.Name)
+		if base == "" {
+			base = "member"
+		}
+		u := base
+		for n := 2; s.names[Key(u)] != "" && s.names[Key(u)] != a.ID; n++ {
+			u = base[:min(len(base), 26)] + strconv.Itoa(n)
+		}
+		a.Username = u
+		s.index()
+	}
 	return s, nil
 }
 
+func (s *Store) index() {
+	s.names = map[string]string{}
+	for _, a := range s.p.Accounts {
+		for _, n := range []string{a.Name, a.Username} {
+			if k := Key(n); k != "" {
+				s.names[k] = a.ID
+			}
+		}
+	}
+}
+
 func (s *Store) savePeople() error {
+	s.index()
 	now := time.Now().Unix()
 	for k, x := range s.p.Sessions {
 		if x.Expires < now {
@@ -194,22 +224,6 @@ func Key(name string) string {
 	return b.String()
 }
 
-func tidyName(n string) (string, error) {
-	n = strings.Join(strings.Fields(norm.NFC.String(n)), " ")
-	if c := utf8.RuneCountInString(n); !utf8.ValidString(n) || c < 2 || c > 40 {
-		return "", errors.New("use a name of 2 to 40 characters")
-	}
-	for _, r := range n {
-		if !unicode.IsLetter(r) && !unicode.IsDigit(r) && !unicode.IsMark(r) && !strings.ContainsRune(" -'’.&", r) {
-			return "", errors.New("use only letters, numbers, spaces, hyphens and apostrophes in the name")
-		}
-	}
-	if len(Key(n)) < 2 {
-		return "", errors.New("use a name with at least two letters or numbers")
-	}
-	return n, nil
-}
-
 func checkPassword(p, name string) error {
 	switch {
 	case utf8.RuneCountInString(p) < 8:
@@ -217,20 +231,13 @@ func checkPassword(p, name string) error {
 	case len(p) > 500:
 		return errors.New("that password is too long")
 	case Key(p) == Key(name):
-		return errors.New("choose a password that is not your name")
+		return errors.New("choose a password that is not your username")
 	}
 	return nil
 }
 
-func (s *Store) byName(name string) *Account {
-	k := Key(name)
-	for _, a := range s.p.Accounts {
-		if Key(a.Name) == k {
-			return a
-		}
-	}
-	return nil
-}
+// byKey finds an account by username or display name. No two are alike.
+func (s *Store) byKey(k string) *Account { return s.p.Accounts[s.names[k]] }
 
 func (s *Store) copyOf(a *Account) *Account {
 	if a == nil {
@@ -238,16 +245,15 @@ func (s *Store) copyOf(a *Account) *Account {
 	}
 	c := *a
 	c.Passkeys = slices.Clone(a.Passkeys)
+	c.Contacts = slices.Clone(a.Contacts)
 	return &c
 }
 
+// ByName finds someone by username or display name.
 func (s *Store) ByName(name string) *Account {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if Key(name) == "" {
-		return nil
-	}
-	return s.copyOf(s.byName(name))
+	return s.copyOf(s.byKey(Key(name)))
 }
 
 func (s *Store) Get(id string) *Account {
@@ -256,7 +262,19 @@ func (s *Store) Get(id string) *Account {
 	return s.copyOf(s.p.Accounts[id])
 }
 
-// List returns every account by name.
+// Author finds who wrote something as username at a time. A later account with
+// the same username is someone else.
+func (s *Store) Author(username string, at int64) *Account {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	a := s.byKey(Key(username))
+	if username == "" || a == nil || a.Username != username || a.Created > at {
+		return nil
+	}
+	return s.copyOf(a)
+}
+
+// List returns every account by username.
 func (s *Store) List() []*Account {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -264,15 +282,15 @@ func (s *Store) List() []*Account {
 	for _, a := range s.p.Accounts {
 		l = append(l, s.copyOf(a))
 	}
-	slices.SortFunc(l, func(a, b *Account) int { return strings.Compare(Key(a.Name), Key(b.Name)) })
+	slices.SortFunc(l, func(a, b *Account) int { return strings.Compare(a.Username, b.Username) })
 	return l
 }
 
 // --- Signing up and in ----------------------------------------------------
 
 // Create adds an account and returns its recovery code, which is not kept.
-func (s *Store) Create(name, password string) (*Account, string, error) {
-	name, err := tidyName(name)
+func (s *Store) Create(username, password string) (*Account, string, error) {
+	name, err := tidyUsername(username)
 	if err != nil {
 		return nil, "", err
 	}
@@ -280,11 +298,11 @@ func (s *Store) Create(name, password string) (*Account, string, error) {
 		return nil, "", err
 	}
 	rec := code(4)
-	a := &Account{ID: "u" + random(8), Name: name, Password: hash(password), Recovery: hash(rec), Created: time.Now().Unix()}
+	a := &Account{ID: "u" + random(8), Username: name, Password: hash(password), Recovery: hash(rec), Created: time.Now().Unix()}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.byName(name) != nil {
-		return nil, "", errors.New("someone already uses that name, or one very like it")
+	if s.byKey(Key(name)) != nil {
+		return nil, "", errors.New("someone already uses that username, or one very like it")
 	}
 	if len(s.p.Accounts) >= maxAccounts {
 		return nil, "", errors.New("there is no room for more accounts")
@@ -292,14 +310,15 @@ func (s *Store) Create(name, password string) (*Account, string, error) {
 	s.p.Accounts[a.ID] = a
 	if err := s.savePeople(); err != nil {
 		delete(s.p.Accounts, a.ID)
+		s.index()
 		return nil, "", err
 	}
 	return s.copyOf(a), rec, nil
 }
 
 var (
-	ErrSignIn    = errors.New("that name and password do not belong together")
-	ErrRecovery  = errors.New("that name and recovery code do not belong together")
+	ErrSignIn    = errors.New("that username and password do not belong together")
+	ErrRecovery  = errors.New("that username and recovery code do not belong together")
 	ErrSuspended = errors.New("the operator has suspended this account")
 	ErrGone      = errors.New("that account no longer exists")
 )
@@ -310,9 +329,10 @@ func (s *Store) prove(name, secret, kind string) *Account {
 	if s.decoy == "" {
 		s.decoy = hash("decoy")
 	}
-	a, h := s.copyOf(s.byName(name)), s.decoy
+	a, h := s.copyOf(s.byKey(Key(name))), s.decoy
 	s.mu.Unlock()
-	if a != nil && Key(name) != "" {
+	// Typing "Ann Lee" for ann-lee is fine, but a display name is no login.
+	if a != nil && Key(a.Username) == Key(name) {
 		h = a.Password
 		if kind == recoveryName {
 			h = a.Recovery
@@ -347,7 +367,7 @@ func (s *Store) Recover(name, rec, password string) (*Account, string, error) {
 	if a.Suspended {
 		return nil, "", ErrSuspended
 	}
-	if err := checkPassword(password, a.Name); err != nil {
+	if err := checkPassword(password, a.Username); err != nil {
 		return nil, "", err
 	}
 	next := code(4)
@@ -378,7 +398,7 @@ func (s *Store) ChangePassword(id, old, password, keep string) error {
 	if !matches(a.Password, old) {
 		return errors.New("the current password is not right")
 	}
-	if err := checkPassword(password, a.Name); err != nil {
+	if err := checkPassword(password, a.Username); err != nil {
 		return err
 	}
 	h := hash(password)
@@ -613,14 +633,14 @@ func (s *Store) Helpers(names string) ([]string, error) {
 	return ids, nil
 }
 
-// Names turns accounts back into names. Deleted ones are left out.
-func (s *Store) Names(ids []string) string {
+// Usernames turns accounts back into usernames. Deleted ones are left out.
+func (s *Store) Usernames(ids []string) string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var out []string
 	for _, id := range ids {
 		if a := s.p.Accounts[id]; a != nil {
-			out = append(out, a.Name)
+			out = append(out, a.Username)
 		}
 	}
 	return strings.Join(out, ", ")

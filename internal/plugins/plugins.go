@@ -49,7 +49,7 @@ var Permissions = map[string]string{
 	"board.write":     "Post to the board",
 	"library.search":  "Search the library",
 	"search.provide":  "Add its own results to search",
-	"accounts":        "See the name of the account someone is signed in with, and let people own what they add",
+	"accounts":        "See the name, pronouns and first contact method of whoever is signed in, and let people own what they add",
 	"share":           "Send its entries to other outposts, and show theirs",
 	"browser.scripts": "Run its own scripts in visitors' browsers, which gives it full control of the pages they see",
 }
@@ -70,7 +70,8 @@ type Host interface {
 	PluginSearch(q string, limit int) []map[string]any
 	PluginShared(plugin string) []map[string]any // entries from other outposts
 	PluginAccounts(names string) ([]string, error)
-	PluginNames(ids []string) string
+	PluginUsernames(ids []string) string
+	PluginPerson(id string) *User
 	PluginNameFree(name string, user, operator bool) error
 }
 
@@ -361,8 +362,11 @@ type Request struct {
 
 // User is an account as plugins see it.
 type User struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
+	ID       string `json:"id"`
+	Name     string `json:"name"` // the one to show
+	Username string `json:"username"`
+	Pronouns string `json:"pronouns"`
+	Contact  string `json:"contact"` // the first way to reach them, for filling in forms
 }
 
 type Response struct {
@@ -648,7 +652,14 @@ func (m *Manager) start(p *Plugin) (*instance, error) {
 			}
 			return in.js(map[string]any{"ids": append([]string{}, ids...)})
 		})
-		host.Set("names", func(ids []string) string { return m.host.PluginNames(ids) })
+		host.Set("usernames", func(ids []string) string { return m.host.PluginUsernames(ids) })
+		host.Set("person", func(id string) goja.Value {
+			u := m.host.PluginPerson(id)
+			if u == nil {
+				return goja.Null()
+			}
+			return in.js(u)
+		})
 		host.Set("nameFree", func(name string, user, operator bool) string {
 			if err := m.host.PluginNameFree(name, user, operator); err != nil {
 				return strings.ToUpper(err.Error()[:1]) + err.Error()[1:] + "."

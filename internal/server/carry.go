@@ -17,6 +17,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"openoutpost/internal/accounts"
 	"openoutpost/internal/carry"
 	"openoutpost/internal/content"
 	"openoutpost/internal/library"
@@ -517,7 +518,7 @@ func (s *Server) takeItems(b []byte, p *carry.Parcel, all bool, rc *receipt) err
 func (s *Server) unfit(r store.Record, keys *[]string) error {
 	bad := errors.New("not a valid contribution")
 	if !imageID.MatchString(r.ID) || r.Target != "" || r.Time <= 0 || len(r.Images) > maxImages || len(r.Body) > 100<<10 ||
-		!utf8.ValidString(r.Title+r.Body+r.Author) || utf8.RuneCountInString(r.Title) > 140 || utf8.RuneCountInString(r.Author) > 60 {
+		!utf8.ValidString(r.Title+r.Body+r.Author) || utf8.RuneCountInString(r.Title) > 140 || utf8.RuneCountInString(r.Author) > 60 || r.User != "" && !accounts.IsUsername(r.User) {
 		return bad
 	}
 	for _, im := range r.Images {
