@@ -228,18 +228,27 @@
   }
 
   // --- Am I looking at a saved copy? -----------------------------------
+  // news.js greys out what needs the outpost.
+  function range(is) {
+    if (root.getAttribute("data-range") === is) return;
+    root.setAttribute("data-range", is);
+    var e = doc.createEvent("Event"); e.initEvent("outpost-range", false, false); window.dispatchEvent(e);
+  }
+  var slow = setTimeout(function () { range("out"); }, 8000);
   fetch("/api/v1/status", { cache: "no-store" }).then(function (r) {
     if (!r.ok) throw 0;
+    clearTimeout(slow); range("in");
     flush();
     autoSync();
     return r.json().then(function (a) { handIn(a.key); });
   }).catch(function () {
+    clearTimeout(slow); range("out");
     if (doc.querySelector("[data-packs]") && location.pathname !== "/offline") {
       note("The outpost is out of range, and that page is not saved on this device. Here is what is.");
       return;
     }
     var t = new Date(Number(doc.body.getAttribute("data-rendered")) * 1000);
-    note("The outpost is out of range. This copy was saved " + t.toLocaleString() + ".");
+    note("The outpost is out of range. This copy was saved " + t.toLocaleString() + ". Greyed-out links are not saved on this device.");
   });
 
   // --- Saving for offline ----------------------------------------------
@@ -247,8 +256,42 @@
   if (!can) { each("[data-insecure]", function (e) { e.hidden = false; }); return; }
   // Saved pages are useless without the worker that serves them, so saving
   // waits for it and fails out loud if it could not be installed.
-  var worker = navigator.serviceWorker.register("/sw.js");
+  var worker = navigator.serviceWorker.register("/sw.js").then(function (reg) {
+    // Registered is not yet working: wait until it is ready to answer.
+    return reg.active || Promise.race([navigator.serviceWorker.ready, new Promise(function (ok, no) { setTimeout(no, 20000); })]);
+  });
   worker.catch(function () {});
+
+  // The video and sound of a page: the first version this browser can play,
+  // with its subtitles and still picture.
+  function mediaOf(d) {
+    var out = [];
+    function add(a) { var u = a && new URL(a, location.origin); if (u && u.origin === location.origin && out.indexOf(u.pathname + u.search) < 0) out.push(u.pathname + u.search); }
+    Array.prototype.forEach.call(d.querySelectorAll("video,audio"), function (m) {
+      var probe = doc.createElement(m.tagName), all = Array.prototype.slice.call(m.querySelectorAll("source[src]"));
+      var one = all.filter(function (s) { var t = s.getAttribute("type"); return !t || probe.canPlayType(t); })[0] || all[0];
+      add(m.getAttribute("src") || (one && one.getAttribute("src"))); add(m.getAttribute("poster"));
+      Array.prototype.forEach.call(m.querySelectorAll("track[src]"), function (t) { add(t.getAttribute("src")); });
+    });
+    return out;
+  }
+  function sizeOf(u) { return fetch(u, { method: "HEAD" }).then(function (r) { return r.ok ? Number(r.headers.get("Content-Length")) || 0 : 0; }); }
+  // saveMedia stores the files, or fails: a page without its video is not saved.
+  function saveMedia(cache, urls, report) {
+    var got = 0;
+    return urls.reduce(function (p, u) {
+      return p.then(function () { return cache.match(u); }).then(function (hit) {
+        if (hit) return hit.blob().then(function (b) { got += b.size; });
+        return fetch(u).then(function (r) {
+          if (r.status !== 200) throw new Error(u);
+          var c = r.body && r.clone(), put = cache.put(u, r);
+          if (!c) return put.then(function () { return cache.match(u); }).then(function (x) { return x.blob(); }).then(function (b) { got += b.size; });
+          var from = c.body.getReader();
+          return Promise.all([put, (function next() { return from.read().then(function (x) { if (x.done) return; got += x.value.length; report(got); return next(); }); })()]);
+        });
+      });
+    }, Promise.resolve()).then(function () { return got; });
+  }
 
   function savePage(cache, url) {
     // Without cookies, so an operator's tools never end up in a saved copy.
@@ -322,8 +365,9 @@
         if (!u) return Promise.resolve();
         return savePage(cache, u).then(function (s) {
           var l = savedList(), w = want[u];
+          var media = (had[u] || {}).media || [];
           if (had[u] && !had[u].by) w.by = "";
-          l[u] = { title: s.title, bytes: s.bytes, more: s.more, version: w.version, time: w.time, safe: w.safe, by: w.by }; keep("saved", l);
+          l[u] = { title: s.title, bytes: s.bytes + (media.length ? had[u].mediaBytes || 0 : 0), more: s.more.concat(media), media: media, mediaBytes: (had[u] || {}).mediaBytes, version: w.version, time: w.time, safe: w.safe, by: w.by }; keep("saved", l);
         }).catch(function () { failed++; }).then(function () { done++; report("Saved " + done + " of " + total); return next(); });
       }
       return gone.reduce(function (p, u) { return p.then(function () { return drop(cache, u); }); }, Promise.resolve()).then(function () {
@@ -339,7 +383,7 @@
         }, Promise.resolve()).then(function () { return cut; });
       }).then(function (cut) {
         // These keep the app usable out of range, whatever the rules say.
-        ["/offline", "/carry", "/maps"].forEach(function (u) { savePage(cache, u).catch(function () {}); });
+        basics(cache);
         if (!failed) keep("layout", x[1].layout);
         keep("synced", Date.now());
         report(failed ? total - failed + " pages saved, " + failed + " could not be saved. Try again in better range."
@@ -350,7 +394,12 @@
     syncing.then(end, end);
     return syncing;
   }
+  function basics(cache) { ["/", "/new", "/offline", "/carry", "/maps"].forEach(function (u) { savePage(cache, u).catch(function () {}); }); }
   function autoSync() {
+    // What's new is kept even if nothing else was chosen.
+    if (can && !Object.keys(rulesNow().packs).length && Date.now() - load("basics", 0) > 2 * 60 * 1000) {
+      keep("basics", Date.now()); worker.then(function () { return caches.open("saved"); }).then(basics).catch(function () {});
+    }
     if (can && Object.keys(rulesNow().packs).length && Date.now() - load("synced", 0) > 2 * 60 * 1000) sync(function () {}).catch(function () {});
   }
 
@@ -371,19 +420,65 @@
     }, Promise.resolve()).catch(function () {});
   }
 
-  var btn = $("[data-save]");
+  function amount(n) { return n < 1e6 ? Math.max(1, Math.round(n / 1000)) + " KB" : (n / 1e6).toFixed(1) + " MB"; }
+  var btn = $("[data-save]"), at = location.pathname + location.search;
+  // Copies of pages that cannot work offline were kept by earlier versions.
+  if ($("[data-no-save]") && savedList()[at]) caches.open("saved").then(function (c) { return drop(c, at); }).catch(function () {});
   if (btn) {
-    btn.hidden = false;
+    var media = mediaOf(doc), total = 0, say = function (t) { status("[data-save-status]", t); };
+    var kept = function () { var s = savedList()[at]; return s && !s.by && media.every(function (u) { return (s.media || []).indexOf(u) >= 0; }) ? s : null; };
+    var face = function () {
+      var s = kept(); btn.hidden = false;
+      if (s) btn.setAttribute("data-kept", ""); else btn.removeAttribute("data-kept");
+      btn.textContent = s ? "Remove from this device" : media.length ? "Save with video or sound" + (total ? ", " + amount(total) : "") : "Save for offline";
+    };
+    var refresh = function (c, more, bytes) {
+      return savePage(c, at).then(function (s) {
+        var l = savedList(); l[at] = { title: s.title, bytes: s.bytes + bytes, more: s.more.concat(more), media: more, mediaBytes: bytes, by: "" };
+        if (!keep("saved", l)) throw 0;
+      });
+    };
+    face();
+    if (kept()) {
+      // Browsers may clear their storage, so look before saying it is here.
+      Promise.all([at].concat(media).map(function (u) { return caches.match(u, { ignoreVary: true }); })).then(function (x) {
+        if (!x.every(Boolean)) { var l = savedList(); delete l[at]; keep("saved", l); face(); return; }
+        say("Saved on this device.");
+        // In range, bring the copy up to date.
+        var s = kept(); worker.then(function () { return caches.open("saved"); }).then(function (c) { if (kept()) return refresh(c, s.media || [], s.mediaBytes || 0); }).catch(function () {});
+      });
+    } else if (media.length) Promise.all(media.map(sizeOf)).then(function (n) { total = n.reduce(function (a, b) { return a + b; }, 0); face(); }).catch(function () {});
     btn.onclick = function () {
-      status("[data-save-status]", "Saving…");
-      worker.then(function () { return caches.open("saved"); }).then(function (c) {
-          var u = location.pathname + location.search;
-          return savePage(c, u).then(function (s) { var l = savedList(); l[u] = { title: s.title, bytes: s.bytes, more: s.more, by: "" }; keep("saved", l); });
-        })
-        .then(function () { status("[data-save-status]", "Saved. Find it under Offline."); })
-        .catch(function () { status("[data-save-status]", "Could not save. The outpost may be out of range, or this browser may not allow it. Use a download instead."); });
+      btn.disabled = true;
+      var work;
+      if (kept()) work = caches.open("saved").then(function (c) { return drop(c, at); }).then(function () { say("Removed."); });
+      else {
+        say("Saving…");
+        work = worker.then(function () {
+          // Ask the browser not to clear this out when space runs low.
+          if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
+          return navigator.storage && navigator.storage.estimate ? navigator.storage.estimate() : null;
+        }, function () { throw new Error("worker"); }).then(function (e) {
+          if (e && total && e.quota - e.usage < total * 1.1) throw new Error("space");
+          return caches.open("saved");
+        }).then(function (c) {
+          return saveMedia(c, media, function (n) { say("Saving… " + (total ? Math.min(99, Math.floor(100 * n / total)) + "%" : amount(n))); }).then(function (n) { return refresh(c, media, n); });
+        }).then(function () { say("Saved on this device. Find it under Offline."); }, function (e) {
+          // Do not leave half of it behind.
+          caches.open("saved").then(function (c) {
+            var used = {}, l = savedList(); Object.keys(l).forEach(function (u) { (l[u].more || []).forEach(function (m) { used[m] = 1; }); });
+            media.forEach(function (u) { if (!used[u]) c["delete"](u); });
+          }).catch(function () {});
+          say(e && e.message === "worker" ? "Not saved. This browser has not accepted the outpost's certificate. The Offline page explains how."
+            : e && (e.message === "space" || e.name === "QuotaExceededError") ? "Not saved. There is not enough room on this device."
+            : "Not saved. The outpost may be out of range. Try again closer to it.");
+        });
+      }
+      work.catch(function () { say("That did not work. Try again."); }).then(function () { btn.disabled = false; face(); });
     };
   }
+  // With an unaccepted certificate nothing can be kept, so show how to accept it.
+  worker.catch(function () { if (!navigator.serviceWorker.controller) each("[data-insecure]", function (e) { e.hidden = false; }); });
 
   var app = $("[data-app]");
   if (app) {

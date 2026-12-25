@@ -1,0 +1,16 @@
+{{define "content"}}{{$d := .Data}}<div class="wrap read news" data-news-page><h1>What's new</h1>
+<div data-digest hidden><p class="digest" data-digest-line role="status"></p>
+<div class="chips" data-chips role="group" aria-label="Show only"></div>
+<p class="news-tools"><button type="button" class="main" data-open-all>Read them all</button> <button type="button" data-read-all>Mark all as read</button> <button type="button" data-undo hidden>Undo</button> <button type="button" class="plain" data-show-all></button></p></div>
+{{if $d.Soon}}<details class="soon-box"><summary><h2>Coming up, {{count (len $d.Soon) "event" "events"}} this week</h2></summary>{{template "soon" $d.Soon}}</details>{{end}}
+<section data-reminders hidden><h2>My reminders</h2><ul class="list" data-reminder-list></ul></section>
+<p class="notice" data-waiting hidden></p>
+{{range $d.Groups}}<section class="news-group"><h2>{{.Day}}{{if .From}}<span class="hint">brought from {{.From}}{{if not .Trusted}}, which the operator has not confirmed{{end}}</span>{{end}}</h2>
+{{range .Items}}<details class="item news-item" data-key="{{.Key}}" data-version="{{.Version}}" data-kind="{{.Kind}}"><summary><span class="kind">{{.Kind}}</span> <strong>{{.Title}}</strong>{{with .Text}}<span class="snippet">{{.}}</span>{{end}}</summary>
+<div class="body">{{if .HTML}}{{.HTML}}{{end}}<p class="meta">{{with .Who}}{{.}}, {{end}}{{date .Written}}</p><p><a class="button" href="{{.URL}}">Open the page</a> <button type="button" class="plain" data-keep-unread hidden>Mark as unread</button></p></div></details>
+{{end}}</section>{{else}}<p>Nothing has been added in the last three months.</p>{{end}}
+<p class="notice" data-caught-up hidden></p>
+<p class="hint" data-choose hidden>This page is kept on this device for when you are out of range. <a href="/offline">Choose what else to keep</a>, such as the board and the calendar.</p>
+<section data-notify hidden><h2>Notifications</h2><p>This device can tell you about new things and your reminders.</p><p><button type="button" data-notify-on>Turn on notifications</button> <span data-notify-status role="status"></span></p>
+<p class="hint">Without Internet there is no service to wake your phone, so they come while the app is open in range. Some phones also check now and then once the app is installed. For an event you must not miss, add it to your phone's own calendar.</p></section>
+<noscript><p class="notice">With scripts on, this page remembers what you have read.</p></noscript></div>{{end}}

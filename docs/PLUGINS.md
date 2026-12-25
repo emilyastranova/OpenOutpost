@@ -34,6 +34,8 @@ data/plugins/hello/
 | `board.write` | `outpost.board.create` |
 | `library.search` | `outpost.library.search` |
 | `search.provide` | `outpost.search.provide` |
+| `news.provide` | `outpost.news` and `outpost.upcoming`, for the What's new page and Coming up |
+| `map.read` | `outpost.places`, the names of places on the map |
 | `share` | `outpost.share`, which sends entries to other outposts and reads theirs |
 | `browser.scripts` | Serving `.js` files from `assets/`. They can do anything a visitor can, including an operator. |
 
@@ -45,7 +47,7 @@ outpost.page("/", { title: "Hello", nav: true }, function (req) {
 });
 ```
 
-The address is `/x/<id>` plus the path. `nav: true` adds it to the site menu. `offline: true` lists it on the Offline page, so people can save and download it. Paths match exactly.
+The address is `/x/<id>` plus the path. `nav: true` adds it to the site menu. `offline: true` lists it on the Offline page, so people can save and download it. With `also: fn`, a function that returns `[{path, version, time}]`, further pages such as single entries are saved along with it. Change `version` when the page changes. Paths match exactly.
 
 `req` has `method` ("GET" or "POST"), `path`, `query`, `form`, `body` (for JSON posts), `operator` (true if an operator is signed in), `user` (with `accounts`: the account signed in, or null, with `id`, `username`, the `name` to show, `pronouns`, `picture` (an address, or "") and `contact`, the first way to reach them), `download` (true if the page is going into a file, so forms are no use), and `from` and `to` (with `download`, the dates to include, in milliseconds, or 0 for no limit).
 
@@ -58,7 +60,7 @@ Return a string of HTML, shown inside the site layout, or an object:
 | `json` | A JSON answer |
 | `text` | A plain text answer |
 | `status` | An HTTP status code |
-| `download` | A file name. With `text`, the visitor gets a file to save. |
+| `download` | A file name. With `text`, the visitor gets a file to save. Names ending in `.ics` open in calendar apps. |
 
 **Escape anything a person typed** with `outpost.escape(text)`. Inline scripts and styles are blocked. Use plain HTML, and the site's own look applies, including the e-ink view. Useful classes: `form`, `list`, `item`, `meta`, `hint`, `error`, `button`, `code`.
 
@@ -104,11 +106,20 @@ if (!own.may(req, entry)) error = own.refusal(entry);    // when changing
 | `outpost.on("post.created", fn)` | Called after someone posts. Plugin posts do not trigger it. |
 | `outpost.share.provide(fn)` | `fn()` returns `[{id, data, time}]`, the entries that may travel to other outposts. An entry that is no longer returned is taken back there too. |
 | `outpost.share.others()` | Entries from the same plugin elsewhere, as `[{id, data, from, code, trusted, via, time, received}]`. Always show `from`, and say so if `trusted` is false. |
+| `outpost.news.provide(fn)` | `fn()` returns `[{id, title, path, changed, kind, text, html, from, trusted}]` for the What's new page. `changed` is in milliseconds: when it was added, or `received` for entries from elsewhere. `html` is what people read there, so escape it. An entry becomes unread again when its words change. |
+| `outpost.upcoming.provide(fn)` | `fn()` returns `[{title, path, day, text}]`, with `day` like `2026-12-25`, for Coming up on the front page |
+| `outpost.places()` | Places on the map, as `[{name, url}]` |
 | `outpost.asset(name)` | The text of a file in `assets/` |
 | `outpost.token()` | A random code that is easy to write down, such as `k7m2p-x9wtd` |
 | `outpost.hash(text)` | A fingerprint of a code. Store this instead of the code itself. |
 | `outpost.markdown(text)` | Safe HTML from Markdown |
 | `outpost.escape(text)`, `outpost.url(path, query)`, `outpost.log(text)` | |
+
+## Forms that work out of range
+
+Add `data-later="event"` to a form, naming what it sends, and a script sends it in the background. Out of range it is kept on the device and sent on the next visit. The form then arrives with `later=1` and a random `once`. Answer with `json`: `{ok: true, title, url, message, code}`, or status 400 and `{error}`. The same form can arrive twice if the signal drops, so compare `once`. The calendar shows how. Without scripts it is an ordinary form.
+
+To mark an entry as read when someone opens a page that shows it, put `data-news="x:<plugin id>:<entry id>"` on an element there.
 
 ## Sharing with other outposts
 

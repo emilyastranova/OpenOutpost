@@ -1,7 +1,7 @@
 /* Serves saved pages when the outpost is out of range. Pages are only stored
    when someone asks for them, so nothing private is kept by accident. */
 var SHELL = "shell-__VERSION__", V = "?v=__VERSION__";
-var FILES = ["/static/style.css" + V, "/static/eink.css" + V, "/static/app.js" + V, "/static/carry.js" + V, "/static/map.js" + V, "/static/icon.svg", "/static/icon-192.png", "/manifest.webmanifest"];
+var FILES = ["/static/style.css" + V, "/static/eink.css" + V, "/static/app.js" + V, "/static/news.js" + V, "/static/carry.js" + V, "/static/map.js" + V, "/static/icon.svg", "/static/icon-192.png", "/manifest.webmanifest"];
 
 self.addEventListener("install", function (e) {
   e.waitUntil(caches.open(SHELL).then(function (c) {
@@ -17,13 +17,17 @@ self.addEventListener("install", function (e) {
 
 self.addEventListener("activate", function (e) {
   e.waitUntil(caches.keys().then(function (ks) {
-    return Promise.all(ks.map(function (k) { if (k !== SHELL && k !== "saved" && k !== "carry" && k !== "maps") return caches.delete(k); }));
+    return Promise.all(ks.map(function (k) { if (k !== SHELL && k !== "saved" && k !== "carry" && k !== "maps" && k !== "state") return caches.delete(k); }));
   }).then(function () { return self.clients.claim(); }));
 });
 
 self.addEventListener("fetch", function (e) {
   var r = e.request, u = new URL(r.url);
-  if (r.method !== "GET" || u.pathname === "/carry/parcel" || u.pathname.indexOf("/maps/tiles/") === 0 || u.pathname.indexOf("/maps/pack/") === 0 || u.origin !== location.origin || u.pathname.indexOf("/api/") === 0 || r.headers.has("range")) return;
+  if (r.method !== "GET" || u.pathname === "/carry/parcel" || u.pathname.indexOf("/maps/tiles/") === 0 || u.pathname.indexOf("/maps/pack/") === 0 || u.origin !== location.origin || u.pathname.indexOf("/api/") === 0) return;
+  if (r.headers.has("range")) { // video and sound, asked for piece by piece
+    e.respondWith(caches.match(u.pathname + u.search, { ignoreVary: true }).then(function (hit) { return hit ? piece(hit, r.headers.get("range")) : fetch(r); }));
+    return;
+  }
   if (u.pathname.indexOf("/static/") === 0) {
     // Pages saved before an update ask for older versions of these files.
     e.respondWith(caches.match(r).then(function (hit) {
@@ -43,5 +47,50 @@ self.addEventListener("fetch", function (e) {
       net.catch(function () { return hit; }),
       new Promise(function (ok) { setTimeout(function () { ok(hit); }, 4000); })
     ]);
+  }));
+});
+
+function piece(whole, range) {
+  return whole.blob().then(function (b) {
+    var m = /^bytes=(\d*)-(\d*)$/.exec(range), size = b.size, from, to;
+    if (!m || (!m[1] && !m[2])) return new Response(b, { headers: whole.headers });
+    from = m[1] ? Number(m[1]) : Math.max(0, size - Number(m[2])); to = m[1] && m[2] ? Math.min(Number(m[2]), size - 1) : size - 1;
+    if (from >= size || from > to) return new Response("", { status: 416, headers: { "Content-Range": "bytes */" + size } });
+    return new Response(b.slice(from, to + 1), { status: 206, headers: { "Content-Type": whole.headers.get("Content-Type") || "application/octet-stream", "Content-Length": String(to - from + 1), "Content-Range": "bytes " + from + "-" + to + "/" + size, "Accept-Ranges": "bytes" } });
+  });
+}
+
+// Some browsers wake an installed app now and then while there is a network.
+self.addEventListener("periodicsync", function (e) { if (e.tag === "news") e.waitUntil(lookForNews()); });
+function lookForNews() {
+  return caches.open("state").then(function (c) {
+    function get(k) { return c.match(k).then(function (r) { return r ? r.json() : null; }); }
+    return Promise.all([get("/local/state"), get("/local/told")]).then(function (x) {
+      var state = x[0], told = x[1] || {}, now = Date.now();
+      if (!state || !state.read) return;
+      // The next look may be half a day away, so reminders come early.
+      var jobs = (state.reminders || []).filter(function (r) { return !r.told && !told[r.url + r.at] && r.at > now && r.at - Math.max(r.lead * 60000, 14 * 3600000) < now; }).map(function (r) {
+        told[r.url + r.at] = 1;
+        return self.registration.showNotification(r.title, { body: new Date(r.at).toLocaleString() + (r.place ? ", " + r.place : ""), tag: r.url, icon: "/static/icon-192.png", data: { url: r.url } });
+      });
+      jobs.push(fetch("/api/v1/news").then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (a) {
+        var fresh = a.items.filter(function (n) { return state.read[n.key] !== n.version && told[n.key] !== n.version; });
+        if (!fresh.length) return;
+        fresh.forEach(function (n) { told[n.key] = n.version; });
+        return Promise.all([
+          fetch("/new", { credentials: "omit" }).then(function (r) { if (r.ok) return caches.open("saved").then(function (s) { return s.put("/new", r); }); }),
+          self.registration.showNotification(fresh.length + (fresh.length === 1 ? " new thing" : " new things"), { body: fresh.slice(0, 3).map(function (n) { return n.title; }).join("\n"), tag: "news", icon: "/static/icon-192.png", data: { url: "/new" } })
+        ]);
+      }).catch(function () {}));
+      return Promise.all(jobs).then(function () { return c.put("/local/told", new Response(JSON.stringify(told))); });
+    });
+  });
+}
+self.addEventListener("notificationclick", function (e) {
+  e.notification.close();
+  var to = (e.notification.data || {}).url || "/new";
+  e.waitUntil(self.clients.matchAll({ type: "window" }).then(function (l) {
+    if (l[0] && l[0].navigate) return l[0].navigate(to).then(function (c) { return c.focus(); });
+    return self.clients.openWindow(to);
   }));
 });

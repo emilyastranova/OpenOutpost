@@ -35,6 +35,7 @@ Under **Bulletins**, an operator can publish notices that appear at the top of t
 ### What travels
 
 - Bulletins, board posts, community pages, places on the map, and signing keys
+- Events from the calendar, and the answers people gave here to events elsewhere, with the names they used. Notes to the host stay behind.
 - Listings from plugins: market, jobs, supplies and requests, and businesses and public services from the directory. People in the directory stay at home.
 - Pictures, if ticked
 - Library files, maps and apps that you choose

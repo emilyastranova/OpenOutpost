@@ -18,6 +18,7 @@ Errors have a matching HTTP status and look like `{"error": "add a title"}`.
 | `GET pages` | Community pages |
 | `GET keys` | PGP public keys, and whether the operator has confirmed them |
 | `GET changes?since=CURSOR` | What is new. See below. |
+| `GET news` | What the What's new page lists, newest first: `key`, `version`, `kind`, `title`, `url`, `changed` (when it was added or arrived here) and `from`, if it came from another outpost. Something is unread if you have not seen that `key` with that `version`. Send `If-None-Match` to ask again cheaply. |
 | `GET packs` | Sets of page addresses for offline copies. In `pages`, each address has a `version` that changes with the page, and `time`, `category` and `keep` for deciding what to store. |
 | `GET bulletins` | Official notices, from here and from trusted outposts |
 | `GET places` | Places on the map, as GeoJSON |

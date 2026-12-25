@@ -11,16 +11,17 @@
 <link rel="apple-touch-icon" href="/static/icon-192.png">
 <link rel="manifest" href="/manifest.webmanifest">
 <script src="/static/app.js?v={{.V}}" defer></script>
+<script src="/static/news.js?v={{.V}}" defer></script>
 {{block "scripts" .}}{{end}}</head>
 <body data-rendered="{{.Rendered}}">
 <a class="skip" href="#main">Skip to content</a>
 <header class="top"><div class="wrap">
 <a class="brand" href="/">{{if .Brand.Logo}}<img class="seal" src="/branding/{{.Brand.Logo}}" alt="" height="44">{{else}}<span class="mark" aria-hidden="true"></span>{{end}}{{.Site}}</a>
-{{if not .Eink}}<a class="who" href="/account{{if and (not .User) (ne .Here "/")}}?back={{.Here}}{{end}}" aria-label="{{if .User}}My account, {{.User.Shown}}{{else}}Sign in{{end}}" title="{{if .User}}{{.User.Shown}}{{else}}Sign in{{end}}">{{if .Face}}<img class="face" src="{{.Face}}" alt="" width="28" height="28">{{else}}<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"{{if .User}} class="in"{{end}}><circle cx="12" cy="8" r="4"/><path d="M4 21c.6-4.4 3.8-7 8-7s7.4 2.6 8 7"/></svg>{{end}}</a>
+{{if not .Eink}}<a class="bell" href="/new" aria-label="What's new" title="What's new" data-bell><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15ZM10 21h4"/></svg><span class="badge" data-unread hidden></span></a><a class="who" href="/account{{if and (not .User) (ne .Here "/")}}?back={{.Here}}{{end}}" aria-label="{{if .User}}My account, {{.User.Shown}}{{else}}Sign in{{end}}" title="{{if .User}}{{.User.Shown}}{{else}}Sign in{{end}}">{{if .Face}}<img class="face" src="{{.Face}}" alt="" width="28" height="28">{{else}}<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"{{if .User}} class="in"{{end}}><circle cx="12" cy="8" r="4"/><path d="M4 21c.6-4.4 3.8-7 8-7s7.4 2.6 8 7"/></svg>{{end}}</a>
+<input type="checkbox" id="menu" class="menu-box" aria-label="Menu"><label for="menu" class="menu-button" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24"><path d="M3 6h18M3 12h18M3 18h18"/></svg></label>
 <form method="post" action="/view" class="theme" data-theme-form><input type="hidden" name="back" value="{{.Here}}">
 <button name="theme" value="dark" class="to-dark" aria-label="Switch to dark colours" title="Dark colours"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z"/></svg></button>
 <button name="theme" value="light" class="to-light" aria-label="Switch to light colours" title="Light colours"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1"/></svg></button></form>
-<input type="checkbox" id="menu" class="menu-box" aria-label="Menu"><label for="menu" class="menu-button" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24"><path d="M3 6h18M3 12h18M3 18h18"/></svg></label>
 {{end}}<nav aria-label="Main">
 <a href="/library"{{if eq .Section "library"}} class="on"{{end}}>Library</a>
 <a href="/board"{{if eq .Section "board"}} class="on"{{end}}>Board</a>
@@ -28,7 +29,8 @@
 {{end}}{{if .HasApps}}<a href="/apps"{{if eq .Section "apps"}} class="on"{{end}}>Apps</a>
 {{end}}{{range .Nav}}<a href="{{.URL}}"{{if eq $.Here .URL}} class="on"{{end}}>{{.Title}}</a>
 {{end}}<a href="/offline"{{if eq .Section "offline"}} class="on"{{end}}>Offline</a>
-{{if .Operator}}<a href="/operator"{{if eq .Section "operator"}} class="on"{{end}}>Operator</a>{{end}}
+{{if .Eink}}<a href="/new"{{if eq .Section "new"}} class="on"{{end}}>What's new</a>
+{{end}}{{if .Operator}}<a href="/operator"{{if eq .Section "operator"}} class="on"{{end}}>Operator</a>{{end}}
 {{if .Eink}}<a href="/account"{{if eq .Section "account"}} class="on"{{end}}>{{if .User}}My account{{else}}Sign in{{end}}</a>{{end}}
 </nav>
 </div></header>
@@ -45,6 +47,8 @@
 {{if .Eink}}<div class="pager" data-pager hidden><button type="button" data-turn="-1">Previous screen</button><button type="button" data-turn="1">Next screen</button></div>{{end}}
 </body>
 </html>
+
+{{define "soon"}}<ul class="list soon">{{range .}}<li class="item"><a href="{{.URL}}"><strong>{{.Title}}</strong></a><p class="meta"><span data-day="{{.Day}}">{{.Long}}</span>{{with .Text}}, {{.}}{{end}}</p></li>{{end}}</ul>{{end}}
 
 {{define "tag"}}{{if eq .Kind "source"}}<span class="tag source">Backup</span>{{else if eq .Kind "outpost"}}<span class="tag outpost">Outpost</span>{{else}}<span class="tag community">{{if .Guest}}Guest{{else}}Community{{end}}</span>{{if .Endorsed}} <span class="tag endorsed">Endorsed</span>{{end}}{{if .Signature}} <span class="tag signed">{{if eq .Signature "vouched"}}Signed, verified{{else}}Signed{{end}}</span>{{end}}{{end}}{{with .From}} <span class="from">{{if .Trusted}}from {{.Outpost}}{{else}}says it is from {{.Outpost}}{{end}}</span>{{end}}{{if eq .Integrity "changed"}} <span class="tag bad">Changed</span>{{end}}{{end}}
 

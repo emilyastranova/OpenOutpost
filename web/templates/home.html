@@ -6,6 +6,8 @@
 </div></section>
 <div class="wrap">
 {{if $d.Bulletins}}<section class="bulletins"><h2><a href="/bulletins">Bulletins</a></h2>{{range $d.Bulletins}}{{template "bulletin" .}}{{end}}</section>{{end}}
+<p class="notice news-line" data-news-line hidden></p>
+{{if $d.Soon}}<section class="soon-box"><h2>Coming up</h2>{{template "soon" $d.Soon}}</section>{{end}}
 {{if $d.Pinned}}<section class="pinned"><h2>Pinned by the operator</h2><ul class="list">{{range $d.Pinned}}{{template "row" .}}{{end}}</ul></section>{{end}}
 <div class="cols">
 <section><h2>Library</h2>

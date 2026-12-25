@@ -33,6 +33,7 @@ func (s *Server) apiRoutes(m *http.ServeMux) {
 	get("pages", s.apiPages)
 	get("keys", s.apiKeys)
 	get("changes", s.apiChanges)
+	get("news", s.apiNews)
 	get("packs", s.apiPacks)
 	get("outposts", s.apiOutposts)
 	get("parcel", s.carryParcel)
@@ -346,6 +347,9 @@ func (s *Server) packs() []pack {
 	for _, p := range s.plug.OfflinePages() {
 		x := pack{ID: "x:" + strings.TrimPrefix(p.URL, "/x/"), Title: p.Title}
 		x.add(0, packPage{URL: p.URL, Keep: true})
+		for _, a := range p.Also {
+			x.add(0, packPage{URL: a.URL, Time: a.Time, Version: a.Version, Keep: true})
+		}
 		out = append(out, x)
 	}
 	for i := range out { // each page also carries a few KB of layout

@@ -278,6 +278,7 @@ var funcs = template.FuncMap{
 		}
 		return time.Unix(t, 0).Format("2 Jan 2006, 15:04")
 	},
+	"clock":  func(t int64) string { return time.Unix(t, 0).Format("15:04") },
 	"size":   sizeText,
 	"path":   escapePath,
 	"origin": originText,
@@ -474,6 +475,7 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("GET /contacts", s.contacts)
 	m.HandleFunc("GET /images/{name}", s.image)
 
+	m.HandleFunc("GET /new", s.newsPage)
 	m.HandleFunc("GET /search", s.search)
 	m.HandleFunc("GET /library", s.libraryIndex)
 	m.HandleFunc("GET /library/{path...}", s.libraryDoc)

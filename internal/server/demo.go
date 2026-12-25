@@ -234,6 +234,26 @@ func (s *Server) AddDemo() error {
 		return err
 	}
 
+	event := func(i int, cat, title, details, place, host, contact string, in int, start, end, repeat string, more map[string]any) map[string]any {
+		m := map[string]any{"id": fmt.Sprintf("sample-%02d", i), "sample": true, "cat": cat, "title": title, "details": details, "place": place, "host": host, "contact": contact, "name": host,
+			"cost": "", "bring": "", "date": now.AddDate(0, 0, in).Format("2006-01-02"), "start": start, "end": end, "repeat": repeat, "days": []int{}, "rsvp": true, "room": 0, "list": "all",
+			"time": now.Add(-time.Duration(i) * 7 * time.Hour).UnixMilli(), "changed": now.Add(-time.Duration(i) * 7 * time.Hour).UnixMilli()}
+		for k, v := range more {
+			m[k] = v
+		}
+		return m
+	}
+	monday := (8 - int(now.Weekday())) % 7
+	if err := s.demoData("calendar", "events", []map[string]any{
+		event(1, "Meeting", "Town meeting", "On the table this month:\n\n- Repairs to the school roof\n- Who looks after the mill race\n- Anything you bring along", "Town Hall", "Town Hall", "555-0102", monday, "19:00", "20:30", "week", nil),
+		event(2, "Class", "Solar for beginners", "Work out what you need, and wire a small panel to a battery.", "School, North Road", "Theo Brandt", "Meshtastic: Theo, on the Valley channel", 3, "14:00", "16:00", "", map[string]any{"room": 8, "bring": "Gloves", "cost": "Free"}),
+		event(3, "Market", "Swap table", "Bring what you no longer need and take what you do.", "Behind the bakery", "Hollow Bakery", "", 5, "09:00", "12:00", "2week", nil),
+		event(4, "Gathering", "Shared supper", "One long table. Everyone brings a dish.", "Town Hall", "Ines and Dee", "Leave a note at the bakery", 1, "18:00", "", "", map[string]any{"bring": "A dish to share"}),
+		event(5, "Volunteering", "Trail clearing on the north ridge", "We walk up together and clear what the storm brought down.", "North end car park", "Priya Nair", "Meet at the library steps, noon on Sundays", 9, "08:30", "", "", map[string]any{"bring": "Boots, lunch and a saw if you have one"}),
+	}); err != nil {
+		return err
+	}
+
 	var seal bytes.Buffer
 	if err := png.Encode(&seal, drawSeal()); err != nil {
 		return err
@@ -254,7 +274,7 @@ func (s *Server) AddDemo() error {
 			{"Water office", "water@cedarhollow.example", "Reports of leaks and low pressure"},
 		},
 	}
-	for _, p := range []string{"directory", "games", "jobs", "market", "supplies"} {
+	for _, p := range []string{"calendar", "directory", "games", "jobs", "market", "supplies"} {
 		if !c.Plugins[p] {
 			rec.Enabled[p] = true
 		}
@@ -264,7 +284,7 @@ func (s *Server) AddDemo() error {
 	}
 	return s.update(func(c *Config) error {
 		c.Name, c.Branding = demoName, rec.Sample
-		next := map[string]bool{"directory": true, "games": true, "jobs": true, "market": true, "supplies": true}
+		next := map[string]bool{"calendar": true, "directory": true, "games": true, "jobs": true, "market": true, "supplies": true}
 		for k, v := range c.Plugins {
 			if v {
 				next[k] = true
@@ -332,7 +352,7 @@ func (s *Server) RemoveDemo() error {
 			return err
 		}
 	}
-	for _, x := range [][2]string{{"directory", "entries"}, {"jobs", "jobs"}, {"market", "listings"}, {"supplies", "items"}, {"supplies", "holders"}, {"supplies", "kits"}, {"supplies", "requests"}} {
+	for _, x := range [][2]string{{"calendar", "events"}, {"directory", "entries"}, {"jobs", "jobs"}, {"market", "listings"}, {"supplies", "items"}, {"supplies", "holders"}, {"supplies", "kits"}, {"supplies", "requests"}} {
 		if err := s.demoData(x[0], x[1], nil); err != nil {
 			return err
 		}

@@ -13,12 +13,14 @@ An offline knowledge hub for when the Internet is gone. Run it on almost any com
 - **News that travels by hand.** Runners carry signed parcels from outpost to outpost, in the app or as a file. Everything shows where it was written, and anything changed on the way is refused. New versions of OpenOutpost travel the same way. See [docs/CARRYING.md](docs/CARRYING.md).
 - **Maps.** Street maps that work offline, with wells, clinics, shelters and hazards marked by the people nearby. Operators cut out the area they need, and places can be exchanged with GPS units as .gpx.
 - **Video.** Plays Khan Academy, TED and other video archives from Kiwix, with subtitles.
+- **Calendar.** Events with a place, a host, a way to reach them and repeats, from every day to the last Friday of the month. People answer Going, Maybe or Can't come, with a waiting list when it is full. Events and answers travel to other outposts, and any event can be copied to a phone's own calendar.
+- **What's new.** One page with everything that was added or arrived since you last looked, ready to read from top to bottom. Each device remembers what it has read, and the outpost never knows.
 - **Supplies.** Who holds what, what is running low, kits and what goes in them, and requests that neighbours can promise to fill.
 - **Market, jobs and directory.** Buy, sell, trade, lend and give away. Find work, people and services.
 - **Games.** Word of the day, crossword, sudoku and more, as one file to keep or a sheet to print.
 - **App shelf.** Installers for offline maps, messengers and readers, ready to hand to anyone with an Android phone or a computer.
 - **Your own name on it.** Towns, clinics and clubs can add their seal, colour and official contacts.
-- **Works out of range.** The app keeps chosen collections up to date on a phone, with rules for how long to keep what. Or download them as a web page, e-book or plain text, with or without pictures. A .zip adds video and sound.
+- **Works out of range.** The app keeps chosen collections up to date on a phone, with rules for how long to keep what. Links to pages that are not on the phone are greyed out, and posts, events and answers written out there are sent on the next visit. Or download them as a web page, e-book or plain text, with or without pictures. A .zip adds video and sound.
 - **E-ink view** for e-readers, without needing scripts.
 - **Plugins** in plain JavaScript, written with nothing but a text editor. See [docs/PLUGINS.md](docs/PLUGINS.md).
 - **HTTP API** for apps on unusual devices. See [docs/API.md](docs/API.md).
@@ -28,6 +30,7 @@ An offline knowledge hub for when the Internet is gone. Run it on almost any com
 | ![An archive article, marked as a backup copy with its source](docs/images/article.png) | ![Search results from inside articles](docs/images/search.png) |
 | ![The directory of people, businesses and services](docs/images/directory.png) | ![Choosing what to download, with sizes and free space](docs/images/content.png) |
 | ![A street map with wells, a clinic and a closed bridge marked](docs/images/map.png) | ![Supplies, with what is needed and what is running low](docs/images/supplies.png) |
+| ![A month in the calendar](docs/images/calendar.png) | ![What is new since the last visit](docs/images/new.png) |
 | ![The same outpost on an e-reader](docs/images/eink.png) | ![A community page with a picture, on a phone](docs/images/phone.png) |
 
 ## Run it
@@ -39,7 +42,7 @@ An offline knowledge hub for when the Internet is gone. Run it on almost any com
 
 Open http://localhost:8080. The operator password is printed the first time, and only then. `openoutpost help` lists the other commands.
 
-To look around with something in it, run `./openoutpost demo` before starting. It adds a made-up town with posts, places, supplies, contacts and jobs. `./openoutpost demo remove` takes it all away and leaves anything real.
+To look around with something in it, run `./openoutpost demo` before starting. It adds a made-up town with posts, places, events, supplies, contacts and jobs. `./openoutpost demo remove` takes it all away and leaves anything real.
 
 ## Fill the library
 
@@ -126,6 +129,9 @@ An account belongs to one outpost. Accounts, passwords, profile pictures, contac
 - Handing over a parcel from the app needs a browser that lets it open a second window. Where that fails, save the parcel as a file and upload it.
 - Maps are drawn by the browser and need scripts. Without them, places are still listed with their coordinates.
 - iPhones only install apps from Apple, so the app shelf is of no use to them.
+- Notifications need the app open and in range. Without the Internet nothing can wake a phone, though some browsers let an installed app check now and then. For an event that matters, add it to the phone's own calendar.
+- Archive pages that are small programs, such as the front page of a TED archive, only work in range. The talks and articles inside can be saved one by one, with their video.
+- Reminders, read marks and greyed-out links need scripts. Greying out also needs the offline app, so HTTPS.
 
 ## License
 

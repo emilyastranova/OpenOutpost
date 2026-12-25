@@ -1,0 +1,8 @@
+{
+  "id": "calendar",
+  "name": "Calendar",
+  "version": "0.1.0",
+  "description": "Events with a place, a host, repeats and answers from people who are coming. Events and answers travel to other outposts in parcels.",
+  "api": 1,
+  "permissions": ["storage", "accounts", "search.provide", "share", "news.provide", "map.read"]
+}

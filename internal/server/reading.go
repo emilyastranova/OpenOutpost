@@ -54,7 +54,7 @@ func (s *Server) home(w http.ResponseWriter, r *http.Request) {
 		"Contacts":  contacts[:min(len(contacts), 4)],
 		"Bulletins": official[:min(len(official), 4)],
 		"Pinned":    pinned, "Recent": recent, "Shelves": s.shelves(),
-		"Archives": s.lib.Archives(), "Community": s.communityPages(),
+		"Archives": s.lib.Archives(), "Community": s.communityPages(), "Soon": s.soon(6),
 	})
 }
 

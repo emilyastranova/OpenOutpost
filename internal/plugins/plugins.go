@@ -50,6 +50,8 @@ var Permissions = map[string]string{
 	"library.search":  "Search the library",
 	"search.provide":  "Add its own results to search",
 	"accounts":        "See the name, pronouns and first contact method of whoever is signed in, and let people own what they add",
+	"map.read":        "See the names of places on the map",
+	"news.provide":    "Add to What's new and Coming up",
 	"share":           "Send its entries to other outposts, and show theirs",
 	"browser.scripts": "Run its own scripts in visitors' browsers, which gives it full control of the pages they see",
 }
@@ -72,13 +74,15 @@ type Host interface {
 	PluginAccounts(names string) ([]string, error)
 	PluginUsernames(ids []string) string
 	PluginPerson(id string) *User
+	PluginPlaces() []map[string]any
 	PluginNameFree(name string, user, operator bool) error
 }
 
 type Page struct {
 	Path, Title string
 	Nav         bool
-	Offline     bool // offered for saving and downloading
+	Offline     bool          // offered for saving and downloading
+	also        goja.Callable // lists further pages to save with it
 }
 
 type Plugin struct {
@@ -203,6 +207,13 @@ type OfflinePage struct {
 	Title, URL string
 	Plugin     *Plugin
 	Path       string
+	Also       []SavedPage
+}
+
+// SavedPage is a page to save along with an offline page.
+type SavedPage struct {
+	URL, Version string
+	Time         int64 // in seconds
 }
 
 func (m *Manager) OfflinePages() []OfflinePage {
@@ -213,7 +224,13 @@ func (m *Manager) OfflinePages() []OfflinePage {
 		}
 		for _, pg := range p.run.pages {
 			if pg.Offline {
-				out = append(out, OfflinePage{pg.Title, "/x/" + p.ID + pg.Path, p, pg.Path})
+				o := OfflinePage{Title: pg.Title, URL: "/x/" + p.ID + pg.Path, Plugin: p, Path: pg.Path}
+				if pg.also != nil {
+					for _, x := range p.objects(pg.also, "pages") {
+						o.Also = append(o.Also, SavedPage{p.link(x["path"]), str(x["version"]), number(x["time"]) / 1000})
+					}
+				}
+				out = append(out, o)
 			}
 		}
 	}
@@ -273,6 +290,74 @@ func (p *Plugin) results(v any, most int) (out []Result) {
 		out = append(out, Result{str(o["title"]), "/x/" + p.ID + "/" + strings.TrimLeft(str(o["path"]), "/"), str(o["snippet"]), p.Name})
 	}
 	return
+}
+
+// link points into the plugin's own pages, whatever it was given.
+func (p *Plugin) link(path any) string { return "/x/" + p.ID + "/" + strings.TrimLeft(str(path), "/") }
+
+func (p *Plugin) objects(fn goja.Callable, what string) (out []map[string]any) {
+	v, err := p.run.call(fn, nil)
+	if err != nil {
+		log.Printf("plugin %s: %s: %v", p.ID, what, err)
+	}
+	list, _ := v.([]any)
+	for i, x := range list {
+		if o, _ := x.(map[string]any); o != nil && i < 1000 {
+			out = append(out, o)
+		}
+	}
+	return
+}
+
+func number(v any) int64 {
+	switch n := v.(type) {
+	case int64:
+		return n
+	case float64:
+		return int64(n)
+	}
+	return 0
+}
+
+// News is something new in a plugin.
+type News struct {
+	Key, Kind, Title, URL, Text, HTML string
+	Changed                           int64 // when it was added, changed or arrived, in seconds
+	From                              string
+	Trusted                           bool
+}
+
+func (m *Manager) News() []News {
+	var out []News
+	for _, p := range m.List() {
+		if p.run == nil || p.run.news == nil {
+			continue
+		}
+		for _, o := range p.objects(p.run.news, "news") {
+			n := News{Key: "x:" + p.ID + ":" + str(o["id"]), Kind: str(o["kind"]), Title: str(o["title"]), URL: p.link(o["path"]), Text: str(o["text"]), HTML: str(o["html"]), Changed: number(o["changed"]) / 1000, From: str(o["from"])}
+			n.Trusted, _ = o["trusted"].(bool)
+			if n.Kind == "" {
+				n.Kind = p.Name
+			}
+			out = append(out, n)
+		}
+	}
+	return out
+}
+
+// Soon is something about to happen, such as an event.
+type Soon struct{ Title, URL, Day, Text string }
+
+func (m *Manager) Upcoming() []Soon {
+	var out []Soon
+	for _, p := range m.List() {
+		if p.run != nil && p.run.soon != nil {
+			for _, o := range p.objects(p.run.soon, "upcoming") {
+				out = append(out, Soon{str(o["title"]), p.link(o["path"]), str(o["day"]), str(o["text"])})
+			}
+		}
+	}
+	return out
 }
 
 // Mine collects what an account has added in plugins.
@@ -418,6 +503,9 @@ func (p *Plugin) Handle(r Request) (Response, error) {
 		res.Body, res.ContentType = string(b), "application/json"
 	} else if n := str(o["download"]); n != "" {
 		res.Body, res.ContentType, res.Download = str(o["text"]), "application/octet-stream", n
+		if strings.HasSuffix(n, ".ics") { // so phones offer to add it to their calendar
+			res.ContentType = "text/calendar; charset=utf-8"
+		}
 	} else if t, ok := o["text"]; ok {
 		res.Body, res.ContentType = str(t), "text/plain; charset=utf-8"
 	} else {
@@ -450,6 +538,8 @@ type instance struct {
 	search   goja.Callable
 	share    goja.Callable
 	mine     goja.Callable
+	news     goja.Callable
+	soon     goja.Callable
 	data     map[string]json.RawMessage
 	dataFile string
 }
@@ -582,6 +672,9 @@ func (m *Manager) start(p *Plugin) (*instance, error) {
 			}
 			pg.Nav, _ = o["nav"].(bool)
 			pg.Offline, _ = o["offline"].(bool)
+			if a := c.Argument(1).ToObject(vm).Get("also"); a != nil && !goja.IsUndefined(a) {
+				pg.also = fnArg(a)
+			}
 		}
 		in.handlers[pg.Path] = handler{pg, fnArg(c.Argument(2))}
 		in.pages = append(in.pages, pg)
@@ -627,6 +720,23 @@ func (m *Manager) start(p *Plugin) (*instance, error) {
 		return goja.Undefined()
 	})
 	api.Set("search", search)
+
+	provide := func(perm string, to *goja.Callable) func(goja.FunctionCall) goja.Value {
+		return func(c goja.FunctionCall) goja.Value {
+			need(perm)
+			*to = fnArg(c.Argument(0))
+			return goja.Undefined()
+		}
+	}
+	news, soon := vm.NewObject(), vm.NewObject()
+	news.Set("provide", provide("news.provide", &in.news))
+	soon.Set("provide", provide("news.provide", &in.soon))
+	api.Set("news", news)
+	api.Set("upcoming", soon)
+	api.Set("places", func() goja.Value {
+		need("map.read")
+		return in.js(m.host.PluginPlaces())
+	})
 
 	share := vm.NewObject()
 	share.Set("provide", func(c goja.FunctionCall) goja.Value {

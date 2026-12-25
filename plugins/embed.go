@@ -3,5 +3,5 @@ package bundled
 
 import "embed"
 
-//go:embed directory games jobs market supplies
+//go:embed calendar directory games jobs market supplies
 var FS embed.FS

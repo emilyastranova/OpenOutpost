@@ -410,3 +410,10 @@ outpost.share.provide(function () {
   get("requests").forEach(function (r) { if (live(r) && left(r) && !r.sample) out.push({ id: "r-" + r.id, time: r.time, data: { type: "request", item: r.item, left: left(r), unit: r.unit, when: r.when, who: r.who, place: r.place, contact: r.contact, ends: r.ends } }); });
   return out;
 });
+outpost.news.provide(function () { // requests only, as stock changes all day
+  function one(r, o) {
+    return { id: o ? o.code + "~" + o.id : r.id, kind: "Needed", title: r.item, path: o ? "/requests" : "/request?id=" + r.id, changed: o ? o.received : r.time, from: o ? o.from : "", trusted: !o || o.trusted, text: [named(URGENT, r.when), r.who, r.place].filter(Boolean).join(", "),
+      html: "<p>" + [named(URGENT, r.when), r.who, r.place, r.contact].filter(Boolean).map(e).join("<br>") + "</p>" };
+  }
+  return get("requests").filter(function (r) { return live(r) && left(r); }).map(function (r) { return one(r); }).concat(outpost.share.others().filter(function (o) { return o.data.type === "request" && o.data.ends > Date.now(); }).map(function (o) { return one(o.data, o); }));
+});
