@@ -4,13 +4,29 @@ An offline knowledge hub for when the Internet is gone. Run it on almost any com
 
 ![The front page of an outpost set up for a sample town](docs/images/home.png)
 
+## Runners carry the news
+
+![A runner picks up a parcel at one outpost, walks to the next, drops it off, and brings one back](docs/images/runner.svg)
+
+Outposts do not need a network between them. They need someone who is going that way. A **runner** is anyone who takes the news along: a neighbour on the way to market, a ranger on rounds, a friend with a bicycle. They need no account and no special app, only a phone or a USB stick.
+
+1. **Pick up.** Open **Carry updates** at the foot of any page and save a parcel. It is one file with the posts, bulletins, events and listings of that outpost, and what others brought there.
+2. **Walk.** Nobody can change it on the way without being noticed: if a single letter differs, the next outpost refuses it. It is not secret, though. It holds what anyone could already read at the outpost.
+3. **Drop off.** Join the next outpost's Wi-Fi, open its own **Carry updates** page and hand the file over. Everything shows where it was written.
+4. **Bring one back.** The page offers a parcel for the outpost you came from, so news travels both ways.
+
+News also hops. If Cedar's parcel reaches Birch, the next runner from Birch takes Cedar's news further. An outpost only takes in parcels from outposts its operator has confirmed, and the rest wait for a decision. The full guide, for runners and operators, is in [Carrying updates](docs/CARRYING.md).
+
+## What is in it
+
 - **One file, nothing to install.** The web interface and every library are inside the program. There is no database or runtime to set up.
 - **Library.** Reads [Kiwix](https://kiwix.org) ZIM archives (Wikipedia, medical wikis, repair guides), Markdown, PDF, video and audio. Operators can download Wikipedia and other essentials from inside the site, with sizes shown before anything is fetched.
 - **Search inside everything.** Build an index to search every word at once, or save the space and let visitors run a slower deep search.
 - **Clear origins.** Every page says whether it is a backup, was added by the operator, or came from the community. Checksums catch changed files.
-- **Board and community pages.** Anyone can contribute, with or without an account. Text can be formatted with buttons or by typing Markdown, with a preview. Posts can have pictures, which are made small unless someone needs the full detail. Operators can pin, endorse, hide and remove. PGP signatures are optional.
+- **Board and community pages.** Anyone can contribute, with or without an account. Text can be formatted with buttons or by typing Markdown, with a preview. Posts can have pictures, which are made small unless someone needs the full detail. The board reads like a timeline, with replies, likes and other reactions. Authors can edit or delete what they wrote, and anyone can see what an edit changed. Operators can pin, endorse, hide and remove. PGP signatures are optional.
+- **Collections.** Anyone can start one, such as Anna's Crowdsourced Recipes, and others add their pages to it, also from other outposts. Whoever started it can take pages out, or let only helpers add. A whole collection downloads as one e-book.
 - **Accounts, if you want one.** A username and a passkey, or a password if you prefer, with no email or phone number. People can add a picture, a display name, pronouns, a bio and any way to reach them, from a Meshtastic node to a bench at noon on Sundays. Only you, the helpers you choose and the operator can change what you add. Guests get a code for each thing they add instead, and are marked as guests.
-- **News that travels by hand.** Runners carry signed parcels from outpost to outpost, as a file on a phone or USB stick. Everything shows where it was written, and anything changed on the way is refused. New versions of OpenOutpost travel the same way. See [docs/CARRYING.md](docs/CARRYING.md).
+- **News that travels by hand.** [Runners](#runners-carry-the-news) take signed parcels from outpost to outpost. Library files, maps and new versions of OpenOutpost can travel the same way.
 - **Maps.** Street and trail maps that work offline, with wells, clinics, shelters and hazards marked by the people nearby. Tap a trail for its name and length. Any area can be printed to scale, over several sheets if needed, with a grid, a key and scale bars. Operators cut out the area they need, and places can be exchanged with GPS units as .gpx.
 - **Video.** Plays Khan Academy, TED and other video archives from Kiwix, with subtitles.
 - **Calendar.** Events with a place, a host, a way to reach them and repeats, from every day to the last Friday of the month. People answer Going, Maybe or Can't come, with a waiting list when it is full. Events and answers travel to other outposts, and any event can be copied to a phone's own calendar.
@@ -27,6 +43,7 @@ An offline knowledge hub for when the Internet is gone. Run it on almost any com
 
 | | |
 | --- | --- |
+| ![The board, with a box for writing on top, posts, replies and reactions](docs/images/board.png) | ![What changed in a post that was edited](docs/images/history.png) |
 | ![An archive article, marked as a backup copy with its source](docs/images/article.png) | ![Search results from inside articles](docs/images/search.png) |
 | ![The directory of people, businesses and services](docs/images/directory.png) | ![Choosing what to download, with sizes and free space](docs/images/content.png) |
 | ![A street map with wells, a clinic and a closed bridge marked](docs/images/map.png) | ![Supplies, with what is needed and what is running low](docs/images/supplies.png) |
@@ -69,6 +86,7 @@ Everything it saves goes in `data/`. Back up that folder and you have backed up 
 | `data/library/sources.json` | Where files came from, and their checksums |
 | `data/community/log.jsonl` | Every contribution, as readable text |
 | `data/community/images/` | Contributed pictures |
+| `data/community/reactions.jsonl` | Reactions, with a code for each person instead of a name |
 | `data/index/` | Search indexes. Safe to delete. |
 | `data/branding/` | The outpost's seal or logo |
 | `data/plugins/`, `data/plugin-data/` | Plugins and what they store |
@@ -115,7 +133,7 @@ An account belongs to one outpost. Passwords, passkeys, contact methods and the 
 
 The operator password is for setting things up, and for getting back in. For everyday use, make accounts operators: sign in to your account, open **Operator**, enter the password once and tick **Make my account an operator**. After that, operators can name others under Operator, **Accounts**.
 
-An operator sees the outpost like everyone else until they switch to the operator view at the top of the page. The switch counts for one device and ends after 12 hours. Taking the role away works at once. An operator who stays signed in on a phone can switch without a password, so they should lock that phone.
+An operator sees the outpost like everyone else until they switch to the operator view, in the menu behind their picture at the top of the page. The switch counts for one device and ends after 12 hours. Taking the role away works at once. An operator who stays signed in on a phone can switch without a password, so they should lock that phone.
 
 ### Several outposts
 
@@ -153,7 +171,9 @@ Under **Outposts**, at the foot of every page, anyone can hide outposts they do 
 - Web page and e-book downloads hold up to 30 MB of pictures. The .zip has no limit.
 - Many e-readers cannot show the WebP pictures that Kiwix archives use.
 - A parcel carries what is on the board now. It does not merge two outposts' settings, pins or plugin data beyond the listings each plugin shares.
-- Handing over a parcel from the app needs a browser that lets it open a second window. Where that fails, save the parcel as a file and upload it.
+- The app cannot hand over parcels, because a phone keeps the app of each outpost apart. Runners carry them as files.
+- A post or reply can only be edited at the outpost where it was written. The same goes for choosing what is in a collection.
+- Guests can react once per browser, so counts of reactions are friendly, not exact.
 - Maps have no contour lines or hillshading yet. Peaks show their height where OpenStreetMap has it. Trails, their names and trailheads need a map saved with the most detail.
 - A trail's length is measured on the flat, along the lines in OpenStreetMap, and counts every branch with the same name.
 - Printed maps keep their scale only at 100% in the print window. One print run is at most 30 sheets.
