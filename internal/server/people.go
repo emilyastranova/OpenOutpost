@@ -136,6 +136,7 @@ type access struct {
 	Thing, Kind, Right string
 	HasCode, Open      bool // it has a guest's code, whoever is reading; anyone may change it
 	SignedIn           bool
+	Collection         bool
 	Owner, Helpers     string
 }
 
@@ -151,7 +152,7 @@ func (a access) Shares() bool { return a.Kind == store.Page || a.Kind == store.P
 func (s *Server) access(r *http.Request, i store.Item) access {
 	thing, by := rootOf(i.Record), s.actor(r, "")
 	o := s.acc.Owner(thing)
-	x := access{Thing: thing, Kind: i.Kind, Right: s.rightTo(thing, by), HasCode: o.Code != "", Open: o.Open, SignedIn: by.user != nil}
+	x := access{Thing: thing, Kind: i.Kind, Right: s.rightTo(thing, by), HasCode: o.Code != "", Open: o.Open, SignedIn: by.user != nil, Collection: isCollection(i.Record)}
 	if x.Controls() {
 		x.Helpers = s.acc.Usernames(o.Helpers)
 	}

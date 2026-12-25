@@ -1,12 +1,14 @@
 {{define "content"}}{{$d := .Data}}<div class="wrap read">
-<h1>{{if $d.Replaces}}Edit page{{else}}Write a page{{end}}</h1>
-<p>Share something you know: a repair, a recipe, a map of local wells. It appears in the library straight away, marked as a community contribution.{{if $d.Replaces}} Earlier versions are kept.{{end}}</p>
+<h1>{{if $d.Collection}}{{if $d.Replaces}}Edit collection{{else}}Start a collection{{end}}{{else if $d.Replaces}}Edit page{{else}}Write a page{{end}}</h1>
+{{if $d.Collection}}<p>Gather pages about one thing, such as recipes from the neighbours or how to fix a bicycle. It appears in the library straight away, and others can add their pages to it.{{if $d.Replaces}} Earlier versions are kept.{{end}}</p>{{else}}<p>Share something you know: a repair, a recipe, a map of local wells. It appears in the library straight away, marked as a community contribution.{{if $d.Replaces}} Earlier versions are kept.{{end}}</p>{{end}}
 {{if $d.Error}}<p class="error" role="alert">Not saved: {{$d.Error}}.</p>{{end}}
-{{if and $d.Access (not $d.Access.May)}}<p class="notice">Only the person who added this page, their helpers and the operator can change it.{{template "guestlink" $d.Access}}{{if not .User}} <a href="/account?back={{.Here}}">Sign in</a>{{end}}</p>{{else}}<form method="post" action="/community" enctype="multipart/form-data" class="form" data-outbox="page"><input type="hidden" name="replaces" value="{{$d.Replaces}}">
-<label>Title<input name="title" maxlength="140" value="{{$d.Title}}"></label>
-<label>Text<textarea name="body" data-md rows="18">{{$d.Body}}</textarea></label>{{mdhelp}}
-<p class="hint">If this could affect someone's safety, say how you know it.</p>
+{{if and $d.Access (not $d.Access.May)}}<p class="notice">Only the person who added this, their helpers and the operator can change it.{{template "guestlink" $d.Access}}{{if not .User}} <a href="/account?back={{.Here}}">Sign in</a>{{end}}</p>{{else}}<form method="post" action="/community" enctype="multipart/form-data" class="form" data-outbox="{{if $d.Collection}}collection{{else}}page{{end}}">{{if $d.Collection}}<input type="hidden" name="collection" value="1">{{end}}<input type="hidden" name="replaces" value="{{$d.Replaces}}">
+<label>{{if $d.Collection}}Name{{else}}Title{{end}}<input name="title" maxlength="140" value="{{$d.Title}}"></label>
+{{if not $d.Collection}}{{if or $d.Cols $d.In}}<label>Collection <span class="hint">optional</span><select name="parent"><option value="none">None</option>{{range $d.Cols}}<option value="{{.Root}}"{{if eq .Root $d.In}} selected{{end}}>{{.Title}}</option>{{end}}</select></label>{{end}}{{end}}
+<label>{{if $d.Collection}}What belongs in it <span class="hint">optional</span>{{else}}Text{{end}}<textarea name="body" data-md rows="{{if $d.Collection}}5{{else}}18{{end}}">{{$d.Body}}</textarea></label>{{mdhelp}}
+{{if $d.Collection}}<fieldset><legend>Who can add pages</legend><label class="radio wide"><input type="radio" name="adding" value="everyone"{{if not $d.Closed}} checked{{end}}> <span>Everyone<span class="hint">You can take a page out again.</span></span></label><label class="radio wide"><input type="radio" name="adding" value="helpers"{{if $d.Closed}} checked{{end}}> <span>Only you and your helpers<span class="hint">You choose helpers on the page of the collection.</span></span></label></fieldset>
+{{else}}<p class="hint">If this could affect someone's safety, say how you know it.</p>{{end}}
 {{template "pictures" $d.Images}}
 
 {{template "author" args $d.Author $}}
-<button>Save page</button> <span data-outbox-status role="status"></span></form>{{end}}</div>{{end}}
+<button>Save {{if $d.Collection}}collection{{else}}page{{end}}</button> <span data-outbox-status role="status"></span></form>{{end}}</div>{{end}}

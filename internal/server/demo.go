@@ -89,6 +89,10 @@ func (s *Server) AddDemo() error {
 		{9 * d, store.Record{Kind: "page", Author: "Marisol", Title: "Map of town wells", Body: "Drawn from memory and checked by walking it. Tell me if something has moved.\n\n| Well | Where | Notes |\n|---|---|---|\n| North | Behind the school | Hand pump |\n| Mill | By the old mill | Busy in the mornings |\n| Ridge | Top of Ridge Road | Steep, bring a cart |", Images: []store.Image{townMap}}, nil, store.Endorse},
 		{8 * d, store.Record{Kind: "page", Author: "Theo", Title: "How the library solar panel is wired", Body: "In case someone needs to look after it when I am away.\n\n1. Panel on the roof\n2. Charge controller in the hall cupboard\n3. Battery on the shelf below\n4. One outlet for the outpost and one for phones\n\nThe fuse is taped inside the cupboard door.", Images: []store.Image{panel}}, nil, ""},
 		{7 * d, store.Record{Kind: "page", Author: "Anonymous", Title: "Songs for the harvest supper", Body: "Add yours below.\n\n- The one about the ferry\n- Anything with a chorus\n- Nothing by Rob, please"}, nil, ""},
+		{7 * d, store.Record{Kind: "page", Category: collectionKind, Author: "Anna", Title: "Anna's Crowdsourced Recipes", Body: "Things we cook with what we have. Add yours, and say how many it feeds."}, []store.Record{
+			{Author: "Anna", Title: "Potato soup for twelve", Body: "Feeds twelve, or six who have been hauling wood.\n\n- 3 kg potatoes\n- 6 onions\n- 1 litre of milk, or water\n- Salt, and dill if there is any\n\n1. Fry the onions slowly until they are brown.\n2. Add the potatoes in cubes, and water to cover them.\n3. Cook for 25 minutes, mash half of it, and stir in the milk."},
+			{Author: "Walt", Title: "Flatbread without an oven", Body: "Makes eight.\n\n- 4 cups of flour\n- 1 teaspoon of salt\n- 1 1/2 cups of warm water\n\nKnead, rest for half an hour, roll thin and cook in a dry pan until it blisters."},
+			{Author: "Priya", Title: "Red lentils with garlic", Body: "Feeds four.\n\nCook two cups of lentils in six cups of water. Fry five cloves of garlic with cumin, and pour it over at the end."}}, ""},
 		{6 * d, store.Record{Kind: "post", Category: "offer", Author: "Dee", Title: "Spare tomato and squash seedlings", Body: "About thirty of each. Bring your own pots. I am at the blue house on Mill Lane, most evenings."}, []store.Record{
 			{Author: "Sam O.", Body: "Could I take six tomatoes? I have eggs to swap."}, {Author: "Dee", Body: "Yes, and yes please to the eggs."}}, ""},
 		{5 * d, store.Record{Kind: "post", Category: "note", Author: "Priya", Title: "View from the north ridge last night", Body: "Clear all the way to the coast.", Images: []store.Image{valley}}, []store.Record{{Author: "Marisol", Body: "Beautiful. Was the path dry?"}}, ""},
@@ -113,6 +117,9 @@ func (s *Server) AddDemo() error {
 		}
 		for i, r := range x.replies {
 			r.Kind, r.Parent = store.Reply, id
+			if isCollection(x.r) {
+				r.Kind = store.Page
+			}
 			if _, err := add(x.ago-time.Duration(i+1)*40*time.Minute, r); err != nil {
 				return err
 			}

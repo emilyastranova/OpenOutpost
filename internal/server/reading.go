@@ -52,17 +52,19 @@ func (s *Server) home(w http.ResponseWriter, r *http.Request) {
 	contacts := s.config().Branding.Contacts
 	official, _ := s.bulletins()
 	official = h.posts(official)
+	loose, cols := grouped(h.posts(s.communityPages()))
 	s.render(w, r, 200, "home", "", "home", map[string]any{
 		"Contacts":  contacts[:min(len(contacts), 4)],
 		"Bulletins": official[:min(len(official), 4)],
 		"Pinned":    pinned, "Recent": recent, "Shelves": s.shelves(),
-		"Archives": s.lib.Archives(), "Community": h.posts(s.communityPages()), "Soon": s.soon(6, h),
+		"Archives": s.lib.Archives(), "Community": loose, "Collections": cols, "Soon": s.soon(6, h),
 	})
 }
 
 func (s *Server) libraryIndex(w http.ResponseWriter, r *http.Request) {
+	loose, cols := grouped(s.hides(r).posts(s.communityPages()))
 	s.render(w, r, 200, "library", "Library", "library", map[string]any{
-		"Shelves": s.shelves(), "Archives": s.lib.Archives(), "Community": s.hides(r).posts(s.communityPages()),
+		"Shelves": s.shelves(), "Archives": s.lib.Archives(), "Community": loose, "Collections": cols,
 	})
 }
 
@@ -80,7 +82,8 @@ type article struct {
 	Root     string
 	Notice   string
 	Access   *access
-	App      bool // the page is a program, which only the original layout can run
+	In       *post // the collection it is part of
+	App      bool  // the page is a program, which only the original layout can run
 }
 
 func (s *Server) libraryDoc(w http.ResponseWriter, r *http.Request) {

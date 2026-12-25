@@ -69,6 +69,11 @@ func (s *Server) present(it store.Item) post {
 	switch {
 	case it.Kind == store.Page:
 		p.URL = "/community/" + rootOf(it.Record)
+		if p.Collection() {
+			p.Label = "Collection"
+		} else {
+			p.Label = "Page"
+		}
 	case it.Kind == store.Reply:
 		p.URL = "/board/" + it.Parent + "#" + it.ID
 	case it.Kind == store.Place:
@@ -253,7 +258,8 @@ func (s *Server) check(r store.Record, by actor) (store.Record, error) {
 		return in, errors.New("the text contains characters that could not be read")
 	}
 	switch in.Kind {
-	case store.Post, store.Page:
+	case store.Page:
+	case store.Post:
 		in.Parent = ""
 	case store.Place:
 		in.Parent = ""
@@ -285,7 +291,11 @@ func (s *Server) check(r store.Record, by actor) (store.Record, error) {
 		}
 		in.Replaces = rootOf(before.Record)
 	}
-	if in.Kind == store.Post {
+	if in.Kind == store.Page {
+		if err := s.placed(&in, r, by); err != nil {
+			return in, err
+		}
+	} else if in.Kind == store.Post {
 		known := false
 		for _, c := range Categories {
 			known = known || c.ID == in.Category
@@ -345,7 +355,7 @@ func (s *Server) check(r store.Record, by actor) (store.Record, error) {
 	switch {
 	case in.Kind != store.Reply && in.Title == "":
 		return in, errors.New("add a title")
-	case in.Body == "" && in.Kind != store.Post && in.Kind != store.Place && len(in.Images) == 0:
+	case in.Body == "" && in.Kind != store.Post && in.Kind != store.Place && !isCollection(in) && len(in.Images) == 0:
 		return in, errors.New("write something first")
 	case utf8.RuneCountInString(in.Title) > 140:
 		return in, errors.New("keep the title under 140 characters")
@@ -388,6 +398,9 @@ type draft struct {
 	Lat, Lon                                       string // places
 	Images                                         []store.Image
 	Access                                         *access // when changing something
+	Collection, Closed                             bool
+	In                                             string // the collection a page goes in
+	Cols                                           []collection
 }
 
 // draftFrom reads a submitted form. Pictures are stored right away, so they
@@ -556,12 +569,20 @@ func (s *Server) communityPage(w http.ResponseWriter, r *http.Request) {
 			a.Notice = "This is a change suggested at another outpost. It takes effect if the operator endorses it."
 		}
 	}
+	if cur.Collection() {
+		s.showCollection(w, r, a)
+		return
+	}
+	a.In = s.in(cur)
 	s.render(w, r, 200, "article", cur.Title, "library", a)
 }
 
 func (s *Server) communityEdit(w http.ResponseWriter, r *http.Request) {
-	d := draft{}
+	d := draft{Collection: r.URL.Query().Get("collection") != "", In: r.URL.Query().Get("in")}
 	title := "Write a page"
+	if d.Collection {
+		title = "Start a collection"
+	}
 	if id := r.PathValue("id"); id != "" {
 		revs := s.revisions(id, false)
 		if len(revs) == 0 {
@@ -570,8 +591,10 @@ func (s *Server) communityEdit(w http.ResponseWriter, r *http.Request) {
 		}
 		cur := s.current(revs)
 		d.Title, d.Body, d.Replaces, d.Images, d.Access = cur.Title, cur.Body, id, cur.Images, s.accessTo(r, cur.ID)
+		d.Collection, d.Closed, d.In = cur.Collection(), cur.Closed, cur.Parent
 		title = "Edit " + d.Title
 	}
+	d.Cols = s.openTo(s.actor(r, ""))
 	s.render(w, r, 200, "edit", title, "library", d)
 }
 
@@ -579,8 +602,18 @@ func (s *Server) communitySave(w http.ResponseWriter, r *http.Request) {
 	if !s.mayPost(w, r) {
 		return
 	}
-	d, rec, err := s.submit(w, r, store.Page, "")
+	d, err := s.draftFrom(r)
+	d.In, d.Collection, d.Closed = r.FormValue("parent"), r.FormValue("collection") != "", r.FormValue("adding") == "helpers"
+	var rec store.Record
+	if err == nil {
+		rec = store.Record{Kind: store.Page, Title: d.Title, Body: d.Body, Author: d.Author, Replaces: d.Replaces, Images: d.Images, Parent: d.In, Closed: d.Closed}
+		if d.Collection {
+			rec.Category = collectionKind
+		}
+		rec, err = s.save(w, r, rec)
+	}
 	if err != nil {
+		d.Error, d.Cols = err.Error(), s.openTo(s.actor(r, ""))
 		s.render(w, r, 400, "edit", "Write a page", "library", d)
 		return
 	}

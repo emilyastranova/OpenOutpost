@@ -22,7 +22,7 @@ To leave out what came from certain outposts, send their codes in an `X-Hide` he
 | `GET articles/ARCHIVE/NS/PATH` | An archive article |
 | `GET search?q=WORDS&limit=20` | `results`. Each has an `api` address that fetches it. Add `&deep=1` for a [deep search](#deep-search). |
 | `GET posts?limit=50` | Board posts, newest first |
-| `GET posts/ID` | A post with `replies`, or a community page. `reactions` says how many there are of each kind, such as `{"like": 3}` |
+| `GET posts/ID` | A post with `replies`, a community page, or a collection with the IDs of its `pages`. `reactions` says how many there are of each kind, such as `{"like": 3}` |
 | `GET pages` | Community pages |
 | `GET keys` | PGP public keys, and whether the operator has confirmed them |
 | `GET changes?since=CURSOR` | What is new. See below. |
@@ -82,14 +82,15 @@ curl http://OUTPOST:8080/api/v1/posts -H 'Content-Type: application/json' \
 
 | Field | |
 | --- | --- |
-| `kind` | `post` (default), `reply`, `page` or `place` |
+| `kind` | `post` (default), `reply`, `page`, `collection` or `place` |
 | `title` | Needed for posts and pages, up to 140 characters |
 | `body` | Markdown, or a clearsigned PGP message. For signed posts and pages, the first signed line is the title. |
 | `author` | Optional. Names that belong to an account are refused. |
 | `category` | Posts: `news`, `notice`, `need`, `offer` or `note`. Places: `water`, `food`, `health`, `shelter`, `power`, `radio`, `meeting`, `outpost`, `hazard`, `closed` or `other`. |
 | `lat`, `lon` | Places: the position in degrees |
 | `days` | Places: how long to show it, if not for good |
-| `parent` | Replies: the post's ID |
+| `parent` | Replies: the post's ID. Pages: the ID of the collection it goes in. When changing a page, leave it out to keep the page where it is, or send `none` to take it out. |
+| `adding` | Collections: `helpers` if only the person who started it and their helpers may add pages. Everyone may otherwise. |
 | `replaces` | The ID of the one being changed. Send everything it should have, not only what is new. Only the author can change a post or reply, and the answer is the same post with its new text. `edited` says when it last changed, and `history_url` is a page with every version. |
 | `code` | The code for changing it, with `replaces` |
 | `images` | Up to 6 pictures, as `[{"id": "...", "caption": "..."}]` |

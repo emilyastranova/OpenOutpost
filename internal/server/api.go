@@ -191,6 +191,9 @@ func (p post) api() map[string]any {
 	if p.Geo != nil {
 		m["lat"], m["lon"] = p.Geo.Lat, p.Geo.Lon
 	}
+	if p.Collection() {
+		m["closed"] = p.Closed
+	}
 	if p.Expires > 0 {
 		m["expires"] = p.Expires
 	}
@@ -252,6 +255,18 @@ func (s *Server) apiPost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	m := p.api()
+	if p.Collection() {
+		ids := []string{}
+		_, cols := grouped(s.hides(r).posts(s.communityPages()))
+		for _, c := range cols {
+			if rootOf(c.Record) == rootOf(p.Record) {
+				for _, x := range c.Pages {
+					ids = append(ids, x.ID)
+				}
+			}
+		}
+		m["pages"] = ids
+	}
 	if p.Kind == store.Post {
 		m["replies"] = apiList(s.presentAll(s.db.List(func(i store.Item) bool {
 			return i.Kind == store.Reply && i.Parent == p.ID && !i.Hidden
@@ -361,7 +376,16 @@ func (s *Server) packs(h hiding) []pack {
 		}
 	}
 	com := pack{ID: "community", Title: "Community pages"}
-	for _, p := range h.posts(s.communityPages()) {
+	loose, cols := grouped(h.posts(s.communityPages()))
+	for _, c := range cols { // its page lists what is in it
+		newest := c.Touched
+		for _, p := range c.Pages {
+			newest = max(newest, p.Touched)
+			loose = append(loose, p)
+		}
+		com.add(int64(len(c.Body)), packPage{c.URL, c.Time, version(newest) + "-" + strconv.Itoa(len(c.Pages)), "", c.Endorsed})
+	}
+	for _, p := range loose {
 		com.add(int64(len(p.Body)), packPage{p.URL, p.Time, version(p.Touched), "", p.Endorsed})
 	}
 	if len(com.URLs) > 0 {
@@ -405,6 +429,7 @@ func (s *Server) apiCreate(w http.ResponseWriter, r *http.Request) {
 	}
 	var in struct {
 		Kind, Title, Body, Author, Category, Parent, Replaces, Code string
+		Adding                                                      string // collections: "helpers" or anything else
 		Images                                                      []store.Image
 		Lat, Lon, Days                                              any // numbers, or text from a form
 	}
@@ -430,7 +455,10 @@ func (s *Server) apiCreate(w http.ResponseWriter, r *http.Request) {
 	if in.Kind == "" {
 		in.Kind = store.Post
 	}
-	rec, code, err := s.contributeAs(store.Record{Kind: in.Kind, Title: in.Title, Body: in.Body, Author: in.Author, Category: in.Category, Parent: in.Parent, Replaces: in.Replaces, Images: in.Images, Geo: point(text(in.Lat), text(in.Lon)), Expires: days}, s.actor(r, in.Code))
+	if in.Kind == collectionKind {
+		in.Kind, in.Category = store.Page, collectionKind
+	}
+	rec, code, err := s.contributeAs(store.Record{Closed: in.Adding == "helpers", Kind: in.Kind, Title: in.Title, Body: in.Body, Author: in.Author, Category: in.Category, Parent: in.Parent, Replaces: in.Replaces, Images: in.Images, Geo: point(text(in.Lat), text(in.Lon)), Expires: days}, s.actor(r, in.Code))
 	if err != nil {
 		apiError(w, r, 400, err.Error())
 		return

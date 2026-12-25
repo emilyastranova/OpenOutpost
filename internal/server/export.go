@@ -196,6 +196,9 @@ func (s *Server) collect(what string, all bool, when span, h hiding) (string, []
 		return "Bulletins", out
 	case "community":
 		for _, p := range h.posts(s.communityPages()) {
+			if p.Collection() && p.Body == "" && len(p.Images) == 0 {
+				continue
+			}
 			if when.has(time.Unix(p.Time, 0)) {
 				out = append(out, pagePart(p, all))
 			}
@@ -245,6 +248,18 @@ func (s *Server) collect(what string, all bool, when span, h hiding) (string, []
 			p := s.present(it)
 			if it.Kind == store.Post {
 				return p.Title, []part{s.postPart(p, all)}
+			}
+			if p.Collection() { // all of it, as one book
+				out = append(out, pagePart(p, all))
+				_, cols := grouped(h.posts(s.communityPages()))
+				for _, c := range cols {
+					if rootOf(c.Record) == rootOf(p.Record) {
+						for _, x := range c.Pages {
+							out = append(out, pagePart(x, all))
+						}
+					}
+				}
+				return p.Title, out
 			}
 			return p.Title, []part{pagePart(p, all)}
 		}

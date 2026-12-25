@@ -63,19 +63,21 @@ type Record struct {
 	Title    string `json:"title,omitempty"`
 	Body     string `json:"body,omitempty"`
 	Category string `json:"category,omitempty"`
-	Parent   string `json:"parent,omitempty"`   // replies: the post
+	Parent   string `json:"parent,omitempty"`   // replies: the post. Pages: the collection
 	Replaces string `json:"replaces,omitempty"` // the first version of the same thing
 	// Signed is the original PGP message. Body and Title come from inside it.
-	Signed      string  `json:"signed,omitempty"`
-	Fingerprint string  `json:"fingerprint,omitempty"`
-	SignedAt    int64   `json:"signed_at,omitempty"`
-	PublicKey   string  `json:"public_key,omitempty"`
-	Images      []Image `json:"images,omitempty"`
-	Geo         *Geo    `json:"geo,omitempty"`     // places
-	Expires     int64   `json:"expires,omitempty"` // when it stops being shown, or 0
-	Target      string  `json:"target,omitempty"`
-	Action      string  `json:"action,omitempty"`
-	From        *From   `json:"from,omitempty"` // set if another outpost sent it
+	Signed      string   `json:"signed,omitempty"`
+	Fingerprint string   `json:"fingerprint,omitempty"`
+	SignedAt    int64    `json:"signed_at,omitempty"`
+	PublicKey   string   `json:"public_key,omitempty"`
+	Images      []Image  `json:"images,omitempty"`
+	Geo         *Geo     `json:"geo,omitempty"`     // places
+	Expires     int64    `json:"expires,omitempty"` // when it stops being shown, or 0
+	Closed      bool     `json:"closed,omitempty"`  // collections: only the owner and helpers add pages
+	Without     []string `json:"without,omitempty"` // collections: pages taken out of it
+	Target      string   `json:"target,omitempty"`
+	Action      string   `json:"action,omitempty"`
+	From        *From    `json:"from,omitempty"` // set if another outpost sent it
 }
 
 type Geo struct {

@@ -96,7 +96,7 @@ func (s *Server) lines(since int64) ([]carry.Line, []store.Image, int64, error) 
 		all = append(all, k)
 	}
 	for _, id := range ids {
-		if it, ok := s.db.Raw(id); ok && it.Kind != store.Key && !sample[id] && !sample[it.Parent] && !sample[it.Replaces] {
+		if it, ok := s.db.Raw(id); ok && it.Kind != store.Key && !sample[id] && (it.Kind == store.Page || !sample[it.Parent]) && !sample[it.Replaces] {
 			all = append(all, it)
 		}
 	}
@@ -559,7 +559,10 @@ func (s *Server) unfit(r store.Record, keys *[]string) error {
 			return bad
 		}
 	}
-	for _, id := range []string{r.Parent, r.Replaces} {
+	if len(r.Without) > mostOut {
+		return bad
+	}
+	for _, id := range append([]string{r.Parent, r.Replaces}, r.Without...) {
 		if id != "" && !imageID.MatchString(id) {
 			return bad
 		}

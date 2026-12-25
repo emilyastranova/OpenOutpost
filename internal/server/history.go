@@ -76,8 +76,9 @@ type version struct {
 	First     bool
 	NewTitle  []diff.Part
 	NewBody   []diff.Part
-	NewKind   string // the category it moved to
-	Moved     bool   // places: somewhere else on the map
+	NewKind   string   // the category it moved to
+	Notes     []string // collections: what went out or came back, and who may add
+	Moved     bool     // places: somewhere else on the map
 	Came      []store.Image
 	Went      []store.Image
 	Unchanged bool
@@ -122,7 +123,8 @@ func (s *Server) history(w http.ResponseWriter, r *http.Request) {
 			}
 			v.Moved = old.Geo != nil && x.Geo != nil && *old.Geo != *x.Geo
 			v.Came, v.Went = without(x.Images, old.Images), without(old.Images, x.Images)
-			v.Unchanged = v.NewTitle == nil && v.NewBody == nil && v.NewKind == "" && !v.Moved && len(v.Came)+len(v.Went) == 0
+			v.Notes = s.collectionNotes(old, x)
+			v.Unchanged = v.Notes == nil && v.NewTitle == nil && v.NewBody == nil && v.NewKind == "" && !v.Moved && len(v.Came)+len(v.Went) == 0
 		}
 		out[len(list)-1-i] = v // newest first
 	}

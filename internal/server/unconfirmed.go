@@ -190,6 +190,9 @@ func (s *Server) unconfirmed() []heldItem {
 				continue
 			}
 			h.ID, h.Kind, h.Title, h.Author, h.Written, h.Pictures = r.ID, kinds[r.Kind], r.Title, r.Author, r.Time, len(r.Images)
+			if isCollection(r) {
+				h.Kind = "Collection"
+			}
 			if r.Kind == store.Reply {
 				h.Title = "A reply"
 				if on, ok := newest[l.key+"//"+r.Parent]; ok && on.item.Record != nil {

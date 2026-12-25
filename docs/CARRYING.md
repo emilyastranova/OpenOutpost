@@ -38,7 +38,7 @@ Under **Bulletins**, an operator can publish notices that appear at the top of t
 
 ### What travels
 
-- Bulletins, board posts, community pages, places on the map, and signing keys
+- Bulletins, board posts, community pages and collections, places on the map, and signing keys. A page added to a collection from another outpost shows up in it there too, once a parcel has brought it.
 - Events from the calendar, and the answers people gave here to events elsewhere, with the names they used. Notes to the host stay behind.
 - Listings from plugins: market, jobs, supplies and requests, and businesses and public services from the directory. People in the directory stay at home.
 - Pictures, if ticked

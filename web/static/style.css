@@ -221,3 +221,5 @@ main p>.button,main p>button{margin:0 .4rem .4rem 0}.places .cat,.read .meta .ca
 .acts{position:relative}.pick>summary{list-style:none}.pick>summary::-webkit-details-marker{display:none}.pick .menu{position:absolute;z-index:5;left:0;bottom:100%;display:flex;padding:.2rem;background:var(--sheet);border:1px solid var(--line);border-radius:2rem;box-shadow:0 .4rem 1rem rgba(0,0,0,.25)}.pick .menu button{width:2.75rem;height:2.75rem;min-height:0;padding:0;border:0;border-radius:50%;background:none;position:relative}.pick .menu .emo{font-size:1.4rem}.pick .menu button:hover,.pick .menu button[aria-pressed=true]{background:var(--ground)}
 .turn{display:flex;align-items:center;gap:1rem;margin:1.4rem 0;color:var(--mute)}@media print{.acts,.compose,.turn{display:none}}
 .acts .pick{border:0;margin:0;padding:0}
+.item.just-in:not(.card){padding-left:1rem}
+.curate{margin:1rem 0}.curate form{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.4rem 1rem;margin:0}.start{margin:1rem 0 1.4rem}

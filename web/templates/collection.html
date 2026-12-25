@@ -1,0 +1,14 @@
+{{define "content"}}{{$a := .Data}}{{$v := .}}{{$p := $a.Page}}<article class="wrap read"><p class="crumb"><a href="/library#collections">Library</a></p>
+<h1>{{$a.Title}}</h1>
+{{if $a.Notice}}<p class="notice">{{$a.Notice}} <a href="/community/{{$a.Root}}">Read the current version</a></p>{{end}}
+{{template "prov" $a.Prov}}
+<div class="prose">{{$a.HTML}}</div>
+{{if $a.Add}}<p><a class="button" href="/community/new?in={{$a.Root}}">Add a page</a></p>{{else}}<p class="hint">Only the person who started this collection and their helpers can add pages.{{template "guestlink" $a.Access}}</p>{{end}}
+<section id="pages"><h2>{{count (len $a.Col.Pages) "page" "pages"}}</h2>
+{{if $a.Col.Pages}}<ul class="list">{{range $a.Col.Pages}}<li class="item"><a href="{{.URL}}"><strong>{{.Title}}</strong></a><p class="meta">{{.Author}}{{template "handle" .}}, {{date .Time}} {{template "tag" .Prov}}</p></li>{{end}}</ul>{{else}}<p>Nothing in it yet.</p>{{end}}
+{{if and $a.Curate (or $a.Col.Pages $a.Col.Out)}}<details class="curate"><summary>Choose what is in it</summary><p>A page you take out stays in the library, under Community pages.</p><ul class="list">{{range $a.Col.Pages}}<li class="item"><form method="post" action="/community/{{$a.Root}}/pages"><input type="hidden" name="page" value="{{.Root}}"><span>{{.Title}}</span> <button name="do" value="out">Take out</button></form></li>{{end}}
+{{range $a.Col.Out}}<li class="item"><form method="post" action="/community/{{$a.Root}}/pages"><input type="hidden" name="page" value="{{.Root}}"><span>{{.Title}}, taken out</span> <button name="do" value="in">Put back</button></form></li>{{end}}</ul></details>{{end}}</section>
+<div class="after"><p><button type="button" data-save hidden>Save for offline</button> <span data-save-status role="status"></span></p>{{template "downloads" $a.Export}}
+{{if $a.Access.May}}<p><a class="button" href="/community/{{$a.Root}}/edit">Edit this collection</a></p>{{else}}<p class="hint">Only the person who started this collection, their helpers and the operator can change it.{{template "guestlink" $a.Access}}</p>{{end}}{{template "own" $a.Access}}
+{{if gt (len $a.Revs) 1}}<p><a href="/history/{{$a.Root}}">Earlier versions, and what changed</a></p>{{end}}
+{{if $v.Operator}}{{template "moderate" args $p $v.Here}}{{end}}</div></article>{{end}}

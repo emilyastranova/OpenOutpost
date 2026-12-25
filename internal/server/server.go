@@ -534,6 +534,7 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("POST /community", s.communitySave)
 	m.HandleFunc("GET /community/{id}", s.communityPage)
 	m.HandleFunc("GET /community/{id}/edit", s.communityEdit)
+	m.HandleFunc("POST /community/{id}/pages", s.curate)
 	m.HandleFunc("GET /signed/{id}", s.signedOriginal)
 	m.HandleFunc("GET /board/{id}/edit", s.boardEdit)
 	m.HandleFunc("POST /board/{id}/edit", s.boardEdit)

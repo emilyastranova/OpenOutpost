@@ -63,6 +63,9 @@ func (s *Server) news(h hiding) []newsItem {
 	}
 	for _, it := range list {
 		n := newsItem{Key: rootOf(it.Record), Version: it.ID[:min(8, len(it.ID))], Kind: kinds[it.Kind], Title: it.Title, Changed: it.Time, Written: it.Time}
+		if isCollection(it.Record) {
+			n.Kind = "Collection"
+		}
 		if it.Edited > 0 {
 			n.Changed, n.Version = it.Edited, it.Edit[:min(8, len(it.Edit))]
 		}

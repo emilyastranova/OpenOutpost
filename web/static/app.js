@@ -209,7 +209,7 @@
     f.addEventListener("submit", function (ev) {
       ev.preventDefault();
       var g = function (n) { var e = f.elements[n]; return e ? e.value : ""; };
-      var p = { kind: f.getAttribute("data-outbox"), title: g("title"), body: g("body"), author: g("author"), category: g("category"), replaces: g("replaces"), code: g("code"), parent: f.getAttribute("data-parent") || "", lat: g("lat"), lon: g("lon"), days: g("days") };
+      var p = { kind: f.getAttribute("data-outbox"), title: g("title"), body: g("body"), author: g("author"), category: g("category"), replaces: g("replaces"), code: g("code"), parent: g("parent") || f.getAttribute("data-parent") || "", adding: g("adding"), lat: g("lat"), lon: g("lon"), days: g("days") };
       var out = f.querySelector("[data-outbox-status]"), btn = f.querySelector("button:not([type=button])");
       var pick = f.querySelector("[type=file]"), files = pick ? pick.files : [], full = !!f.querySelector("[name=quality][value=full]:checked");
       p.images = [];

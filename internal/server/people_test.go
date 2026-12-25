@@ -73,7 +73,7 @@ func TestOwnPages(t *testing.T) {
 		}
 	}
 	hasNot(t, guest.get("/community/"+id), "tampered", "/edit\"")
-	has(t, guest.get("/community/"+id+"/edit"), "Only the person who added this page")
+	has(t, guest.get("/community/"+id+"/edit"), "Only the person who added this, their helpers")
 
 	_, page := ann.form("/own", "thing", id, "do", "share", "helpers", "Nobody")
 	has(t, page, "Nobody here has an account")
