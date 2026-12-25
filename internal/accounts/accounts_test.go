@@ -51,7 +51,7 @@ func TestAccounts(t *testing.T) {
 	if s, err = Open(dir); err != nil || s.Session(one) == nil {
 		t.Fatal("not signed in after a restart", err)
 	}
-	if err := s.ChangePassword(ann.ID, "correct horse", "battery staple", one); err != nil || s.Session(one) == nil || s.Session(two) != nil {
+	if err := s.SetPassword(ann.ID, "battery staple", one); err != nil || s.Session(one) == nil || s.Session(two) != nil {
 		t.Error("changing the password should sign out only other devices", err)
 	}
 	_, next, err := s.Recover("ann lee", strings.ToUpper(rec), "third password")
@@ -163,6 +163,67 @@ func TestPasskeys(t *testing.T) {
 		if a, err := f(); err == nil || a != nil {
 			t.Error(name, "was accepted")
 		}
+	}
+}
+
+func TestWithoutPassword(t *testing.T) {
+	s, _ := Open(t.TempDir())
+	const site = "outpost.local"
+	k, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	pub, _ := x509.MarshalPKIXPublicKey(&k.PublicKey)
+	proof := func(cred, ch string) Proof {
+		h := sha256.Sum256([]byte(site))
+		auth := append(append(append(h[:], 0x45, 0, 0, 0, 0), append(make([]byte, 16), 0, byte(len(cred)))...), cred...)
+		return Proof{ID: raw.EncodeToString([]byte(cred)), PublicKey: raw.EncodeToString(pub), AuthData: raw.EncodeToString(auth),
+			ClientData: raw.EncodeToString([]byte(`{"type":"webauthn.create","challenge":"` + ch + `","origin":"` + origin1 + `"}`))}
+	}
+	id, name, ch, err := s.Join("Ann Lee ")
+	if err == nil {
+		t.Error("a username with a space was accepted")
+	}
+	if id, name, ch, err = s.Join("Ann-Lee"); err != nil || name != "ann-lee" {
+		t.Fatal(name, err)
+	}
+	if _, _, err := s.CreateWithPasskey(id, "someone-else", proof("one", ch), site, origin1); err == nil {
+		t.Error("the username was swapped")
+	}
+	id, name, ch, _ = s.Join("ann-lee")
+	_, _, late, _ := s.Join("ann-lee")
+	ann, rec, err := s.CreateWithPasskey(id, name, proof("one", ch), site, origin1)
+	if err != nil || ann.ID != id || len(ann.Passkeys) != 1 || ann.Password != "" {
+		t.Fatal(ann, err)
+	}
+	if _, _, err := s.CreateWithPasskey(id, name, proof("two", late), site, origin1); err == nil {
+		t.Error("the account was made twice")
+	}
+	if _, _, _, err := s.Join("ann.lee"); err == nil {
+		t.Error("a taken username was offered")
+	}
+	id, name, ch, _ = s.Join("bo")
+	if _, _, err := s.CreateWithPasskey(id, name, proof("one", ch), site, origin1); err == nil || s.ByName("bo") != nil {
+		t.Error("one passkey opened two accounts")
+	}
+	for _, p := range []string{"", "decoy", "ann-lee"} {
+		if a, _ := s.SignIn("ann-lee", p); a != nil || s.Matches(ann.ID, p) {
+			t.Error("signed in without a password, using", p)
+		}
+	}
+	if s.RemovePasskey(ann.ID, ann.Passkeys[0].ID) == nil {
+		t.Error("the only way in was removed")
+	}
+	s.SetPassword(ann.ID, "long enough", "")
+	if _, err := s.SignIn("ann-lee", "long enough"); err != nil {
+		t.Error(err)
+	}
+	if err := s.DropPassword(ann.ID); err != nil {
+		t.Error(err)
+	}
+	s.SetPassword(ann.ID, "long enough", "")
+	if err := s.RemovePasskey(ann.ID, ann.Passkeys[0].ID); err != nil || s.DropPassword(ann.ID) == nil {
+		t.Error("the only way in was removed", err)
+	}
+	if _, _, err := s.Recover("ann-lee", rec, ""); err != nil || s.Matches(ann.ID, "long enough") {
+		t.Error("recovery kept the old password", err)
 	}
 }
 

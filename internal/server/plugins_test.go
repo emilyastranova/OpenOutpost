@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-var secretCode = regexp.MustCompile(`class="code">([a-z0-9]{5}(?:-[a-z0-9]{5})+)<`)
+var secretCode = regexp.MustCompile(`class="code"[^>]*>([a-z0-9]{5}(?:-[a-z0-9]{5})+)<`)
 
 func secret(t *testing.T, page string) string {
 	t.Helper()

@@ -34,7 +34,7 @@ type Passkey struct {
 }
 
 type challenge struct {
-	account string // for adding a passkey, or "" for signing in
+	account string // who may add a passkey, or "" for signing in
 	expires time.Time
 }
 
@@ -112,23 +112,55 @@ func (s *Store) check(p Proof, kind, account, site, origin string) (auth, client
 	return auth, client, nil
 }
 
-func (s *Store) AddPasskey(id string, p Proof, site, origin string) error {
-	auth, _, err := s.check(p, "webauthn.create", id, site, origin)
+var errKnown = errors.New("that passkey is already in use")
+
+func (s *Store) known(key string) bool {
+	for _, a := range s.p.Accounts {
+		if slices.ContainsFunc(a.Passkeys, func(k Passkey) bool { return k.ID == key }) {
+			return true
+		}
+	}
+	return false
+}
+
+// Join starts making an account that signs in with a passkey. The challenge
+// only works for this ID and username.
+func (s *Store) Join(username string) (id, name, challenge string, err error) {
+	if name, err = s.Free(username); err != nil {
+		return
+	}
+	id = newID()
+	return id, name, s.Challenge(joining(id, name)), nil
+}
+
+func joining(id, name string) string { return "join " + id + " " + name }
+
+// CreateWithPasskey finishes what Join started.
+func (s *Store) CreateWithPasskey(id, name string, p Proof, site, origin string) (*Account, string, error) {
+	k, err := s.newPasskey(joining(id, name), p, site, origin)
 	if err != nil {
-		return err
+		return nil, "", err
+	}
+	return s.add(&Account{ID: id, Username: name, Passkeys: []Passkey{k}})
+}
+
+func (s *Store) newPasskey(challenge string, p Proof, site, origin string) (Passkey, error) {
+	auth, _, err := s.check(p, "webauthn.create", challenge, site, origin)
+	if err != nil {
+		return Passkey{}, err
 	}
 	cred, err1 := raw.DecodeString(p.ID)
 	key, err2 := raw.DecodeString(p.PublicKey)
 	if err1 != nil || err2 != nil || len(cred) < 1 || len(cred) > 1023 || len(key) > 2048 {
-		return ErrPasskey
+		return Passkey{}, ErrPasskey
 	}
 	// The device's own data must name the same passkey.
 	const attested = 0x40
 	if auth[32]&attested == 0 || len(auth) < 55+len(cred) || int(auth[53])<<8|int(auth[54]) != len(cred) || !bytes.Equal(auth[55:55+len(cred)], cred) {
-		return ErrPasskey
+		return Passkey{}, ErrPasskey
 	}
 	if _, err := parseKey(key); err != nil {
-		return err
+		return Passkey{}, err
 	}
 	name := strings.Join(strings.Fields(p.Name), " ")
 	if name == "" || !utf8.ValidString(name) {
@@ -137,22 +169,31 @@ func (s *Store) AddPasskey(id string, p Proof, site, origin string) error {
 	if r := []rune(name); len(r) > 60 {
 		name = string(r[:60])
 	}
+	return Passkey{p.ID, name, site, key, time.Now().Unix()}, nil
+}
+
+func (s *Store) AddPasskey(id string, p Proof, site, origin string) error {
+	k, err := s.newPasskey(id, p, site, origin)
+	if err != nil {
+		return err
+	}
 	return s.change(id, func(a *Account) error {
 		if len(a.Passkeys) >= maxPasskeys {
 			return errors.New("remove an old passkey first")
 		}
-		for _, o := range s.p.Accounts {
-			if slices.ContainsFunc(o.Passkeys, func(k Passkey) bool { return k.ID == p.ID }) {
-				return errors.New("that passkey is already in use")
-			}
+		if s.known(k.ID) {
+			return errKnown
 		}
-		a.Passkeys = append(a.Passkeys, Passkey{p.ID, name, site, key, time.Now().Unix()})
+		a.Passkeys = append(a.Passkeys, k)
 		return nil
 	})
 }
 
 func (s *Store) RemovePasskey(id, key string) error {
 	return s.change(id, func(a *Account) error {
+		if a.Password == "" && len(a.Passkeys) == 1 {
+			return errors.New("this is your only way to sign in. Add a password or another passkey first")
+		}
 		a.Passkeys = slices.DeleteFunc(a.Passkeys, func(k Passkey) bool { return k.ID == key })
 		return nil
 	})

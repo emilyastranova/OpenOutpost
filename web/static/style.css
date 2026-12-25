@@ -35,10 +35,19 @@ h2{font-size:1.25rem;margin:2.2rem 0 .6rem}
 .theme button{background:none;border:0;color:inherit;padding:.6rem}.theme button:hover{color:var(--blaze)}
 .theme .to-light{display:none}
 :root[data-theme=dark] .to-dark{display:none}:root[data-theme=dark] .to-light{display:block}
-/* A long menu wraps within itself, so the buttons stay on the first row. */
-@media(min-width:60.01rem){.menu-box{display:none}.top .wrap{flex-wrap:nowrap;gap:0 .6rem}.top nav{justify-content:flex-end;min-width:0;margin-right:.4rem}.brand,.theme,.who{flex:none}.theme{order:3}.who{order:4}}
+/* On a wide screen the links stay on one row. The script moves those that do
+   not fit under "More". Without it they wrap within their own space. */
+@media(min-width:60.01rem){.menu-box{display:none}.top .wrap{flex-wrap:nowrap;gap:0 .6rem}.brand{flex:0 1 auto;max-width:50%;margin-right:.6rem}.top nav{flex:1 1 0;min-width:0;justify-content:flex-end;margin-right:.4rem}.top nav a,.more>button{white-space:nowrap}.theme,.who{flex:none}.theme{order:3}.who{order:4}}
+@media(min-width:60.01rem) and (scripting:enabled){.top nav:not(.fitted){max-height:3rem;overflow:hidden}}
+.more{position:relative}.more>button{background:none;border:0;border-bottom:3px solid transparent;border-radius:0;color:inherit;font-weight:400;padding:.6rem 0}
+.more>button::after{content:"";display:inline-block;width:.4em;height:.4em;margin:0 .15em .2em .45em;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.more>button:hover{border-color:var(--pine-ink)}.more.on>button{border-color:var(--blaze)}
+.more>div{position:absolute;right:0;top:100%;z-index:5;min-width:11rem;max-height:70vh;overflow:auto;background:var(--pine);border:1px solid color-mix(in srgb,var(--pine-ink) 35%,transparent);border-radius:3px;padding:.3rem 0;box-shadow:0 .4rem 1rem rgba(0,0,0,.3)}
+.top nav .more>div a{display:block;padding:.6rem 1rem;border:0;border-left:3px solid transparent}.top nav .more>div a:hover{border-color:var(--pine-ink)}.top nav .more>div a.on{border-color:var(--blaze)}
 .top .who{padding:.6rem;border-radius:99px}.top .who:hover{color:var(--blaze)}.who .in{fill:var(--blaze);stroke:var(--blaze)}
 .way{white-space:pre-line;overflow-wrap:anywhere}.way-row{display:grid;grid-template-columns:minmax(8rem,1fr) 2fr;gap:0 1rem;align-items:start}@media(max-width:36rem){.way-row{grid-template-columns:1fr;border-bottom:1px solid color-mix(in srgb,currentColor 20%,transparent);padding-bottom:.6rem}}
+.key-first button{font-size:1.1rem;padding:.8rem 1.3rem}.form .plain{background:none;color:var(--link);border-color:transparent;padding-left:0;text-decoration:underline;text-underline-offset:.15em;font-weight:400}
+.confirm{border:1px solid var(--line);border-radius:3px;padding:1rem 1.2rem;margin:1rem 0}.confirm h3{margin-top:0}.form>[data-with-password],.form>[data-with-key]{display:grid;gap:1rem;width:100%;justify-items:start}.form>[data-with-password]>label:not(.radio){display:grid;gap:.3rem;width:100%;font-weight:600}
 .face{border-radius:50%;object-fit:cover;vertical-align:middle;background:var(--line)}.face.big{display:block;margin:0 0 1rem}.wrap>.face.big{margin-top:1.8rem}.top .who .face{display:block;margin:-3px}
 .face-row{display:flex;align-items:center;gap:1.2rem;margin-bottom:1rem}
 .crop{position:relative;width:min(20rem,100%);aspect-ratio:1;overflow:hidden;margin:.6rem 0;border-radius:3px}.crop canvas{display:block;width:100%;height:100%;touch-action:none;cursor:move}

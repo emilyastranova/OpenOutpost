@@ -38,10 +38,13 @@ const (
 	recoveryName = "recovery"
 )
 
+// ProofLasts is how long after signing in or confirming the settings stay open.
+var ProofLasts = 10 * time.Minute
+
 type Account struct {
 	ID        string    `json:"id"`
 	Username  string    `json:"username"`
-	Password  string    `json:"password"` // salted hash
+	Password  string    `json:"password"` // salted hash, or "" to sign in only with passkeys
 	Recovery  string    `json:"recovery"` // salted hash
 	Passkeys  []Passkey `json:"passkeys,omitempty"`
 	Created   int64     `json:"created"`
@@ -55,6 +58,7 @@ type session struct {
 	Account string `json:"account"`
 	Expires int64  `json:"expires"`
 	Long    bool   `json:"long,omitempty"`
+	Proved  int64  `json:"proved,omitempty"` // when they last showed who they are
 }
 
 // Owner says who may change one thing.
@@ -291,22 +295,57 @@ func (s *Store) List() []*Account {
 
 // Create adds an account and returns its recovery code, which is not kept.
 func (s *Store) Create(username, password string) (*Account, string, error) {
+	if err := checkPassword(password, username); err != nil {
+		return nil, "", err
+	}
+	return s.add(&Account{ID: newID(), Username: username, Password: hash(password)})
+}
+
+// CreateFor adds an account for someone who will choose how to sign in
+// themselves, with the recovery code.
+func (s *Store) CreateFor(username string) (*Account, string, error) {
+	return s.add(&Account{ID: newID(), Username: username})
+}
+
+func newID() string { return "u" + random(8) }
+
+// Free tidies a username and checks that nobody has it.
+func (s *Store) Free(username string) (string, error) {
 	name, err := tidyUsername(username)
+	if err != nil {
+		return "", err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return name, s.free(name)
+}
+
+func (s *Store) free(name string) error {
+	if s.byKey(Key(name)) != nil {
+		return errors.New("someone already uses that username, or one very like it")
+	}
+	if len(s.p.Accounts) >= maxAccounts {
+		return errors.New("there is no room for more accounts")
+	}
+	return nil
+}
+
+func (s *Store) add(a *Account) (*Account, string, error) {
+	name, err := tidyUsername(a.Username)
 	if err != nil {
 		return nil, "", err
 	}
-	if err := checkPassword(password, name); err != nil {
-		return nil, "", err
-	}
 	rec := code(4)
-	a := &Account{ID: "u" + random(8), Username: name, Password: hash(password), Recovery: hash(rec), Created: time.Now().Unix()}
+	a.Username, a.Recovery, a.Created = name, hash(rec), time.Now().Unix()
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.byKey(Key(name)) != nil {
-		return nil, "", errors.New("someone already uses that username, or one very like it")
+	if err := s.free(name); err != nil {
+		return nil, "", err
 	}
-	if len(s.p.Accounts) >= maxAccounts {
-		return nil, "", errors.New("there is no room for more accounts")
+	for _, k := range a.Passkeys {
+		if s.known(k.ID) {
+			return nil, "", errKnown
+		}
 	}
 	s.p.Accounts[a.ID] = a
 	if err := s.savePeople(); err != nil {
@@ -318,7 +357,7 @@ func (s *Store) Create(username, password string) (*Account, string, error) {
 }
 
 var (
-	ErrSignIn    = errors.New("that username and password do not belong together")
+	ErrSignIn    = errors.New("that username and password do not belong together. If you made the account with a passkey, use that")
 	ErrRecovery  = errors.New("that username and recovery code do not belong together")
 	ErrSuspended = errors.New("the operator has suspended this account")
 	ErrGone      = errors.New("that account no longer exists")
@@ -330,7 +369,8 @@ func (s *Store) prove(name, secret, kind string) *Account {
 	if s.decoy == "" {
 		s.decoy = hash("decoy")
 	}
-	a, h := s.copyOf(s.byKey(Key(name))), s.decoy
+	decoy := s.decoy
+	a, h := s.copyOf(s.byKey(Key(name))), decoy
 	s.mu.Unlock()
 	// Typing "Ann Lee" for ann-lee is fine, but a display name is no login.
 	if a != nil && Key(a.Username) == Key(name) {
@@ -340,6 +380,9 @@ func (s *Store) prove(name, secret, kind string) *Account {
 		}
 	} else {
 		a = nil
+	}
+	if h == "" { // no password
+		a, h = nil, decoy
 	}
 	if !matches(h, secret) || a == nil {
 		return nil
@@ -358,8 +401,9 @@ func (s *Store) SignIn(name, password string) (*Account, error) {
 	return a, nil
 }
 
-// Recover sets a new password with the recovery code, signs out every device
-// and returns the next recovery code.
+// Recover lets someone in with the recovery code, signs out every device and
+// returns the next recovery code. It replaces the password, or removes it if
+// the new one is empty.
 func (s *Store) Recover(name, rec, password string) (*Account, string, error) {
 	a := s.prove(name, tidyCode(rec), recoveryName)
 	if a == nil {
@@ -368,11 +412,15 @@ func (s *Store) Recover(name, rec, password string) (*Account, string, error) {
 	if a.Suspended {
 		return nil, "", ErrSuspended
 	}
-	if err := checkPassword(password, a.Username); err != nil {
-		return nil, "", err
+	p := ""
+	if password != "" {
+		if err := checkPassword(password, a.Username); err != nil {
+			return nil, "", err
+		}
+		p = hash(password)
 	}
 	next := code(4)
-	p, r := hash(password), hash(next)
+	r := hash(next)
 	return a, next, s.change(a.ID, func(x *Account) error {
 		if x.Recovery != a.Recovery { // used a moment ago
 			return ErrRecovery
@@ -390,20 +438,50 @@ func (s *Store) NewRecovery(id string) (string, error) {
 	return next, s.change(id, func(x *Account) error { x.Recovery = h; return nil })
 }
 
-// ChangePassword also signs out other devices. keep is the token in use.
-func (s *Store) ChangePassword(id, old, password, keep string) error {
+// SetPassword sets or changes a password, and signs out other devices. keep is
+// the token in use.
+func (s *Store) SetPassword(id, password, keep string) error {
 	a := s.Get(id)
 	if a == nil {
 		return ErrGone
-	}
-	if !matches(a.Password, old) {
-		return errors.New("the current password is not right")
 	}
 	if err := checkPassword(password, a.Username); err != nil {
 		return err
 	}
 	h := hash(password)
 	return s.change(id, func(x *Account) error { x.Password = h; s.signOut(id, keep); return nil })
+}
+
+// DropPassword leaves only passkeys for signing in.
+func (s *Store) DropPassword(id string) error {
+	return s.change(id, func(x *Account) error {
+		if len(x.Passkeys) == 0 {
+			return errors.New("add a passkey first, or you could not sign in again")
+		}
+		x.Password = ""
+		return nil
+	})
+}
+
+// Prove notes that someone signed in has just shown who they are, and Proved
+// reports whether that was a short while ago. Changing how to sign in needs
+// it, so that a device left alone is not enough to take over an account.
+func (s *Store) Prove(token string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	k := digest("session", token)
+	if x, ok := s.p.Sessions[k]; ok {
+		x.Proved = time.Now().Unix()
+		s.p.Sessions[k] = x
+		s.savePeople()
+	}
+}
+
+func (s *Store) Proved(token string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	x := s.p.Sessions[digest("session", token)]
+	return time.Since(time.Unix(x.Proved, 0)) < ProofLasts
 }
 
 // Matches checks the password of someone who is already signed in.
@@ -470,7 +548,7 @@ func (s *Store) Start(id string, long bool) (string, error) {
 				delete(s.p.Sessions, k)
 			}
 		}
-		s.p.Sessions[digest("session", t)] = session{id, time.Now().Add(d).Unix(), long}
+		s.p.Sessions[digest("session", t)] = session{id, time.Now().Add(d).Unix(), long, time.Now().Unix()}
 		a.Seen = today()
 		return nil
 	})

@@ -9,12 +9,13 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/cookiejar"
+	"openoutpost/internal/accounts"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
-	"openoutpost/internal/accounts"
 	"openoutpost/internal/store"
 )
 
@@ -472,4 +473,53 @@ func TestProfilePictures(t *testing.T) {
 	if _, err := os.Stat(x.s.faceFile(a.ID)); !os.IsNotExist(err) {
 		t.Error("the file is still there", err)
 	}
+}
+
+func TestConfirming(t *testing.T) {
+	x := start(t)
+	ann := x.join("Ann")
+	id := x.s.acc.ByName("ann").ID
+	defer func(d time.Duration) { accounts.ProofLasts = d }(accounts.ProofLasts)
+	accounts.ProofLasts = 0
+	x.s.limit = limiter{}
+	has(t, ann.get("/account"), "Confirm it is you")
+	hasNot(t, ann.get("/account"), "Delete my account", "Add a passkey</button>")
+	for _, do := range [][]string{{"password", "next", "taken over now"}, {"recovery"}, {"delete", "sure", "1"}, {"nopassword"}, {"passkey", "key", "x"}, {"confirm"}, {"confirm", "password", "wrong"}} {
+		if st, _ := ann.form("/account", append([]string{"do"}, do...)...); st != 400 {
+			t.Error(do, "went through without confirming:", st)
+		}
+		x.s.limit = limiter{}
+	}
+	r, _ := ann.do("POST", "/account/passkey/new", "application/json", "{}")
+	if r.StatusCode == 200 {
+		t.Error("a passkey could be added without confirming")
+	}
+	if x.s.acc.Get(id) == nil || !x.s.acc.Matches(id, "a good password") {
+		t.Fatal("the account changed")
+	}
+	accounts.ProofLasts = time.Minute
+	if st, _ := ann.form("/account", "do", "confirm", "password", "a good password"); st != 200 {
+		t.Error(st)
+	}
+	has(t, ann.get("/account"), "Delete my account")
+	if st, page := ann.form("/account", "do", "nopassword"); st != 400 {
+		t.Error("the only way in was removed", page)
+	}
+
+	// The operator makes an account, and its owner sets it up.
+	x.login()
+	x.s.limit = limiter{}
+	_, page := x.form("/account/new", "username", "cy", "for", "1")
+	code, cy := secret(t, page), x.visitor()
+	if st, _ := cy.form("/account/new", "username", "dee", "for", "1"); st != 400 {
+		t.Error("a visitor made an account without a password")
+	}
+	if st, _ := cy.form("/account/sign-in", "username", "cy", "password", ""); st != 403 {
+		t.Error("signed in without a password:", st)
+	}
+	if st, _ := cy.form("/account/recover", "username", "cy", "recovery", code); st != 403 {
+		t.Error("an address without passkeys needs a password")
+	}
+	cy.form("/account/recover", "username", "cy", "recovery", code, "password", "a good password")
+	has(t, cy.get("/account"), "Sign out")
 }

@@ -437,3 +437,43 @@
     };
   }
 })();
+
+/* The top bar keeps to one row. Links that do not fit go under "More". */
+(function () {
+  "use strict";
+  var nav = document.querySelector(".top nav");
+  if (!nav || !document.querySelector(".menu-button") || !window.matchMedia) return;
+  var links = Array.prototype.slice.call(nav.querySelectorAll("a")), wide = window.matchMedia("(min-width:60.01rem)");
+  var more = document.createElement("div"), button = document.createElement("button"), list = document.createElement("div"), last = -1;
+  more.className = "more"; button.type = "button"; button.textContent = "More"; list.id = "more-links";
+  button.setAttribute("aria-controls", list.id);
+  more.appendChild(button); more.appendChild(list);
+  function open(on) { list.hidden = !on; button.setAttribute("aria-expanded", on ? "true" : "false"); }
+  function size(e) { return e.getBoundingClientRect().width; }
+  function fit() {
+    if (nav.contains(document.activeElement) && list.contains(document.activeElement)) button.focus();
+    links.forEach(function (a) { nav.appendChild(a); });
+    nav.appendChild(more); open(false); more.hidden = !wide.matches;
+    if (wide.matches) {
+      var gap = parseFloat(getComputedStyle(nav).columnGap) || 0, room = size(nav) + 0.5, keep = links.length;
+      var widths = links.map(size), used = widths.reduce(function (n, w) { return n + w + gap; }, -gap);
+      if (used <= room) more.hidden = true;
+      else {
+        used += gap + size(more);
+        while (keep > 0 && used > room) used -= widths[--keep] + gap;
+        links.slice(keep).forEach(function (a) { list.appendChild(a); });
+        more.className = list.querySelector(".on") ? "more on" : "more";
+      }
+    }
+    nav.classList.add("fitted"); last = size(nav);
+  }
+  button.addEventListener("click", function () { open(list.hidden); });
+  document.addEventListener("click", function (e) { if (!more.contains(e.target)) open(false); });
+  more.addEventListener("focusout", function (e) { if (e.relatedTarget && !more.contains(e.relatedTarget)) open(false); });
+  more.addEventListener("keydown", function (e) { if (e.key === "Escape" && !list.hidden) { open(false); button.focus(); } });
+  fit();
+  function again() { if (Math.abs(size(nav) - last) > 0.5) fit(); }
+  if (window.ResizeObserver) new ResizeObserver(again).observe(nav);
+  else window.addEventListener("resize", again);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+})();

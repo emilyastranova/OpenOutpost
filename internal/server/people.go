@@ -45,6 +45,13 @@ func (s *Server) actor(r *http.Request, code string) actor {
 	return actor{user: s.user(r), operator: s.isOperator(r), code: code}
 }
 
+func token(r *http.Request) string {
+	if c, err := r.Cookie(accountCookie(r)); err == nil {
+		return c.Value
+	}
+	return ""
+}
+
 func setCookie(w http.ResponseWriter, r *http.Request, name, v string, age int, strict bool) {
 	c := &http.Cookie{Name: name, Value: v, Path: "/", HttpOnly: true, Secure: r.TLS != nil, SameSite: http.SameSiteLaxMode, MaxAge: age}
 	if strict {
@@ -298,6 +305,7 @@ type accountPage struct {
 	KeyAddress                  string // where they do work
 	NoSignUp                    bool
 	Devices                     int
+	Proved, KeyHere             bool // confirmed a short while ago; has a passkey for this address
 	Posts                       []post
 	Listed                      []plugins.Result
 	Profile                     accounts.Profile // as typed, with empty rows to fill in
@@ -310,7 +318,8 @@ func (s *Server) showAccount(w http.ResponseWriter, r *http.Request, status int,
 	if d.Back == "" {
 		d.Back = localPath(r.FormValue("back"))
 	}
-	_, _, d.Keys = accounts.PasskeySite(r)
+	site, _, keys := accounts.PasskeySite(r)
+	d.Keys = keys
 	d.Secure, d.NoSignUp = r.TLS != nil || strings.HasPrefix(r.Host, "localhost"), s.config().NoSignUp
 	if s.opt.HTTPSPort != "" {
 		d.KeyAddress = "https://outpost.local:" + s.opt.HTTPSPort
@@ -322,7 +331,8 @@ func (s *Server) showAccount(w http.ResponseWriter, r *http.Request, status int,
 		for more := 0; more < 2 && len(d.Profile.Contacts) < accounts.MaxContacts; more++ {
 			d.Profile.Contacts = append(d.Profile.Contacts, accounts.Contact{})
 		}
-		d.Devices = s.acc.Devices(d.User.ID)
+		d.Devices, d.Proved = s.acc.Devices(d.User.ID), s.acc.Proved(token(r))
+		d.KeyHere = keys && slices.ContainsFunc(d.User.Passkeys, func(k accounts.Passkey) bool { return k.Site == site })
 		mine := s.acc.Owned(d.User.ID)
 		d.Posts = s.presentAll(s.db.List(func(i store.Item) bool { return i.Replaces == "" && !i.Hidden && slices.Contains(mine, i.ID) }))
 		d.Listed = s.plug.Mine(d.User.ID)
@@ -369,6 +379,8 @@ func (s *Server) reserved(name string) error {
 	return nil
 }
 
+var errClosed = errors.New("the operator has turned off new accounts")
+
 func (s *Server) accountNew(w http.ResponseWriter, r *http.Request) {
 	name := r.FormValue("username")
 	fail := func(err error) {
@@ -378,7 +390,7 @@ func (s *Server) accountNew(w http.ResponseWriter, r *http.Request) {
 		s.showAccount(w, r, 400, accountPage{NewError: full(err), Name: name, New: true})
 	}
 	if s.config().NoSignUp && !s.isOperator(r) {
-		fail(errors.New("the operator has turned off new accounts"))
+		fail(errClosed)
 		return
 	}
 	if !s.limit.allow("signup "+clientIP(r), 5, 1) {
@@ -389,12 +401,22 @@ func (s *Server) accountNew(w http.ResponseWriter, r *http.Request) {
 		fail(err)
 		return
 	}
-	a, code, err := s.acc.Create(name, r.FormValue("password"))
+	// The operator can make one for someone else, who then chooses how to
+	// sign in with the recovery code.
+	other := s.isOperator(r) && r.FormValue("for") != ""
+	var a *accounts.Account
+	var code string
+	var err error
+	if other && r.FormValue("password") == "" {
+		a, code, err = s.acc.CreateFor(name)
+	} else {
+		a, code, err = s.acc.Create(name, r.FormValue("password"))
+	}
 	if err != nil {
 		fail(err)
 		return
 	}
-	if !s.isOperator(r) || r.FormValue("for") == "" { // the operator can make one for someone else
+	if !other {
 		if err := s.enter(w, r, a, r.FormValue("long") != ""); err != nil {
 			fail(err)
 			return
@@ -436,7 +458,14 @@ func (s *Server) accountRecover(w http.ResponseWriter, r *http.Request) {
 	if s.slow(w, r, name) {
 		return
 	}
-	a, code, err := s.acc.Recover(name, r.FormValue("recovery"), r.FormValue("password"))
+	var a *accounts.Account
+	var code string
+	var err error
+	if _, _, keys := accounts.PasskeySite(r); !keys && r.FormValue("password") == "" {
+		err = errors.New("choose a new password, because passkeys do not work at this address")
+	} else {
+		a, code, err = s.acc.Recover(name, r.FormValue("recovery"), r.FormValue("password"))
+	}
 	if err == nil {
 		err = s.enter(w, r, a, false)
 	}
@@ -462,18 +491,29 @@ func (s *Server) accountChange(w http.ResponseWriter, r *http.Request) {
 	if do != "devices" && s.slow(w, r, u.Username) {
 		return
 	}
-	token := ""
-	if c, err := r.Cookie(accountCookie(r)); err == nil {
-		token = c.Value
-	}
+	token, pass := token(r), r.FormValue("password")
 	var err error
-	if (do == "recovery" || do == "delete") && !s.acc.Matches(u.ID, r.FormValue("password")) {
-		err = errors.New("the password is not right")
+	to := "/account"
+	switch {
+	case pass != "" || do == "confirm":
+		if !s.acc.Matches(u.ID, pass) {
+			err = errors.New("the password is not right")
+		} else {
+			s.acc.Prove(token)
+		}
+	case do != "devices" && !s.acc.Proved(token):
+		err = errors.New("confirm it is you first, under Passkeys and password")
 	}
 	if err == nil {
 		switch do {
+		case "confirm":
+			to += "#security"
 		case "password":
-			err = s.acc.ChangePassword(u.ID, r.FormValue("password"), r.FormValue("next"), token)
+			err = s.acc.SetPassword(u.ID, r.FormValue("next"), token)
+			to += "?saved=1"
+		case "nopassword":
+			err = s.acc.DropPassword(u.ID)
+			to += "?saved=1"
 		case "devices":
 			err = s.acc.EndOthers(u.ID, token)
 		case "passkey":
@@ -498,7 +538,7 @@ func (s *Server) accountChange(w http.ResponseWriter, r *http.Request) {
 		s.showAccount(w, r, 400, accountPage{User: u, Error: full(err)})
 		return
 	}
-	http.Redirect(w, r, "/account", http.StatusSeeOther)
+	http.Redirect(w, r, to, http.StatusSeeOther)
 }
 
 func (s *Server) saveProfile(w http.ResponseWriter, r *http.Request, u *accounts.Account) {
@@ -572,12 +612,24 @@ func (s *Server) passkey(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	u, step := s.user(r), r.PathValue("step")
-	if u == nil && (step == "new" || step == "add") {
+	if u == nil && (step == "new" || step == "add" || step == "confirm") {
 		apiError(w, r, 403, "sign in first")
 		return
 	}
-	var p accounts.Proof
-	if step == "add" || step == "sign-in" {
+	if (step == "new" || step == "add") && !s.acc.Proved(token(r)) {
+		apiError(w, r, 403, "that took too long. Reload this page and confirm it is you")
+		return
+	}
+	if (step == "join" || step == "create") && s.config().NoSignUp && !s.isOperator(r) {
+		apiError(w, r, 403, errClosed.Error())
+		return
+	}
+	var p struct {
+		accounts.Proof
+		User     string `json:"user"` // making an account
+		Username string `json:"username"`
+	}
+	if step != "new" && step != "start" {
 		if err := json.NewDecoder(r.Body).Decode(&p); err != nil {
 			apiError(w, r, 400, "send a JSON object")
 			return
@@ -594,14 +646,48 @@ func (s *Server) passkey(w http.ResponseWriter, r *http.Request) {
 		}
 		reply(w, r, 200, map[string]any{"challenge": s.acc.Challenge(u.ID), "site": site, "outpost": s.config().Name, "id": u.ID, "name": u.Shown(), "username": u.Username, "have": have})
 		return
+	case "join":
+		var id, name, ch string
+		if err = s.reserved(p.Username); err == nil {
+			id, name, ch, err = s.acc.Join(p.Username)
+		}
+		if err == nil {
+			reply(w, r, 200, map[string]any{"challenge": ch, "site": site, "outpost": s.config().Name, "id": id, "name": name, "username": name})
+			return
+		}
+	case "create":
+		if !s.limit.allow("signup "+clientIP(r), 5, 1) {
+			apiError(w, r, 429, "this device has made several accounts. Wait a few minutes, then try again")
+			return
+		}
+		var a *accounts.Account
+		var code string
+		if err = s.reserved(p.Username); err == nil {
+			a, code, err = s.acc.CreateWithPasskey(p.User, p.Username, p.Proof, site, origin)
+		}
+		if err == nil {
+			if err = s.enter(w, r, a, p.Long); err == nil {
+				reply(w, r, 200, map[string]any{"username": a.Username, "code": code})
+				return
+			}
+		}
+	case "confirm":
+		var a *accounts.Account
+		if a, err = s.acc.PasskeySignIn(p.Proof, site, origin); err == nil {
+			if a.ID != u.ID {
+				err = errors.New("that passkey belongs to another account")
+			} else {
+				s.acc.Prove(token(r))
+			}
+		}
 	case "start":
 		reply(w, r, 200, map[string]any{"challenge": s.acc.Challenge(""), "site": site})
 		return
 	case "add":
-		err = s.acc.AddPasskey(u.ID, p, site, origin)
+		err = s.acc.AddPasskey(u.ID, p.Proof, site, origin)
 	case "sign-in":
 		var a *accounts.Account
-		if a, err = s.acc.PasskeySignIn(p, site, origin); err == nil {
+		if a, err = s.acc.PasskeySignIn(p.Proof, site, origin); err == nil {
 			err = s.enter(w, r, a, p.Long)
 		}
 	default:
