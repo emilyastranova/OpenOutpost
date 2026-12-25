@@ -24,6 +24,7 @@ import (
 	"time"
 
 	"openoutpost/internal/certs"
+	"openoutpost/internal/content"
 	"openoutpost/internal/library"
 	"openoutpost/internal/plugins"
 	"openoutpost/internal/store"
@@ -37,6 +38,7 @@ type Options struct {
 	Name       string // overrides the saved name when set
 	Version    string
 	HTTPSPort  string // "" when HTTPS is off
+	Idle       bool   // do not continue downloads
 }
 
 // Config is saved as config.json in the data folder.
@@ -45,6 +47,8 @@ type Config struct {
 	Password   string          `json:"operator_password"` // salted hash
 	SessionKey string          `json:"session_key"`
 	Plugins    map[string]bool `json:"plugins"`
+	Branding   Branding        `json:"branding"`
+	ImageLimit int             `json:"image_limit_mb,omitempty"` // space for contributed pictures
 }
 
 type Server struct {
@@ -57,6 +61,11 @@ type Server struct {
 	assets    map[string]asset
 	assetHash string
 	limit     limiter
+	idx       *indexes
+	deeps     deepSearches
+	down      *content.Manager
+	packing   sync.Mutex // large downloads are put together one at a time
+	quit      chan struct{}
 
 	mu  sync.RWMutex
 	cfg Config
@@ -74,7 +83,7 @@ func New(opt Options) (*Server, error) {
 	if err := os.MkdirAll(opt.DataDir, 0o755); err != nil {
 		return nil, err
 	}
-	s := &Server{opt: opt}
+	s := &Server{opt: opt, quit: make(chan struct{}), deeps: deepSearches{m: map[string]*deepSearch{}}}
 	if err := s.loadConfig(); err != nil {
 		return nil, err
 	}
@@ -93,10 +102,33 @@ func New(opt Options) (*Server, error) {
 	}
 	s.plug = plugins.New(opt.PluginDirs, filepath.Join(opt.DataDir, "plugin-data"), s)
 	s.plug.Load(s.config().Plugins)
+	s.idx = newIndexes(filepath.Join(opt.DataDir, "index"))
+	s.down = content.NewManager(content.Kiwix(), s.lib, opt.LibraryDir, filepath.Join(opt.DataDir, "downloads.json"))
+	s.down.OnDone = s.downloaded
+	if !opt.Idle {
+		s.down.Start()
+	}
+	go func() {
+		for {
+			s.sweepImages(24 * time.Hour)
+			select {
+			case <-time.After(12 * time.Hour):
+			case <-s.quit:
+				return
+			}
+		}
+	}()
 	return s, nil
 }
 
-func (s *Server) Close() error { return s.db.Close() }
+func (s *Server) Close() error {
+	close(s.quit)
+	if !s.opt.Idle {
+		s.down.Stop()
+	}
+	s.idx.close()
+	return s.db.Close()
+}
 
 // Authority returns the certificate authority, creating it on first use.
 func (s *Server) Authority() (*certs.Authority, error) {
@@ -267,12 +299,16 @@ type view struct {
 	Nav                  []plugins.NavLink
 	V                    string
 	Rendered             int64
+	Brand                Branding
+	BrandV               string
 	Data                 any
 }
 
 func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, page, title, section string, data any) {
+	c := s.config()
 	v := view{
-		Site: s.config().Name, Title: title, Section: section, Here: r.URL.RequestURI(),
+		Brand: c.Branding, BrandV: c.Branding.version(),
+		Site: c.Name, Title: title, Section: section, Here: r.URL.RequestURI(),
 		Eink: wantsEink(r), Operator: s.isOperator(r), Nav: s.plug.Nav(), V: s.assetHash,
 		Rendered: time.Now().Unix(), Data: data,
 	}
@@ -292,7 +328,7 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, page
 	send(w, r, status, buf.Bytes())
 }
 
-const pageCSP = "default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+const pageCSP = "default-src 'self'; img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 
 // send writes a text response, compressed when the browser allows it.
 func send(w http.ResponseWriter, r *http.Request, status int, b []byte) {
@@ -351,6 +387,10 @@ func back(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) static(w http.ResponseWriter, r *http.Request) {
+	if r.PathValue("name") == "brand.css" {
+		s.brandCSS(w, r)
+		return
+	}
 	s.asset(w, r, r.PathValue("name"), "public, max-age=31536000, immutable")
 }
 
@@ -382,6 +422,10 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("GET /favicon.ico", func(w http.ResponseWriter, r *http.Request) { s.asset(w, r, "icon.svg", "max-age=86400") })
 	m.HandleFunc("POST /view", s.setView)
 
+	m.HandleFunc("GET /branding/{name}", s.logo)
+	m.HandleFunc("GET /contacts", s.contacts)
+	m.HandleFunc("GET /images/{name}", s.image)
+
 	m.HandleFunc("GET /search", s.search)
 	m.HandleFunc("GET /library", s.libraryIndex)
 	m.HandleFunc("GET /library/{path...}", s.libraryDoc)
@@ -389,6 +433,7 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("GET /read/{zim}/{$}", s.readMain)
 	m.HandleFunc("GET /read/{zim}/{ns}/{path...}", s.readArticle)
 	m.HandleFunc("GET /zim/{zim}/{ns}/{path...}", s.rawArticle)
+	m.HandleFunc("GET /archive/{name}", s.archiveFile)
 
 	m.HandleFunc("GET /board", s.board)
 	m.HandleFunc("POST /board", s.boardCreate)
@@ -414,6 +459,12 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("POST /operator/moderate", s.requireOperator(s.moderate))
 	m.HandleFunc("POST /operator/rescan", s.requireOperator(s.rescan))
 	m.HandleFunc("POST /operator/plugin", s.requireOperator(s.pluginToggle))
+	m.HandleFunc("GET /operator/branding", s.requireOperator(s.brandingForm))
+	m.HandleFunc("POST /operator/branding", s.requireOperator(s.brandingSave))
+	m.HandleFunc("GET /operator/content", s.requireOperator(s.contentPage))
+	m.HandleFunc("POST /operator/content", s.requireOperator(s.contentAdd))
+	m.HandleFunc("POST /operator/content/job", s.requireOperator(s.contentJob))
+	m.HandleFunc("POST /operator/content/index", s.requireOperator(s.contentIndex))
 
 	m.HandleFunc("/x/{id}/{path...}", s.pluginPage)
 	s.apiRoutes(m)
@@ -429,22 +480,31 @@ func (s *Server) Handler() http.Handler {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Referrer-Policy", "same-origin")
 		if r.Method == http.MethodPost {
-			r.Body = http.MaxBytesReader(w, r.Body, 256<<10)
+			limit := int64(256 << 10)
+			if takesPictures(r) {
+				limit = maxUpload
+				// Photos can take a while over a weak signal.
+				http.NewResponseController(w).SetReadDeadline(time.Now().Add(10 * time.Minute))
+			}
+			r.Body = http.MaxBytesReader(w, r.Body, limit)
 		}
 		inner.ServeHTTP(w, r)
 	})
 }
 
 func (s *Server) manifest(w http.ResponseWriter, r *http.Request) {
-	name := s.config().Name
+	c := s.config()
+	icons := []map[string]string{
+		{"src": "/static/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"},
+		{"src": "/static/icon-192.png", "sizes": "192x192", "type": "image/png"},
+		{"src": "/static/icon-512.png", "sizes": "512x512", "type": "image/png"},
+	}
+	if i := s.logoIcon(c.Branding.Logo); i != nil {
+		icons = []map[string]string{i}
+	}
 	b, _ := json.Marshal(map[string]any{
-		"name": name, "short_name": name, "start_url": "/", "scope": "/", "display": "standalone",
-		"background_color": "#e9eee9", "theme_color": "#17342b",
-		"icons": []map[string]string{
-			{"src": "/static/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"},
-			{"src": "/static/icon-192.png", "sizes": "192x192", "type": "image/png"},
-			{"src": "/static/icon-512.png", "sizes": "512x512", "type": "image/png"},
-		},
+		"name": c.Name, "short_name": c.Name, "start_url": "/", "scope": "/", "display": "standalone",
+		"background_color": "#e9eee9", "theme_color": c.Branding.Theme(), "icons": icons,
 	})
 	w.Header().Set("Content-Type", "application/manifest+json")
 	send(w, r, 200, b)

@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"path"
 	"strings"
+	"time"
 
 	"openoutpost/internal/clean"
 	"openoutpost/internal/library"
@@ -44,8 +45,10 @@ func (s *Server) home(w http.ResponseWriter, r *http.Request) {
 			recent = append(recent, p)
 		}
 	}
+	contacts := s.config().Branding.Contacts
 	s.render(w, r, 200, "home", "", "home", map[string]any{
-		"Pinned": pinned, "Recent": recent, "Shelves": s.shelves(),
+		"Contacts": contacts[:min(len(contacts), 4)],
+		"Pinned":   pinned, "Recent": recent, "Shelves": s.shelves(),
 		"Archives": s.lib.Archives(), "Community": s.communityPages(),
 	})
 }
@@ -168,6 +171,18 @@ func (s *Server) libraryFile(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Cache-Control", "no-cache")
 	http.ServeFile(w, r, d.File())
+}
+
+// archiveFile sends a whole archive, for people who have a reader app.
+func (s *Server) archiveFile(w http.ResponseWriter, r *http.Request) {
+	z, ok := s.lib.Archive(strings.TrimSuffix(r.PathValue("name"), ".zim"))
+	if !ok {
+		s.notFound(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", "application/x-zim")
+	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", z.Name+".zim"))
+	http.ServeFile(w, r, z.File())
 }
 
 func readURL(prefix, name string, e zim.Entry) string {
@@ -333,6 +348,7 @@ type hit struct {
 
 func (s *Server) find(q string, limit int) []hit {
 	hits := []hit{}
+	until := time.Now().Add(700 * time.Millisecond)
 	if strings.TrimSpace(q) == "" {
 		return hits
 	}
@@ -344,9 +360,7 @@ func (s *Server) find(q string, limit int) []hit {
 		hits = append(hits, h)
 	}
 	for _, z := range s.lib.Archives() {
-		for _, e := range z.Zim.Suggest(q, min(limit, 15)) {
-			hits = append(hits, hit{Title: e.Title, URL: readURL("/read/", z.Name, e), In: z.Title, Prov: z.Prov})
-		}
+		hits = append(hits, s.inArchive(z, q, min(limit, 15), until)...)
 	}
 	words := strings.Fields(strings.ToLower(q))
 	add := func(list []post, where string) {
@@ -379,7 +393,15 @@ func (s *Server) search(w http.ResponseWriter, r *http.Request) {
 	if q != "" {
 		title = "Search: " + q
 	}
-	s.render(w, r, 200, "search", title, "library", map[string]any{"Q": q, "Hits": s.find(q, 20), "Plugins": extra})
+	d := map[string]any{"Q": q, "Hits": s.find(q, 20), "Plugins": extra, "Here": r.URL.RequestURI()}
+	if left := s.unindexed(); len(left) > 0 {
+		d["Unindexed"] = left
+		if q != "" && r.FormValue("deep") != "" {
+			v := s.deep(q)
+			d["Deep"] = &v
+		}
+	}
+	s.render(w, r, 200, "search", title, "library", d)
 }
 
 // PluginSearch, PluginPosts and PluginCreatePost implement plugins.Host.

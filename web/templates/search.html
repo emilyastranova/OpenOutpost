@@ -1,9 +1,18 @@
-{{define "content"}}{{$d := .Data}}<div class="wrap">
+{{define "hits"}}{{range .}}<li class="item"><a href="{{.URL}}"><strong>{{.Title}}</strong></a>{{if .Snippet}}<p>{{.Snippet}}</p>{{end}}<p class="meta">{{.In}} {{template "tag" .Prov}}</p></li>{{end}}{{end}}
+{{define "content"}}{{$d := .Data}}<div class="wrap"{{with $d.Deep}}{{if or .Running .Busy}} data-refresh="{{$d.Here}}"{{end}}{{end}}>
 <h1>Search</h1>
 <form action="/search" class="search" role="search"><input type="search" name="q" value="{{$d.Q}}" aria-label="Search this outpost"><button>Search</button></form>
-{{if $d.Q}}{{if or $d.Hits $d.Plugins}}<ul class="list">
-{{range $d.Hits}}<li class="item"><a href="{{.URL}}"><strong>{{.Title}}</strong></a>{{if .Snippet}}<p>{{.Snippet}}</p>{{end}}<p class="meta">{{.In}} {{template "tag" .Prov}}</p></li>{{end}}
+{{if $d.Q}}{{with $d.Deep}}<section data-live="deep"><h2>Inside articles</h2>
+{{if .Busy}}<p>Other people's deep searches are running. Yours will start when one of them ends.</p>
+{{else if .Running}}<p role="status">Reading every article in {{.Where}}, {{.Percent}}% done. Matches appear as they are found.</p><progress max="100" value="{{.Percent}}">{{.Percent}}%</progress>
+{{else}}<p role="status">{{if .Partial}}The search stopped before it reached the end, so some matches may be missing.{{else}}Every article has been read.{{end}} {{count (len .Hits) "match" "matches"}}{{if ge (len .Hits) 60}}, showing only the best{{end}}.</p>{{end}}
+{{if or .Running .Busy}}<p><a class="button" href="{{$d.Here}}">Check for more results</a></p>{{end}}
+{{if .Hits}}<ul class="list">{{template "hits" .Hits}}</ul>{{end}}</section><h2>By title, and everything else</h2>{{end}}
+{{if or $d.Hits $d.Plugins}}<ul class="list">
+{{template "hits" $d.Hits}}
 {{range $d.Plugins}}<li class="item"><a href="{{.URL}}"><strong>{{.Title}}</strong></a>{{if .Snippet}}<p>{{.Snippet}}</p>{{end}}<p class="meta">{{.Plugin}}</p></li>{{end}}
-</ul>{{else}}<p>Nothing matches “{{$d.Q}}”. Try fewer or simpler words.</p>{{end}}
-<p class="hint">Archives are searched by how titles begin. Everything else is searched in full.</p>{{end}}
+</ul>{{else if not $d.Deep}}<p>Nothing matches “{{$d.Q}}”.{{if $d.Unindexed}} Try a deep search, or use fewer words.{{else}} Try fewer or simpler words.{{end}}</p>{{end}}
+{{if and $d.Unindexed (not $d.Deep)}}<section class="deep"><h2>Not what you need?</h2><p>{{if eq (len $d.Unindexed) 1}}This archive was{{else}}These archives were{{end}} only searched by title. A deep search reads every article, which can take a while with large archives.</p><ul>{{range $d.Unindexed}}<li>{{.Title}}, {{size .Size}}</li>{{end}}</ul>
+<form action="/search"><input type="hidden" name="q" value="{{$d.Q}}"><button name="deep" value="1">Deep search</button></form>
+{{if .Operator}}<p class="hint">You can make this instant by <a href="/operator/content#archives">building an index</a>.</p>{{end}}</section>{{end}}{{end}}
 </div>{{end}}

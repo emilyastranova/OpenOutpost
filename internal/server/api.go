@@ -36,6 +36,7 @@ func (s *Server) apiRoutes(m *http.ServeMux) {
 	get("packs", s.apiPacks)
 	m.HandleFunc("POST /api/v1/posts", s.apiCreate)
 	m.HandleFunc("POST /api/v1/keys", s.apiAddKey)
+	m.HandleFunc("POST /api/v1/images", s.apiImage)
 	m.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) { apiError(w, r, 404, "no such API address") })
 }
 
@@ -82,7 +83,7 @@ func document(w http.ResponseWriter, r *http.Request, title string, c clean.Resu
 	case "html":
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Header().Set("Content-Security-Policy", pageCSP)
-		send(w, r, 200, []byte(standalone(title, []part{{title, c, p}}, "")))
+		send(w, r, 200, []byte(standalone(title, []part{{Title: title, Result: c, Prov: p}}, "")))
 	default:
 		apiError(w, r, 400, "format must be json, text or html")
 	}
@@ -128,7 +129,26 @@ func intParam(r *http.Request, name string, def, most int) int {
 }
 
 func (s *Server) apiSearch(w http.ResponseWriter, r *http.Request) {
-	hits := s.find(r.URL.Query().Get("q"), intParam(r, "limit", 20, 100))
+	q := strings.TrimSpace(r.URL.Query().Get("q"))
+	q = q[:min(len(q), 200)]
+	hits := s.find(q, intParam(r, "limit", 20, 100))
+	answer := map[string]any{}
+	if r.URL.Query().Get("deep") != "" {
+		seen := map[string]bool{}
+		for _, h := range hits {
+			seen[h.URL] = true
+		}
+		v := deepView{Percent: 100}
+		if q != "" && len(s.unindexed()) > 0 {
+			v = s.deep(q)
+		}
+		for _, h := range v.Hits {
+			if !seen[h.URL] {
+				hits = append(hits, h)
+			}
+		}
+		answer["running"], answer["percent"], answer["busy"], answer["partial"] = v.Running, v.Percent, v.Busy, v.Partial
+	}
 	out := []map[string]any{}
 	for _, h := range hits {
 		m := map[string]any{"title": h.Title, "url": h.URL, "snippet": h.Snippet, "in": h.In, "provenance": h.Prov}
@@ -144,7 +164,8 @@ func (s *Server) apiSearch(w http.ResponseWriter, r *http.Request) {
 		}
 		out = append(out, m)
 	}
-	reply(w, r, 200, map[string]any{"results": out})
+	answer["results"] = out
+	reply(w, r, 200, answer)
 }
 
 func (p post) api() map[string]any {
@@ -154,6 +175,17 @@ func (p post) api() map[string]any {
 		if v != "" {
 			m[k] = v
 		}
+	}
+	images := []map[string]any{}
+	for _, im := range p.Images {
+		i := map[string]any{"id": im.ID, "caption": im.Caption, "width": im.Width, "height": im.Height, "bytes": im.Bytes, "url": "/images/" + im.ID + ".jpg"}
+		if im.Full != "" {
+			i["full_url"], i["full_bytes"] = "/images/"+im.ID+"-full."+im.Full, im.FullSize
+		}
+		images = append(images, i)
+	}
+	if len(images) > 0 {
+		m["images"] = images
 	}
 	if p.Signed != "" {
 		m["signed"], m["signed_at"] = p.Signed, p.SignedAt
@@ -261,6 +293,12 @@ func (s *Server) packs() []pack {
 	if len(com.URLs) > 0 {
 		out = append(out, com)
 	}
+	if s.config().Branding.HasContacts() {
+		out = append(out, pack{ID: "contacts", Title: "Official contacts", URLs: []string{"/contacts"}})
+	}
+	for _, p := range s.plug.OfflinePages() {
+		out = append(out, pack{ID: "x:" + strings.TrimPrefix(p.URL, "/x/"), Title: p.Title, URLs: []string{p.URL}})
+	}
 	for i := range out { // each page also carries a few KB of layout
 		out[i].Bytes += int64(len(out[i].URLs)) * 6000
 	}
@@ -277,7 +315,10 @@ func (s *Server) apiCreate(w http.ResponseWriter, r *http.Request) {
 		apiError(w, r, 429, "too many posts, try again shortly")
 		return
 	}
-	var in struct{ Kind, Title, Body, Author, Category, Parent, Replaces string }
+	var in struct {
+		Kind, Title, Body, Author, Category, Parent, Replaces string
+		Images                                                []store.Image
+	}
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
 		apiError(w, r, 400, "send a JSON object")
 		return
@@ -285,7 +326,7 @@ func (s *Server) apiCreate(w http.ResponseWriter, r *http.Request) {
 	if in.Kind == "" {
 		in.Kind = store.Post
 	}
-	rec, err := s.contribute(store.Record{Kind: in.Kind, Title: in.Title, Body: in.Body, Author: in.Author, Category: in.Category, Parent: in.Parent, Replaces: in.Replaces})
+	rec, err := s.contribute(store.Record{Kind: in.Kind, Title: in.Title, Body: in.Body, Author: in.Author, Category: in.Category, Parent: in.Parent, Replaces: in.Replaces, Images: in.Images})
 	if err != nil {
 		apiError(w, r, 400, err.Error())
 		return

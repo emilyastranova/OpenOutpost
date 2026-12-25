@@ -5,7 +5,13 @@ var FILES = ["/static/style.css" + V, "/static/eink.css" + V, "/static/app.js" +
 
 self.addEventListener("install", function (e) {
   e.waitUntil(caches.open(SHELL).then(function (c) {
-    return Promise.all([c.addAll(FILES), fetch("/offline", { credentials: "omit" }).then(function (r) { return c.put("/offline", r); })]);
+    return Promise.all([c.addAll(FILES), fetch("/offline", { credentials: "omit" }).then(function (r) {
+      // The page may use the outpost's own colours and seal.
+      return r.clone().text().then(function (t) {
+        var extra = t.match(/\/static\/brand\.css\?v=\w+|\/branding\/[\w.-]+/g) || [];
+        return Promise.all([c.put("/offline", r)].concat(extra.map(function (u) { return c.add(u).catch(function () {}); })));
+      });
+    })]);
   }).then(function () { return self.skipWaiting(); }));
 });
 

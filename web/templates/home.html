@@ -1,5 +1,6 @@
 {{define "content"}}{{$d := .Data}}
 <section class="hero"><div class="wrap">
+{{with .Brand.Tagline}}<p class="tagline">{{.}}</p>{{end}}
 <h1>What do you need to know?</h1>
 <form action="/search" class="search" role="search"><input type="search" name="q" aria-label="Search this outpost" placeholder="Try burns, water or radio"><button>Search</button></form>
 </div></section>
@@ -15,5 +16,6 @@
 <section><h2>Board</h2>
 {{if $d.Recent}}<ul class="list">{{range $d.Recent}}{{template "row" .}}{{end}}</ul>{{else}}<p>No posts yet.</p>{{end}}
 <p><a class="button" href="/board#write">Write a post</a></p>
+{{if .Brand.HasContacts}}<h2>Official contacts</h2>{{template "contactlist" $d.Contacts}}<p><a href="/contacts">{{if .Brand.About}}All contacts and more about us{{else}}All contacts{{end}}</a></p>{{end}}
 </section>
 </div></div>{{end}}

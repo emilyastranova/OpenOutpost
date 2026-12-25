@@ -36,11 +36,23 @@ type post struct {
 	Label   string // category name
 	Prov    library.Provenance
 	Replies int
+	slim    bool // without links to full-size pictures
 }
 
-func (p post) content() clean.Result { return clean.HTML(library.Markdown(p.Body), nil) }
-func (p post) HTML() template.HTML   { return template.HTML(p.content().HTML) }
-func (p post) Text() string          { return p.content().Text }
+func (p post) content() clean.Result {
+	c := clean.HTML(library.Markdown(p.Body), nil)
+	c.HTML += gallery(p.Images, !p.slim)
+	for _, im := range p.Images {
+		c.Text = strings.TrimSpace(c.Text + "\n\n[Picture] " + im.Caption)
+	}
+	return c
+}
+
+// ImageCount describes how many pictures there are.
+func (p post) ImageCount() int { return len(p.Images) }
+
+func (p post) HTML() template.HTML { return template.HTML(p.content().HTML) }
+func (p post) Text() string        { return p.content().Text }
 
 func (s *Server) present(it store.Item) post {
 	p := post{Item: it, URL: "/board/" + it.ID, Label: categoryName(it.Category)}
@@ -161,6 +173,11 @@ func (s *Server) contribute(r store.Record) (store.Record, error) {
 		in.Category = ""
 	}
 
+	var err error
+	if in.Images, err = s.attached(r.Images); err != nil {
+		return in, err
+	}
+
 	if pgp.IsSigned(in.Body) {
 		var keys []string
 		for _, k := range s.allKeys() {
@@ -201,7 +218,7 @@ func (s *Server) contribute(r store.Record) (store.Record, error) {
 	switch {
 	case in.Kind != store.Reply && in.Title == "":
 		return in, errors.New("add a title")
-	case in.Body == "" && in.Kind != store.Post:
+	case in.Body == "" && in.Kind != store.Post && len(in.Images) == 0:
 		return in, errors.New("write something first")
 	case utf8.RuneCountInString(in.Title) > 140:
 		return in, errors.New("keep the title under 140 characters")
@@ -220,7 +237,7 @@ func (s *Server) contribute(r store.Record) (store.Record, error) {
 
 func (s *Server) mayPost(w http.ResponseWriter, r *http.Request) bool {
 	if s.limit.allow("post "+clientIP(r), 10, 6) {
-		return true
+		return s.readForm(w, r)
 	}
 	s.message(w, r, http.StatusTooManyRequests, "Slow down a little", tooFast)
 	return false
@@ -229,14 +246,27 @@ func (s *Server) mayPost(w http.ResponseWriter, r *http.Request) bool {
 // draft carries a rejected form back so nothing typed is lost.
 type draft struct {
 	Error, Title, Body, Author, Category, Replaces string
+	Images                                         []store.Image
 }
 
-func draftFrom(r *http.Request) draft {
-	return draft{Title: r.FormValue("title"), Body: r.FormValue("body"), Author: r.FormValue("author"), Category: r.FormValue("category"), Replaces: r.FormValue("replaces")}
+// draftFrom reads a submitted form. Pictures are stored right away, so they
+// survive if the rest of the form needs another try.
+func (s *Server) draftFrom(r *http.Request) (draft, error) {
+	images, err := s.formImages(r)
+	return draft{Images: images, Title: r.FormValue("title"), Body: r.FormValue("body"), Author: r.FormValue("author"), Category: r.FormValue("category"), Replaces: r.FormValue("replaces")}, err
 }
 
-func (d draft) record(kind string) store.Record {
-	return store.Record{Kind: kind, Title: d.Title, Body: d.Body, Author: d.Author, Category: d.Category, Replaces: d.Replaces}
+// submit turns a form into a contribution.
+func (s *Server) submit(r *http.Request, kind, parent string) (draft, store.Record, error) {
+	d, err := s.draftFrom(r)
+	rec := store.Record{Kind: kind, Title: d.Title, Body: d.Body, Author: d.Author, Category: d.Category, Replaces: d.Replaces, Parent: parent, Images: d.Images}
+	if err == nil {
+		rec, err = s.contribute(rec)
+	}
+	if err != nil {
+		d.Error = err.Error()
+	}
+	return d, rec, err
 }
 
 func (s *Server) boardData(r *http.Request, d draft) map[string]any {
@@ -264,10 +294,8 @@ func (s *Server) boardCreate(w http.ResponseWriter, r *http.Request) {
 	if !s.mayPost(w, r) {
 		return
 	}
-	d := draftFrom(r)
-	rec, err := s.contribute(d.record(store.Post))
+	d, rec, err := s.submit(r, store.Post, "")
 	if err != nil {
-		d.Error = err.Error()
 		s.render(w, r, 400, "board", "Board", "board", s.boardData(r, d))
 		return
 	}
@@ -296,12 +324,8 @@ func (s *Server) boardReply(w http.ResponseWriter, r *http.Request) {
 	if !s.mayPost(w, r) {
 		return
 	}
-	d := draftFrom(r)
-	rec := d.record(store.Reply)
-	rec.Parent = r.PathValue("id")
-	rec, err := s.contribute(rec)
+	d, rec, err := s.submit(r, store.Reply, r.PathValue("id"))
 	if err != nil {
-		d.Error = err.Error()
 		s.showPost(w, r, 400, d)
 		return
 	}
@@ -351,7 +375,7 @@ func (s *Server) communityEdit(w http.ResponseWriter, r *http.Request) {
 			s.notFound(w, r)
 			return
 		}
-		d.Title, d.Body, d.Replaces = revs[0].Title, revs[0].Body, id
+		d.Title, d.Body, d.Replaces, d.Images = revs[0].Title, revs[0].Body, id, revs[0].Images
 		title = "Edit " + d.Title
 	}
 	s.render(w, r, 200, "edit", title, "library", d)
@@ -361,10 +385,8 @@ func (s *Server) communitySave(w http.ResponseWriter, r *http.Request) {
 	if !s.mayPost(w, r) {
 		return
 	}
-	d := draftFrom(r)
-	rec, err := s.contribute(d.record(store.Page))
+	d, rec, err := s.submit(r, store.Page, "")
 	if err != nil {
-		d.Error = err.Error()
 		s.render(w, r, 400, "edit", "Write a page", "library", d)
 		return
 	}

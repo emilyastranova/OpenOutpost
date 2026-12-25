@@ -3,6 +3,12 @@ title: Adding to the library
 ---
 This page is for the operator.
 
+## Download while you have Internet
+
+Sign in, then open [Library content](/operator/content). It suggests Wikipedia, medical guides and more, and shows how much space they need. The same page can build search indexes, so people can find words inside articles.
+
+## Add your own files
+
 Copy files into the library folder, then open [Operator](/operator) and choose "Scan for new files". Each folder becomes a shelf.
 
 | File | What happens |

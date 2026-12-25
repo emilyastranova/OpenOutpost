@@ -8,6 +8,9 @@
 package plugins
 
 import (
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -31,7 +34,7 @@ import (
 const (
 	APIVersion = 1
 	callLimit  = 3 * time.Second
-	maxStorage = 1 << 20
+	maxStorage = 8 << 20
 )
 
 // Permissions a manifest can request, in the words shown to the operator.
@@ -63,6 +66,7 @@ type Host interface {
 type Page struct {
 	Path, Title string
 	Nav         bool
+	Offline     bool // offered for saving and downloading
 }
 
 type Plugin struct {
@@ -179,6 +183,28 @@ func (m *Manager) Get(id string) *Plugin {
 	return nil
 }
 
+// OfflinePage is a plugin page that people can take with them.
+type OfflinePage struct {
+	Title, URL string
+	Plugin     *Plugin
+	Path       string
+}
+
+func (m *Manager) OfflinePages() []OfflinePage {
+	var out []OfflinePage
+	for _, p := range m.List() {
+		if p.run == nil {
+			continue
+		}
+		for _, pg := range p.run.pages {
+			if pg.Offline {
+				out = append(out, OfflinePage{pg.Title, "/x/" + p.ID + pg.Path, p, pg.Path})
+			}
+		}
+	}
+	return out
+}
+
 // NavLink is a plugin page shown in the site menu.
 type NavLink struct{ Title, URL string }
 
@@ -252,6 +278,7 @@ type Request struct {
 	Form     map[string]string `json:"form"`
 	Body     string            `json:"body"`
 	Operator bool              `json:"operator"`
+	Download bool              `json:"download"` // the page is going into a file, so leave out forms
 }
 
 type Response struct {
@@ -428,6 +455,21 @@ func (m *Manager) start(p *Plugin) (*instance, error) {
 		}
 		return u
 	})
+	// token and hash let a plugin hand someone a code for changing their own
+	// entry later, without storing the code itself.
+	api.Set("token", func() string {
+		const letters = "abcdefghjkmnpqrstuvwxyz23456789"
+		b := make([]byte, 10)
+		rand.Read(b)
+		for i := range b {
+			b[i] = letters[int(b[i])%len(letters)]
+		}
+		return string(b[:5]) + "-" + string(b[5:])
+	})
+	api.Set("hash", func(s string) string {
+		h := sha256.Sum256([]byte(p.ID + "\x00" + s))
+		return hex.EncodeToString(h[:])
+	})
 	api.Set("page", func(c goja.FunctionCall) goja.Value {
 		pg := Page{Path: "/" + strings.Trim(c.Argument(0).String(), "/"), Title: p.Name}
 		if o, ok := c.Argument(1).Export().(map[string]any); ok {
@@ -435,6 +477,7 @@ func (m *Manager) start(p *Plugin) (*instance, error) {
 				pg.Title = t
 			}
 			pg.Nav, _ = o["nav"].(bool)
+			pg.Offline, _ = o["offline"].(bool)
 		}
 		in.handlers[pg.Path] = handler{pg, fnArg(c.Argument(2))}
 		in.pages = append(in.pages, pg)
@@ -491,7 +534,7 @@ func (m *Manager) start(p *Plugin) (*instance, error) {
 	save := func() {
 		b, err := json.Marshal(in.data)
 		if err == nil && len(b) > maxStorage {
-			err = errors.New("storage is full (1 MB)")
+			err = errors.New("storage is full (8 MB)")
 		}
 		if err == nil {
 			err = os.MkdirAll(m.dataDir, 0o755)

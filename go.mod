@@ -8,6 +8,7 @@ require (
 	github.com/klauspost/compress v1.21.0
 	github.com/ulikunitz/xz v0.5.18
 	github.com/yuin/goldmark v1.8.8
+	golang.org/x/text v0.43.0
 )
 
 require (
@@ -17,5 +18,4 @@ require (
 	github.com/google/pprof v0.0.0-20230207041349-798e818bf904 // indirect
 	golang.org/x/crypto v0.41.0 // indirect
 	golang.org/x/sys v0.35.0 // indirect
-	golang.org/x/text v0.43.0 // indirect
 )

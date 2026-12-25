@@ -4,9 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{if .Title}}{{.Title}} – {{end}}{{.Site}}</title>
-<meta name="theme-color" content="#17342b">
+<meta name="theme-color" content="{{.Brand.Theme}}">
 <link rel="stylesheet" href="/static/{{if .Eink}}eink{{else}}style{{end}}.css?v={{.V}}" data-v="{{.V}}">
-<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+{{if and .Brand.Colour (not .Eink)}}<link rel="stylesheet" href="/static/brand.css?v={{.BrandV}}" data-brand>
+{{end}}{{if .Brand.Logo}}<link rel="icon" href="/branding/{{.Brand.Logo}}">{{else}}<link rel="icon" href="/static/icon.svg" type="image/svg+xml">{{end}}
 <link rel="apple-touch-icon" href="/static/icon-192.png">
 <link rel="manifest" href="/manifest.webmanifest">
 <script src="/static/app.js?v={{.V}}" defer></script>
@@ -14,12 +15,12 @@
 <body data-rendered="{{.Rendered}}">
 <a class="skip" href="#main">Skip to content</a>
 <header class="top"><div class="wrap">
-<a class="brand" href="/"><span class="mark" aria-hidden="true"></span>{{.Site}}</a>
+<a class="brand" href="/">{{if .Brand.Logo}}<img class="seal" src="/branding/{{.Brand.Logo}}" alt="" height="44">{{else}}<span class="mark" aria-hidden="true"></span>{{end}}{{.Site}}</a>
 <nav aria-label="Main">
 <a href="/library"{{if eq .Section "library"}} class="on"{{end}}>Library</a>
 <a href="/board"{{if eq .Section "board"}} class="on"{{end}}>Board</a>
 <a href="/offline"{{if eq .Section "offline"}} class="on"{{end}}>Take it with you</a>
-{{range .Nav}}<a href="{{.URL}}">{{.Title}}</a>
+{{range .Nav}}<a href="{{.URL}}"{{if eq $.Here .URL}} class="on"{{end}}>{{.Title}}</a>
 {{end}}{{if .Operator}}<a href="/operator"{{if eq .Section "operator"}} class="on"{{end}}>Operator</a>{{end}}
 </nav>
 </div></header>
@@ -30,7 +31,7 @@
 <footer><div class="wrap">
 <form method="post" action="/view"><input type="hidden" name="back" value="{{.Here}}">
 {{if .Eink}}<button name="view" value="standard">Switch to the standard view</button>{{else}}<button name="view" value="eink">Switch to the e-ink view</button>{{end}}</form>
-<p><a href="/keys">Signing keys</a> <a href="/kit">Start another outpost</a> <a href="/operator">Operator</a></p>
+<p>{{if .Brand.HasContacts}}<a href="/contacts">Official contacts</a> {{end}}<a href="/keys">Signing keys</a> <a href="/kit">Start another outpost</a> <a href="/operator">Operator</a></p>
 </div></footer>
 {{if .Eink}}<div class="pager" data-pager hidden><button type="button" data-turn="-1">Previous screen</button><button type="button" data-turn="1">Next screen</button></div>{{end}}
 </body>
@@ -47,7 +48,7 @@
 {{if .License}}<p>License: {{.License}}</p>{{end}}</aside>{{end}}
 
 {{define "row"}}<li class="item{{if .Hidden}} hidden-item{{end}}"><a href="{{.URL}}"><strong>{{.Title}}</strong></a>
-<p class="meta"><span class="cat">{{.Label}}</span> {{.Author}}, {{date .Time}}{{if .Replies}}, {{count .Replies "reply" "replies"}}{{end}} {{template "tag" .Prov}}{{if .Hidden}} <span class="tag bad">Hidden</span>{{end}}</p></li>{{end}}
+<p class="meta"><span class="cat">{{.Label}}</span> {{.Author}}, {{date .Time}}{{if .Replies}}, {{count .Replies "reply" "replies"}}{{end}}{{if .Images}}, {{count .ImageCount "picture" "pictures"}}{{end}} {{template "tag" .Prov}}{{if .Hidden}} <span class="tag bad">Hidden</span>{{end}}</p></li>{{end}}
 
 {{define "docs"}}<ul class="list">{{range .}}<li class="item"><a href="/library/{{path .Path}}"><strong>{{.Title}}</strong></a>
 <p class="meta">{{if ne .Kind "page"}}<span class="cat">{{.Kind}}</span> {{size .Size}} {{end}}{{template "tag" .Prov}}</p></li>{{end}}</ul>{{end}}
@@ -55,7 +56,20 @@
 {{define "archives"}}<ul class="list">{{range .}}<li class="item"><a href="/read/{{.Name}}/"><strong>{{.Title}}</strong></a>
 {{if .Summary}}<p>{{.Summary}}</p>{{end}}<p class="meta">{{count .Articles "title" "titles"}}, {{size .Size}} {{template "tag" .Prov}}</p></li>{{end}}</ul>{{end}}
 
-{{define "downloads"}}<p class="downloads">Download: <a href="/export?what={{.}}&amp;format=html">Web page</a> <a href="/export?what={{.}}&amp;format=epub">E-book</a> <a href="/export?what={{.}}&amp;format=txt">Plain text</a></p>{{end}}
+{{define "downloads"}}<p class="downloads">Download text only: <a href="/export?what={{.}}&amp;format=html">Web page</a> <a href="/export?what={{.}}&amp;format=epub">E-book</a> <a href="/export?what={{.}}&amp;format=txt">Plain text</a></p>
+<p class="downloads">Download with pictures: <a href="/export?what={{.}}&amp;format=html&amp;pictures=1">Web page</a> <a href="/export?what={{.}}&amp;format=epub&amp;pictures=1">E-book</a> <a href="/export?what={{.}}&amp;format=zip">Everything, with video and sound (.zip)</a></p>{{end}}
+
+{{define "pictures"}}<fieldset class="pictures" data-pictures>{{if .}}<legend>Pictures in this post</legend>{{range .}}<div class="kept"><img src="/images/{{.ID}}.jpg" alt="" width="96"><label class="radio"><input type="checkbox" name="keep" value="{{.ID}}" checked> Keep this picture</label><label>What it shows<input name="caption-{{.ID}}" maxlength="200" value="{{.Caption}}"></label></div>{{end}}{{end}}
+<label>Add pictures <span class="hint">optional, up to 6</span><input type="file" name="image" accept="image/*" multiple></label>
+<div data-picture-options><label>What they show <span class="hint">read aloud to people who cannot see them</span><input name="caption" maxlength="200"></label>
+<fieldset><legend>Does anyone need the full detail?</legend>
+<label class="radio wide"><input type="radio" name="quality" value="small" checked> <span>No, make them smaller <strong data-size="small"></strong><span class="hint">Best for most photos. Loads quickly and saves space, but very fine detail may be lost.</span></span></label>
+<label class="radio wide"><input type="radio" name="quality" value="full"> <span>Yes, keep the originals as well <strong data-size="full"></strong><span class="hint">For maps, documents and small print. Takes much more space on the outpost.</span></span></label></fieldset>
+<p class="hint">The place, time and camera details hidden in photos are removed either way.</p></div></fieldset>{{end}}
+
+{{define "tabs"}}<p class="filter"><a href="/operator"{{if eq . "overview"}} class="on"{{end}}>Overview</a> <a href="/operator/content"{{if eq . "content"}} class="on"{{end}}>Library content</a> <a href="/operator/branding"{{if eq . "branding"}} class="on"{{end}}>Name and contacts</a></p>{{end}}
+
+{{define "contactlist"}}<ul class="list">{{range .}}<li class="item"><strong>{{.Name}}</strong>{{if .Detail}}<p class="detail">{{if .Link}}<a href="{{.Link}}">{{.Detail}}</a>{{else}}{{.Detail}}{{end}}</p>{{end}}{{if .Note}}<p class="meta">{{.Note}}</p>{{end}}</li>{{end}}</ul>{{end}}
 
 {{define "act"}}<form method="post" action="/operator/moderate"><input type="hidden" name="target" value="{{index . 0}}"><input type="hidden" name="back" value="{{index . 3}}"><button name="action" value="{{index . 1}}">{{index . 2}}</button></form>{{end}}
 

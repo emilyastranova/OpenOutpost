@@ -12,7 +12,7 @@ Errors have a matching HTTP status and look like `{"error": "add a title"}`.
 | `GET library` | `documents` and `archives` |
 | `GET docs/PATH` | A library page, or details of a file |
 | `GET articles/ARCHIVE/NS/PATH` | An archive article |
-| `GET search?q=WORDS&limit=20` | `results`. Each has an `api` address that fetches it. |
+| `GET search?q=WORDS&limit=20` | `results`. Each has an `api` address that fetches it. Add `&deep=1` for a [deep search](#deep-search). |
 | `GET posts?limit=50` | Board posts, newest first |
 | `GET posts/ID` | A post with `replies`, or a community page |
 | `GET pages` | Community pages |
@@ -22,6 +22,12 @@ Errors have a matching HTTP status and look like `{"error": "add a title"}`.
 
 Files are at `/files/PATH`, and support range requests for resuming and seeking.
 
+Posts, replies and pages with pictures have `images`. Each has `url`, `caption`, `width`, `height` and `bytes`, plus `full_url` and `full_bytes` if the full-size version was kept.
+
+### Deep search
+
+This also reads the articles of archives that have no index. It runs in the background, so ask again every few seconds with the same words while `running` is true. `percent` shows how far it is, and `results` grows as it goes. If `busy` is true, too many others are running and yours has not started. `partial` means it stopped early. A search stops two minutes after anyone last asked about it.
+
 ### Choosing a format
 
 `docs`, `articles` and `posts/ID` accept `?format=`:
@@ -30,7 +36,7 @@ Files are at `/files/PATH`, and support range requests for resuming and seeking.
 - `text`: plain text. The first line states the origin.
 - `html`: one page with no outside files
 
-For ready-made files, `/export?what=WHAT&format=FORMAT` takes a pack ID, `doc:PATH`, `post:ID` or `page:ID`, and `html`, `epub` or `txt`.
+For ready-made files, `/export?what=WHAT&format=FORMAT` takes a pack ID, `doc:PATH`, `post:ID` or `page:ID`, and `html`, `epub`, `txt` or `zip`. Add `&pictures=1` to include pictures in `html` and `epub`. A `zip` always has everything, including video and sound. Whole archives are at `/archive/NAME.zim`.
 
 ## Provenance
 
@@ -66,7 +72,16 @@ curl http://OUTPOST:8080/api/v1/posts -H 'Content-Type: application/json' \
 | `category` | Posts: `news`, `notice`, `need`, `offer` or `note` |
 | `parent` | Replies: the post's ID |
 | `replaces` | Pages: the ID of the page being edited |
+| `images` | Up to 6 pictures, as `[{"id": "...", "caption": "..."}]` |
 
 The answer is the new item, with status 201. If the status is 429, wait and try again.
+
+To add pictures, send each file first, then use the `id` from the answer:
+
+```
+curl http://OUTPOST:8080/api/v1/images -H 'Content-Type: image/jpeg' --data-binary @map.jpg
+```
+
+JPEG, PNG and GIF work, up to 40 MB. The outpost keeps a copy of at most 1600 pixels. Add `?quality=full` to keep the original as well, for maps and documents. Pictures that are not used in a post within a day are deleted.
 
 Before signing, register a key with `POST keys` and `{"public_key": "-----BEGIN PGP..."}`.

@@ -31,9 +31,13 @@ const usage = `OpenOutpost, an offline knowledge hub
 
   openoutpost [serve]              start the outpost
   openoutpost password             set the operator password
+  openoutpost get [NAME...]        list or download Wikipedia and other references
+  openoutpost index [NAME...]      make archives searchable word by word
   openoutpost source FILE URL      record where a library file came from
   openoutpost check                check library files for damage or changes
   openoutpost plugin NAME          create a new plugin to start from
+  openoutpost demo                 add sample content (stop the outpost first)
+  openoutpost demo remove          take the sample content away again
   openoutpost version
 
 Options (put them after the command):
@@ -76,6 +80,12 @@ func main() {
 		}
 	case "check":
 		err = check(*libDir)
+	case "get":
+		err = get(*data, *libDir, fl.Args())
+	case "index":
+		err = index(*data, *libDir, fl.Args())
+	case "demo":
+		err = demo(*data, *libDir, fl.Arg(0))
 	case "plugin":
 		if fl.NArg() != 1 {
 			err = errors.New("usage: openoutpost plugin NAME")
@@ -96,11 +106,41 @@ func main() {
 	}
 }
 
-func serve(data, libDir, httpAddr, httpsAddr, name string) error {
+func pluginDirs(data string) []string {
 	dirs := []string{filepath.Join(data, "plugins")}
 	if exe, err := os.Executable(); err == nil {
 		dirs = append(dirs, filepath.Join(filepath.Dir(exe), "plugins")) // examples shipped alongside
 	}
+	return dirs
+}
+
+func demo(data, libDir, what string) error {
+	s, err := server.New(server.Options{DataDir: data, LibraryDir: libDir, PluginDirs: pluginDirs(data), Version: version, Idle: true})
+	if err != nil {
+		return err
+	}
+	defer s.Close()
+	switch what {
+	case "":
+		if err := s.AddDemo(); err != nil {
+			return err
+		}
+		if s.FirstPassword != "" {
+			fmt.Println("Operator password (shown only once, write it down):", s.FirstPassword)
+		}
+		fmt.Println("Added sample content. Take it away again with: openoutpost demo remove")
+	case "remove":
+		if err := s.RemoveDemo(); err != nil {
+			return err
+		}
+		fmt.Println("Removed the sample content.")
+	default:
+		return errors.New("usage: openoutpost demo [remove]")
+	}
+	return nil
+}
+
+func serve(data, libDir, httpAddr, httpsAddr, name string) error {
 	port := ""
 	if httpsAddr != "" {
 		_, p, err := net.SplitHostPort(httpsAddr)
@@ -109,7 +149,7 @@ func serve(data, libDir, httpAddr, httpsAddr, name string) error {
 		}
 		port = p
 	}
-	s, err := server.New(server.Options{DataDir: data, LibraryDir: libDir, PluginDirs: dirs, Name: name, Version: version, HTTPSPort: port})
+	s, err := server.New(server.Options{DataDir: data, LibraryDir: libDir, PluginDirs: pluginDirs(data), Name: name, Version: version, HTTPSPort: port})
 	if err != nil {
 		return err
 	}

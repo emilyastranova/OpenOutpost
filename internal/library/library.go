@@ -92,6 +92,7 @@ type SourceInfo struct {
 	Retrieved string `json:"retrieved,omitempty"`
 	License   string `json:"license,omitempty"`
 	SHA256    string `json:"sha256,omitempty"`
+	Download  string `json:"download,omitempty"` // where the copy came from, if not the source itself
 }
 
 type Library struct {
@@ -336,6 +337,32 @@ func WriteSources(dir string, m map[string]SourceInfo) error {
 	return store.WriteFile(filepath.Join(dir, sourcesFile), append(b, '\n'), 0o644)
 }
 
+// Record notes where a file came from, given that its checksum was just
+// confirmed. It saves reading a very large file again at the next scan.
+func (l *Library) Record(rel string, info SourceInfo) error {
+	l.scan.Lock()
+	defer l.scan.Unlock()
+	st, err := os.Stat(filepath.Join(l.dir, filepath.FromSlash(rel)))
+	if err != nil {
+		return err
+	}
+	m, err := ReadSources(l.dir)
+	if err != nil {
+		return err
+	}
+	m[rel] = info
+	if err := WriteSources(l.dir, m); err != nil {
+		return err
+	}
+	cache := map[string]checked{}
+	if b, err := os.ReadFile(l.cacheFile); err == nil {
+		json.Unmarshal(b, &cache)
+	}
+	cache[rel] = checked{st.Size(), st.ModTime().UnixNano(), info.SHA256}
+	b, _ := json.MarshalIndent(cache, "", " ")
+	return store.WriteFile(l.cacheFile, b, 0o644)
+}
+
 func (l *Library) Docs() []Doc {
 	l.mu.RLock()
 	defer l.mu.RUnlock()
@@ -364,6 +391,19 @@ func (l *Library) Archives() []Archive {
 	}
 	return out
 }
+
+// ArchiveAt finds an archive by its path in the library folder.
+func (l *Library) ArchiveAt(rel string) (Archive, bool) {
+	for _, z := range l.Archives() {
+		if z.rel == rel {
+			return z, true
+		}
+	}
+	return Archive{}, false
+}
+
+// File is where the archive is stored.
+func (a Archive) File() string { return a.file }
 
 func (l *Library) Archive(name string) (Archive, bool) {
 	for _, z := range l.Archives() {

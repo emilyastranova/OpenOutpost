@@ -5,10 +5,11 @@
 {{if $d.Posts}}<ul class="list">{{range $d.Posts}}{{template "row" .}}{{end}}</ul>{{else if not $d.Pinned}}<p>No posts here yet.</p>{{end}}
 <section id="write"><h2>Write a post</h2>
 {{if $d.Draft.Error}}<p class="error" role="alert">Not posted: {{$d.Draft.Error}}.</p>{{end}}
-<form method="post" action="/board" class="form" data-outbox="post">
+<form method="post" action="/board" enctype="multipart/form-data" class="form" data-outbox="post">
 <label>Title<input name="title" maxlength="140" value="{{$d.Draft.Title}}"></label>
 <label>Details<textarea name="body" rows="6">{{$d.Draft.Body}}</textarea></label>
 <fieldset><legend>Type</legend>{{range $d.Categories}}<label class="radio"><input type="radio" name="category" value="{{.ID}}"{{if eq .ID $d.Draft.Category}} checked{{end}}> {{.Name}}</label>{{end}}</fieldset>
+{{template "pictures" $d.Draft.Images}}
 {{template "author" $d.Draft.Author}}
 <p class="hint">Everyone on this network can read your post. To prove it is from you, paste a <a href="/keys">PGP-signed message</a> into Details and leave the title empty.</p>
 <button>Post to the board</button> <span data-outbox-status role="status"></span></form></section>

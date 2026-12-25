@@ -2,10 +2,11 @@
 <h1>Take it with you</h1>
 <p>Keep a copy, so you can read it when you are out of range.</p>
 <section><h2>Download a file</h2>
-<p>Works on any device. Pictures are left out to keep files small.</p>
-<table><thead><tr><th>Collection</th><th>Web page</th><th>E-book</th><th>Plain text</th></tr></thead><tbody>
-{{range $d.Packs}}<tr><td>{{.Title}}</td><td><a href="/export?what={{.ID}}&amp;format=html">.html</a></td><td><a href="/export?what={{.ID}}&amp;format=epub">.epub</a></td><td><a href="/export?what={{.ID}}&amp;format=txt">.txt</a></td></tr>{{end}}</tbody></table>
-<p class="hint">Single pages have download links at the bottom. Older Kindle browsers accept only the plain text file.</p></section>
+<p>Works on any device. Files with pictures are larger.</p>
+<table><thead><tr><th>Collection</th><th>Text only</th><th>With pictures</th><th>With video and sound</th></tr></thead><tbody>
+{{range $d.Packs}}<tr><td>{{.Title}}</td><td><a href="/export?what={{.ID}}&amp;format=html">.html</a> <a href="/export?what={{.ID}}&amp;format=epub">.epub</a> <a href="/export?what={{.ID}}&amp;format=txt">.txt</a></td><td><a href="/export?what={{.ID}}&amp;format=html&amp;pictures=1">.html</a> <a href="/export?what={{.ID}}&amp;format=epub&amp;pictures=1">.epub</a></td><td><a href="/export?what={{.ID}}&amp;format=zip">.zip</a></td></tr>{{end}}</tbody></table>
+<p class="hint">.html opens in any browser, .epub in e-book apps, and .txt nearly everywhere. Unpack a .zip, then open index.html. Older Kindle browsers accept only .txt. Single pages have download links at the bottom.</p>
+{{if $d.Archives}}<h3>Whole archives</h3><p>These open in the free Kiwix app, if you already have it.</p><ul class="list">{{range $d.Archives}}<li class="item"><a href="/archive/{{.Name}}.zim">{{.Title}}</a><p class="meta">{{size .Size}}, .zim</p></li>{{end}}</ul>{{end}}</section>
 <section data-app hidden><h2>Keep it in this browser</h2>
 <p>Choose what to save. It updates whenever you visit, and this site opens from your saved copy when the outpost is out of range.</p>
 <div data-packs></div><p><button type="button" data-sync>Save and update</button> <span data-sync-status role="status"></span></p>

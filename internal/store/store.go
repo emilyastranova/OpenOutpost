@@ -53,12 +53,25 @@ type Record struct {
 	Parent   string `json:"parent,omitempty"`   // replies: the post
 	Replaces string `json:"replaces,omitempty"` // pages: the first revision
 	// Signed is the original PGP message. Body and Title come from inside it.
-	Signed      string `json:"signed,omitempty"`
-	Fingerprint string `json:"fingerprint,omitempty"`
-	SignedAt    int64  `json:"signed_at,omitempty"`
-	PublicKey   string `json:"public_key,omitempty"`
-	Target      string `json:"target,omitempty"`
-	Action      string `json:"action,omitempty"`
+	Signed      string  `json:"signed,omitempty"`
+	Fingerprint string  `json:"fingerprint,omitempty"`
+	SignedAt    int64   `json:"signed_at,omitempty"`
+	PublicKey   string  `json:"public_key,omitempty"`
+	Images      []Image `json:"images,omitempty"`
+	Target      string  `json:"target,omitempty"`
+	Action      string  `json:"action,omitempty"`
+}
+
+// Image is a picture attached to a contribution. The files are kept in the
+// images folder next to the log.
+type Image struct {
+	ID       string `json:"id"`
+	Caption  string `json:"caption,omitempty"`
+	Width    int    `json:"width"`
+	Height   int    `json:"height"`
+	Bytes    int64  `json:"bytes"`
+	Full     string `json:"full,omitempty"` // type of the full-size copy, if kept
+	FullSize int64  `json:"full_bytes,omitempty"`
 }
 
 // Item is a record with the operator's decisions applied.
@@ -79,13 +92,15 @@ type Store struct {
 	seq   int64
 	// Skipped counts unreadable lines found at start-up.
 	Skipped int
+	// Now is the clock for new records.
+	Now func() time.Time
 }
 
 func Open(path string) (*Store, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return nil, err
 	}
-	s := &Store{path: path, items: map[string]*Item{}}
+	s := &Store{path: path, items: map[string]*Item{}, Now: time.Now}
 	f, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE|os.O_APPEND, 0o644)
 	if err != nil {
 		return nil, err
@@ -169,7 +184,7 @@ func (s *Store) apply(r Record) {
 
 func (s *Store) write(r Record) (Record, error) {
 	r.Seq = s.seq + 1
-	r.Time = time.Now().Unix()
+	r.Time = s.Now().Unix()
 	salt := make([]byte, 8)
 	rand.Read(salt)
 	b, _ := json.Marshal(r)

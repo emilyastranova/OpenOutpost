@@ -3,14 +3,23 @@ package server
 import (
 	"archive/zip"
 	"bytes"
+	"encoding/base64"
 	"fmt"
+	"io"
+	"io/fs"
+	"log"
 	"net"
 	"net/http"
+	"net/url"
+	"os"
+	"path"
+	"path/filepath"
 	"strings"
 	"time"
 
 	"openoutpost/internal/clean"
 	"openoutpost/internal/library"
+	"openoutpost/internal/plugins"
 	"openoutpost/internal/store"
 )
 
@@ -55,6 +64,7 @@ type part struct {
 	Title string
 	clean.Result
 	Prov library.Provenance
+	URL  string // where it is on this outpost
 }
 
 func (s *Server) offline(w http.ResponseWriter, r *http.Request) {
@@ -62,7 +72,7 @@ func (s *Server) offline(w http.ResponseWriter, r *http.Request) {
 	if h, _, err := net.SplitHostPort(host); err == nil {
 		host = h
 	}
-	d := map[string]any{"Packs": s.packs()}
+	d := map[string]any{"Packs": s.packs(), "Archives": s.lib.Archives()}
 	if s.opt.HTTPSPort != "" {
 		d["Secure"] = "https://" + net.JoinHostPort(strings.Trim(host, "[]"), s.opt.HTTPSPort) + "/offline"
 	}
@@ -79,49 +89,90 @@ func (s *Server) caCert(w http.ResponseWriter, r *http.Request) {
 	w.Write(s.auth.DER())
 }
 
-func (s *Server) postPart(p post) part {
+func (s *Server) postPart(p post, all bool) part {
+	p.slim = !all
 	c := p.content()
 	for _, x := range s.db.List(func(i store.Item) bool { return i.Kind == store.Reply && i.Parent == p.ID && !i.Hidden }) {
 		q := s.present(x)
+		q.slim = !all
 		c.HTML += "<h4>Reply</h4><p><em>" + clean.Escape(provenanceLine(q.Prov)) + "</em></p>" + q.content().HTML
 		c.Text += "\n\nReply [" + provenanceLine(q.Prov) + "]\n" + q.Text()
 	}
-	return part{p.Title, c, p.Prov}
+	return part{Title: p.Title, Result: c, Prov: p.Prov, URL: p.URL}
 }
 
-// collect gathers what a download should contain.
-func (s *Server) collect(what string) (string, []part) {
+func pagePart(p post, all bool) part {
+	p.slim = !all
+	return part{Title: p.Title, Result: p.content(), Prov: p.Prov, URL: p.URL}
+}
+
+func (s *Server) docPart(d library.Doc) part {
+	p := part{Title: d.Title, Prov: d.Prov, URL: "/library/" + escapePath(d.Path)}
+	file := "/files/" + clean.Escape(escapePath(d.Path))
+	switch d.Kind {
+	case "page":
+		p.Result = s.docContent(d)
+	case "video", "audio":
+		p.HTML = "<" + d.Kind + ` controls="controls" src="` + file + `"></` + d.Kind + ">"
+	case "image":
+		p.HTML = `<p><img src="` + file + `" alt="` + clean.Escape(d.Title) + `"/></p>`
+	default:
+		p.HTML = `<p><a href="` + file + `">Open this file, ` + sizeText(d.Size) + "</a></p>"
+	}
+	return p
+}
+
+// collect gathers what a download should contain. With all set, that includes
+// files that are not pages, such as videos and PDFs.
+func (s *Server) collect(what string, all bool) (string, []part) {
 	kind, id, _ := strings.Cut(what, ":")
 	var out []part
 	switch kind {
 	case "board":
 		for _, p := range s.posts(false) {
-			out = append(out, s.postPart(p))
+			out = append(out, s.postPart(p, all))
 		}
 		return "Board", out
 	case "community":
 		for _, p := range s.communityPages() {
-			out = append(out, part{p.Title, p.content(), p.Prov})
+			out = append(out, pagePart(p, all))
 		}
 		return "Community pages", out
+	case "contacts":
+		if p, ok := s.contactPart(); ok {
+			return p.Title, []part{p}
+		}
+	case "x":
+		for _, p := range s.plug.OfflinePages() {
+			if p.URL != "/x/"+id {
+				continue
+			}
+			res, err := p.Plugin.Handle(plugins.Request{Method: "GET", Path: p.Path, Query: map[string]string{}, Form: map[string]string{}, Download: true})
+			if err != nil || res.HTML == "" {
+				break
+			}
+			c := clean.HTML(res.HTML, nil)
+			c.HTML = dropTitle(c.HTML, p.Title)
+			return p.Title, []part{{Title: p.Title, Result: c, Prov: library.Provenance{Kind: library.Community, Author: "people on this network"}, URL: p.URL}}
+		}
 	case "shelf":
 		for _, d := range s.lib.Docs() {
-			if d.Shelf == id && d.Kind == "page" {
-				out = append(out, part{d.Title, s.docContent(d), d.Prov})
+			if d.Shelf == id && (all || d.Kind == "page") {
+				out = append(out, s.docPart(d))
 			}
 		}
 		return id, out
 	case "doc":
 		if d, ok := s.lib.Doc(id); ok && d.Kind == "page" {
-			return d.Title, []part{{d.Title, s.docContent(d), d.Prov}}
+			return d.Title, []part{s.docPart(d)}
 		}
 	case "page", "post":
 		if it, ok := s.db.Get(id); ok && !it.Hidden && (it.Kind == store.Page || it.Kind == store.Post) {
 			p := s.present(it)
 			if it.Kind == store.Post {
-				return p.Title, []part{s.postPart(p)}
+				return p.Title, []part{s.postPart(p, all)}
 			}
-			return p.Title, []part{{p.Title, p.content(), p.Prov}}
+			return p.Title, []part{pagePart(p, all)}
 		}
 	case "zim":
 		name, rest, _ := strings.Cut(id, "/")
@@ -137,52 +188,267 @@ func (s *Server) collect(what string) (string, []part) {
 			break
 		}
 		if c, err := articleContent(z, e); err == nil {
-			return c.Title, []part{{c.Title, c, z.Prov}}
+			return c.Title, []part{{Title: c.Title, Result: c, Prov: z.Prov, URL: readURL("/read/", z.Name, e)}}
 		}
 	}
 	return "", nil
 }
 
+// media opens a file that a page refers to by its address on this outpost.
+func (s *Server) media(link string) (io.ReadSeekCloser, string, error) {
+	u, err := url.Parse(link)
+	if err != nil {
+		return nil, "", err
+	}
+	if n, ok := strings.CutPrefix(u.Path, "/images/"); ok {
+		if len(n) < 24 || !imageID.MatchString(n[:20]) || strings.ContainsAny(n, `/\`) || !s.imageVisible(n[:20], false) {
+			return nil, "", fs.ErrNotExist
+		}
+		f, err := os.Open(filepath.Join(s.imageDir(), n))
+		return f, passive[path.Ext(n)], err
+	}
+	if n, ok := strings.CutPrefix(u.Path, "/files/"); ok {
+		d, ok := s.lib.Doc(n)
+		if !ok {
+			return nil, "", fs.ErrNotExist
+		}
+		f, err := os.Open(d.File())
+		t := passive[strings.ToLower(path.Ext(n))]
+		if strings.EqualFold(path.Ext(n), ".svg") {
+			t = "image/svg+xml"
+		}
+		return f, t, err
+	}
+	if n, ok := strings.CutPrefix(u.Path, "/zim/"); ok {
+		name, rest, _ := strings.Cut(n, "/")
+		z, ok := s.lib.Archive(name)
+		if !ok || len(rest) < 3 {
+			return nil, "", fs.ErrNotExist
+		}
+		e, err := z.Zim.Find(rest[0], rest[2:])
+		if err == nil {
+			e, err = z.Zim.Resolve(e)
+		}
+		if err != nil {
+			return nil, "", err
+		}
+		c, err := z.Zim.Content(e)
+		if err != nil {
+			return nil, "", err
+		}
+		return keepOpen{c}, strings.TrimSpace(strings.Split(e.Mime, ";")[0]), nil
+	}
+	return nil, "", fs.ErrNotExist
+}
+
+type keepOpen struct{ io.ReadSeeker }
+
+func (keepOpen) Close() error { return nil }
+
+// maxPictures limits what goes into a single web page or e-book. Many devices
+// struggle to open larger ones, and it bounds memory here.
+const maxPictures = 30 << 20
+
+type extra struct {
+	name, link, mime string
+	data             []byte // nil when it is copied straight from disk
+}
+
+// bundle decides what happens to the pictures and links in a download.
+type bundle struct {
+	s       *Server
+	mode    string            // "" for text only, "embed", "epub" or "zip"
+	pages   map[string]string // addresses that are part of the same download
+	names   map[string]string
+	files   []extra
+	used    int
+	missing int
+}
+
+func (b *bundle) rewrite(tag, link string) string {
+	if tag == "a" {
+		if strings.HasPrefix(link, "http") || strings.HasPrefix(link, "mailto:") {
+			return link
+		}
+		plain, _, _ := strings.Cut(link, "#")
+		if to := b.pages[plain]; to != "" {
+			return to
+		}
+		if b.mode != "zip" {
+			return ""
+		}
+		if n, ok := strings.CutPrefix(plain, "/library/"); ok {
+			link = "/files/" + n
+		}
+		if !strings.HasPrefix(link, "/files/") && !strings.HasPrefix(link, "/images/") {
+			return ""
+		}
+	}
+	if b.mode == "" {
+		return ""
+	}
+	if name, ok := b.names[link]; ok {
+		return name
+	}
+	if b.mode != "zip" && tag != "img" {
+		if tag != "source" {
+			b.missing++
+		}
+		return ""
+	}
+	name := b.add(link)
+	b.names[link] = name
+	if name == "" {
+		b.missing++
+	}
+	return name
+}
+
+func (b *bundle) add(link string) string {
+	f, kind, err := b.s.media(link)
+	if err != nil {
+		return ""
+	}
+	defer f.Close()
+	x := extra{link: link, mime: kind}
+	if b.mode != "zip" {
+		if !strings.HasPrefix(kind, "image/") {
+			return ""
+		}
+		size, err := f.Seek(0, io.SeekEnd)
+		if err != nil || size > int64(maxPictures-b.used) {
+			return ""
+		}
+		f.Seek(0, io.SeekStart)
+		if x.data, err = io.ReadAll(io.LimitReader(f, size)); err != nil {
+			return ""
+		}
+		b.used += len(x.data)
+		if b.mode == "embed" {
+			return "data:" + kind + ";base64," + base64.StdEncoding.EncodeToString(x.data)
+		}
+	}
+	x.name = fmt.Sprintf("media/%d%s", len(b.files)+1, extension(link, kind))
+	b.files = append(b.files, x)
+	return x.name
+}
+
+func extension(link, kind string) string {
+	for e, t := range map[string]string{".jpg": "image/jpeg", ".png": "image/png", ".gif": "image/gif", ".webp": "image/webp", ".svg": "image/svg+xml"} {
+		if t == kind {
+			return e
+		}
+	}
+	u, err := url.Parse(link)
+	if err != nil {
+		return ""
+	}
+	e := strings.ToLower(path.Ext(u.Path))
+	if len(e) > 6 || strings.Trim(e, ".abcdefghijklmnopqrstuvwxyz0123456789") != "" {
+		return ""
+	}
+	return e
+}
+
 func (s *Server) export(w http.ResponseWriter, r *http.Request) {
-	title, parts := s.collect(r.URL.Query().Get("what"))
+	format := r.URL.Query().Get("format")
+	title, parts := s.collect(r.URL.Query().Get("what"), format == "zip")
 	if len(parts) == 0 {
 		s.message(w, r, 404, "Nothing to download", "There is nothing in that collection yet.")
 		return
 	}
+	// Links would point back at an outpost that is out of reach, so only
+	// those that still work elsewhere are kept.
+	b := &bundle{s: s, pages: map[string]string{}, names: map[string]string{}}
+	switch {
+	case format == "zip":
+		b.mode = "zip"
+	case r.URL.Query().Get("pictures") == "":
+	case format == "epub":
+		b.mode = "epub"
+	case format != "txt":
+		b.mode = "embed"
+	}
+	if b.mode != "" {
+		s.packing.Lock()
+		defer s.packing.Unlock()
+	}
+	for i, p := range parts {
+		b.pages[p.URL] = fmt.Sprintf("#part-%d", i)
+		if format == "epub" {
+			b.pages[p.URL] = fmt.Sprintf("p%d.xhtml", i)
+		}
+	}
+	delete(b.pages, "")
 	for i := range parts {
-		// Links and images would point back at an outpost that is out of reach.
-		parts[i].HTML = clean.HTML(parts[i].HTML, func(tag, link string) string {
-			if tag == "a" && (strings.HasPrefix(link, "http") || strings.HasPrefix(link, "mailto:")) {
-				return link
-			}
-			return ""
-		}).HTML
+		parts[i].HTML = clean.HTML(parts[i].HTML, b.rewrite).HTML
 	}
 	name := fileName(title)
 	from := "Saved from " + s.config().Name + " on " + time.Now().Format("2 January 2006")
-	var body []byte
-	var ctype string
-	switch r.URL.Query().Get("format") {
+	switch {
+	case b.missing > 0 && b.mode == "zip":
+		from += fmt.Sprintf(". Files that could not be read and were left out: %d.", b.missing)
+	case b.missing > 0:
+		from += fmt.Sprintf(". Pictures, videos or recordings left out to keep this file small: %d. The .zip download has them.", b.missing)
+	}
+	send := func(ctype, ext string) {
+		w.Header().Set("Content-Type", ctype)
+		w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", name+ext))
+	}
+	switch format {
 	case "txt":
-		var b strings.Builder
-		b.WriteString(title + "\n" + from + "\n")
+		var t strings.Builder
+		t.WriteString(title + "\n" + from + "\n")
 		for _, p := range parts {
-			b.WriteString("\n\n" + strings.Repeat("=", 40) + "\n" + p.Title + "\n[" + provenanceLine(p.Prov) + "]\n\n" + p.Text + "\n")
+			t.WriteString("\n\n" + strings.Repeat("=", 40) + "\n" + p.Title + "\n[" + provenanceLine(p.Prov) + "]\n\n" + p.Text + "\n")
 		}
-		body, ctype, name = []byte(b.String()), "text/plain; charset=utf-8", name+".txt"
+		send("text/plain; charset=utf-8", ".txt")
+		io.WriteString(w, t.String())
 	case "epub":
-		b, err := epub(title, s.config().Name, from, parts)
+		out, err := epub(title, s.config().Name, from, parts, b.files)
 		if err != nil {
 			s.message(w, r, 500, "The book could not be made", err.Error())
 			return
 		}
-		body, ctype, name = b, "application/epub+zip", name+".epub"
+		send("application/epub+zip", ".epub")
+		w.Write(out)
+	case "zip":
+		send("application/zip", ".zip")
+		if err := s.writeZip(w, name, standalone(title, parts, from), b.files); err != nil {
+			log.Printf("download %s: %v", name, err)
+			panic(http.ErrAbortHandler) // so the browser reports a failed download
+		}
 	default:
-		body, ctype, name = []byte(standalone(title, parts, from)), "text/html; charset=utf-8", name+".html"
+		send("text/html; charset=utf-8", ".html")
+		io.WriteString(w, standalone(title, parts, from))
 	}
-	w.Header().Set("Content-Type", ctype)
-	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", name))
-	w.Write(body)
+}
+
+// writeZip sends a web page and its files without holding them in memory.
+func (s *Server) writeZip(w io.Writer, folder, page string, files []extra) error {
+	z := zip.NewWriter(w)
+	put := func(name string, method uint16, r io.Reader) error {
+		f, err := z.CreateHeader(&zip.FileHeader{Name: folder + "/" + name, Method: method, Modified: time.Now()})
+		if err == nil {
+			_, err = io.Copy(f, r)
+		}
+		return err
+	}
+	if err := put("index.html", zip.Deflate, strings.NewReader(page)); err != nil {
+		return err
+	}
+	for _, x := range files {
+		f, _, err := s.media(x.link)
+		if err != nil {
+			return err
+		}
+		err = put(x.name, zip.Store, f) // media is already compressed
+		f.Close()
+		if err != nil {
+			return err
+		}
+	}
+	return z.Close()
 }
 
 func fileName(s string) string {
@@ -204,7 +470,7 @@ func fileName(s string) string {
 
 const bookCSS = `body{font-family:Georgia,serif;line-height:1.5;max-width:42em;margin:0 auto;padding:1em}
 .prov{border-left:4px solid #000;padding-left:.7em;font-size:.9em}table{border-collapse:collapse}td,th{border:1px solid #777;padding:.3em}
-pre{white-space:pre-wrap}section{margin-bottom:3em}`
+pre{white-space:pre-wrap}section{margin-bottom:3em}img,video{max-width:100%;height:auto}figure{margin:1em 0}`
 
 func section(p part, tag string) string {
 	return "<" + tag + ">" + clean.Escape(p.Title) + "</" + tag + `><p class="prov">` + clean.Escape(provenanceLine(p.Prov)) + "</p>" + p.HTML
@@ -235,7 +501,7 @@ func standalone(title string, parts []part, from string) string {
 	return b.String()
 }
 
-func epub(title, author, from string, parts []part) ([]byte, error) {
+func epub(title, author, from string, parts []part, files []extra) ([]byte, error) {
 	var buf bytes.Buffer
 	z := zip.NewWriter(&buf)
 	var failed error
@@ -263,6 +529,10 @@ func epub(title, author, from string, parts []part) ([]byte, error) {
 		fmt.Fprintf(&spine, `<itemref idref="p%d"/>`, i)
 		fmt.Fprintf(&ncx, `<navPoint id="n%d" playOrder="%d"><navLabel><text>%s</text></navLabel><content src="p%d.xhtml"/></navPoint>`, i, i+1, clean.Escape(p.Title), i)
 		fmt.Fprintf(&nav, `<li><a href="p%d.xhtml">%s</a></li>`, i, clean.Escape(p.Title))
+	}
+	for i, f := range files {
+		add("OEBPS/"+f.name, string(f.data), zip.Store)
+		fmt.Fprintf(&items, `<item id="m%d" href="%s" media-type="%s"/>`, i, f.name, clean.Escape(f.mime))
 	}
 	add("OEBPS/nav.xhtml", page(title, "<h1>"+clean.Escape(title)+"</h1><p>"+clean.Escape(from)+`</p><nav epub:type="toc"><ol>`+nav.String()+"</ol></nav>"), zip.Deflate)
 	// Older readers use the NCX table of contents instead of nav.xhtml.

@@ -1,0 +1,8 @@
+{
+  "id": "directory",
+  "name": "Directory",
+  "version": "0.1.0",
+  "description": "White and yellow pages. People list themselves, their business or a service, and the operator can confirm entries.",
+  "api": 1,
+  "permissions": ["storage", "search.provide"]
+}

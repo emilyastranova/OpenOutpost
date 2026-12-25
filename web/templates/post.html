@@ -12,8 +12,9 @@
 {{if $v.Operator}}{{template "moderate" args . $v.Here}}{{end}}</div>{{else}}<p>No replies yet.</p>{{end}}
 <h3 id="reply">Reply</h3>
 {{if $d.Draft.Error}}<p class="error" role="alert">Not posted: {{$d.Draft.Error}}.</p>{{end}}
-<form method="post" action="/board/{{$p.ID}}" class="form" data-outbox="reply" data-parent="{{$p.ID}}">
-<label>Your reply<textarea name="body" rows="4" required>{{$d.Draft.Body}}</textarea></label>
+<form method="post" action="/board/{{$p.ID}}" enctype="multipart/form-data" class="form" data-outbox="reply" data-parent="{{$p.ID}}">
+<label>Your reply<textarea name="body" rows="4">{{$d.Draft.Body}}</textarea></label>
+{{template "pictures" $d.Draft.Images}}
 {{template "author" $d.Draft.Author}}
 <button>Post reply</button> <span data-outbox-status role="status"></span></form></section>
 {{template "downloads" (print "post:" $p.ID)}}

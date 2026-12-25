@@ -141,8 +141,6 @@ func (s *Server) showOperator(w http.ResponseWriter, r *http.Request, status int
 		d["Plugins"], d["Problems"], d["Changed"] = s.plug.List(), s.lib.Problems(), changed
 		d["Hidden"] = s.presentAll(s.db.List(func(i store.Item) bool { return i.Hidden }))
 		d["Keys"] = s.allKeys()
-		d["Docs"], d["Archives"] = len(s.lib.Docs()), len(s.lib.Archives())
-		d["LibraryDir"] = s.opt.LibraryDir
 		// Machines without a clock battery start up in the past.
 		d["BadClock"] = time.Now().Year() < 2026
 		d["Now"] = time.Now().Unix()
@@ -160,11 +158,30 @@ func (s *Server) moderate(w http.ResponseWriter, r *http.Request) {
 		s.render(w, r, 200, "remove", "Remove for good?", "", map[string]any{"Item": s.present(it), "Back": r.FormValue("back")})
 		return
 	}
-	if err := s.db.Moderate(r.FormValue("target"), r.FormValue("action")); err != nil {
+	if err := s.moderateItem(r.FormValue("target"), r.FormValue("action")); err != nil {
 		s.message(w, r, 400, "That did not work", err.Error())
 		return
 	}
 	back(w, r)
+}
+
+func (s *Server) moderateItem(id, action string) error {
+	it, _ := s.db.Get(id)
+	if err := s.db.Moderate(id, action); err != nil {
+		return err
+	}
+	if action == store.Remove { // erase its pictures too, unless something else shows them
+		for _, im := range it.Images {
+			if !s.imageVisible(im.ID, true) {
+				for _, x := range []string{".jpg", ".json", "-full.jpg", "-full.png"} {
+					if err := os.Remove(s.imageFile(im.ID, x)); err != nil && !os.IsNotExist(err) {
+						return err
+					}
+				}
+			}
+		}
+	}
+	return nil
 }
 
 func (s *Server) rescan(w http.ResponseWriter, r *http.Request) {
@@ -172,7 +189,8 @@ func (s *Server) rescan(w http.ResponseWriter, r *http.Request) {
 		s.message(w, r, 500, "The library could not be scanned", err.Error())
 		return
 	}
-	http.Redirect(w, r, "/operator", http.StatusSeeOther)
+	s.idx.refresh()
+	http.Redirect(w, r, "/operator/content#archives", http.StatusSeeOther)
 }
 
 func (s *Server) pluginToggle(w http.ResponseWriter, r *http.Request) {

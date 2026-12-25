@@ -38,11 +38,84 @@
   function send(p) {
     return fetch("/api/v1/posts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(p) });
   }
+  // --- Pictures ---------------------------------------------------------
+  // Photos are made smaller here, before sending, so they cross a weak signal
+  // quickly. The outpost does the same for browsers that cannot.
+  var FORMATS = /^image\/(jpeg|png|gif)$/;
+  function turned() { return window.CSS && CSS.supports && CSS.supports("image-orientation", "from-image"); }
+  function draw(file, side, quality) {
+    return new Promise(function (ok, bad) {
+      var i = new Image(), u = URL.createObjectURL(file);
+      i.onerror = function () { URL.revokeObjectURL(u); bad(new Error("this browser cannot read " + file.name + ". Save it as a JPEG and try again")); };
+      i.onload = function () {
+        var k = Math.min(1, side / Math.max(i.naturalWidth, i.naturalHeight)), c = doc.createElement("canvas");
+        c.width = Math.max(1, Math.round(i.naturalWidth * k)); c.height = Math.max(1, Math.round(i.naturalHeight * k));
+        var g = c.getContext("2d");
+        g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.imageSmoothingQuality = "high";
+        g.drawImage(i, 0, 0, c.width, c.height); URL.revokeObjectURL(u);
+        c.toBlob(function (b) { if (b) ok(b); else bad(new Error("this browser could not shrink " + file.name)); }, "image/jpeg", quality);
+      };
+      i.src = u;
+    });
+  }
+  function shrink(file) {
+    if (FORMATS.test(file.type) && (file.size < 150000 || (file.type === "image/jpeg" && !turned()))) return Promise.resolve(file);
+    return draw(file, 1600, 0.78).then(function (b) { return FORMATS.test(file.type) && file.size < b.size ? file : b; });
+  }
+  function original(file) { return FORMATS.test(file.type) ? Promise.resolve(file) : draw(file, 1e9, 0.92); }
+  function all(files, f) { return Promise.all(Array.prototype.map.call(files, f)); }
+  function mb(list) {
+    var n = 0; Array.prototype.forEach.call(list, function (b) { n += b.size; });
+    return n < 1e6 ? Math.max(1, Math.round(n / 1000)) + " KB" : (n / 1e6).toFixed(1) + " MB";
+  }
+  function dataURL(b) { return new Promise(function (ok, bad) { var r = new FileReader(); r.onload = function () { ok(r.result); }; r.onerror = bad; r.readAsDataURL(b); }); }
+  function fromDataURL(s) {
+    var raw = atob(s.split(",")[1]), a = new Uint8Array(raw.length);
+    for (var i = 0; i < raw.length; i++) a[i] = raw.charCodeAt(i);
+    return new Blob([a], { type: s.slice(5, s.indexOf(";")) });
+  }
+  function Refused(m) { this.message = m; }
+  // Sends pictures one after another, then calls back with their IDs.
+  function upload(blobs, full, caption, tell) {
+    var out = [];
+    function next(n) {
+      if (n === blobs.length) return Promise.resolve(out);
+      if (tell) tell("Sending picture " + (n + 1) + " of " + blobs.length + "…");
+      return fetch("/api/v1/images" + (full ? "?quality=full" : ""), { method: "POST", body: blobs[n] }).then(function (r) {
+        return r.json().then(function (a) {
+          if (r.status === 429 || r.status >= 500) throw new Error("busy");
+          if (!r.ok) throw new Refused(a.error);
+          out.push({ id: a.id, caption: caption }); return next(n + 1);
+        });
+      });
+    }
+    return next(0);
+  }
+  each("[data-pictures]", function (box) {
+    var pick = box.querySelector("[type=file]"), more = box.querySelector("[data-picture-options]");
+    function label(k, t) { box.querySelector('[data-size="' + k + '"]').textContent = t; }
+    function change() {
+      var files = pick.files;
+      more.hidden = !files.length;
+      label("small", ""); label("full", files.length ? "(" + mb(files) + ")" : "");
+      if (files.length) all(files, shrink).then(function (l) { if (files === pick.files) label("small", "(about " + mb(l) + ")"); }).catch(function () {});
+    }
+    pick.addEventListener("change", change); change();
+  });
+
   function flush() {
     var box = load("outbox", []);
     if (!box.length) return;
     // Take the first item, and only drop it once the outpost has answered.
-    send(box[0]).then(function (r) {
+    var p = box[0], later = p.pictures || [];
+    upload(later.map(fromDataURL), false, p.caption || "").then(function (ids) {
+      var q = {}; for (var k in p) if (k !== "pictures" && k !== "caption") q[k] = p[k];
+      q.images = (p.images || []).concat(ids);
+      return send(q);
+    }, function (e) {
+      if (e instanceof Refused) return { ok: false, status: 400, json: function () { return Promise.resolve({ error: e.message }); } };
+      throw e;
+    }).then(function (r) {
       if (r.status === 429 || r.status >= 500) return;
       return r.json().then(function (a) {
         var rest = load("outbox", []); rest.shift(); keep("outbox", rest);
@@ -59,22 +132,67 @@
       var g = function (n) { var e = f.elements[n]; return e ? e.value : ""; };
       var p = { kind: f.getAttribute("data-outbox"), title: g("title"), body: g("body"), author: g("author"), category: g("category"), replaces: g("replaces"), parent: f.getAttribute("data-parent") || "" };
       var out = f.querySelector("[data-outbox-status]"), btn = f.querySelector("button");
-      btn.disabled = true; out.textContent = "Sending…";
-      send(p).then(function (r) {
+      var pick = f.querySelector("[type=file]"), files = pick ? pick.files : [], full = !!f.querySelector("[name=quality][value=full]:checked");
+      p.images = [];
+      Array.prototype.forEach.call(f.querySelectorAll("[name=keep]:checked"), function (k) { p.images.push({ id: k.value, caption: g("caption-" + k.value) }); });
+      if (p.images.length + files.length > 6) { out.textContent = "Not posted: you can add up to 6 pictures."; return; }
+      btn.disabled = true; out.textContent = files.length ? "Preparing pictures…" : "Sending…";
+      all(files, full ? original : shrink).catch(function (e) { throw new Refused(e.message); })
+        .then(function (blobs) { return upload(blobs, full, g("caption"), function (t) { out.textContent = t; }); })
+        .then(function (ids) { out.textContent = "Sending…"; var q = JSON.parse(JSON.stringify(p)); q.images = q.images.concat(ids); return send(q); })
+        .then(function (r) {
         return r.json().then(function (a) {
           btn.disabled = false;
           if (!r.ok) { out.textContent = "Not posted: " + a.error + "."; return; }
           f.reset();
           if (a.url.split("#")[0] === location.pathname) { location.hash = a.id; location.reload(); } else location.href = a.url;
         });
-      }).catch(function () {
+      }).catch(function (e) {
         btn.disabled = false;
-        var box = load("outbox", []); box.push(p);
-        if (keep("outbox", box)) { f.reset(); out.textContent = "The outpost is out of range. This will be sent the next time you open the site in range."; }
-        else out.textContent = "The outpost is out of range, and this browser cannot store your text. Copy it somewhere safe.";
+        if (e instanceof Refused) { out.textContent = "Not posted: " + e.message + "."; return; }
+        // Only the smaller pictures fit in the browser's storage.
+        return all(files, shrink).then(function (l) { return all(l, dataURL); }).then(function (l) {
+          p.pictures = l; p.caption = g("caption");
+          var box = load("outbox", []); box.push(p);
+          if (keep("outbox", box)) {
+            f.reset(); out.textContent = "The outpost is out of range. This will be sent the next time you open the site in range." + (full && l.length ? " The smaller pictures will be sent, not the originals." : "");
+          } else if (l.length) out.textContent = "The outpost is out of range, and the pictures are too large for this browser to keep. Remove some and try again, or keep this page open.";
+          else out.textContent = "The outpost is out of range, and this browser cannot store your text. Copy it somewhere safe.";
+        });
       });
     });
   });
+
+  // --- Pages that are still working -------------------------------------
+  // Only the changing parts are replaced, so nothing being filled in is lost.
+  // E-ink screens flash when they change, so there it is left to a link.
+  var live = $("[data-refresh]");
+  if (live && !eink) {
+    var again = function () {
+      fetch(live.getAttribute("data-refresh"), { cache: "no-store" }).then(function (r) { return r.text(); }).then(function (t) {
+        var d = new DOMParser().parseFromString(t, "text/html");
+        each("[data-live]", function (e) {
+          var n = d.querySelector('[data-live="' + e.getAttribute("data-live") + '"]');
+          if (n && n.innerHTML !== e.innerHTML && !e.contains(doc.activeElement)) e.innerHTML = n.innerHTML;
+        });
+        if (d.querySelector("[data-refresh]")) setTimeout(again, 3000);
+      }).catch(function () { setTimeout(again, 15000); });
+    };
+    setTimeout(again, 2000);
+  }
+
+  var totals = $("[data-totals]");
+  if (totals) {
+    $("[data-estimate]").hidden = true;
+    var count = function () {
+      var n = 0, x = 0, free = totals.getAttribute("data-free");
+      each("[data-totals] [name=item]:checked", function (i) { n += Number(i.getAttribute("data-bytes")); x += Number(i.getAttribute("data-index")); });
+      var show = function (b) { return b < 1e9 ? Math.round(b / 1e6) + " MB" : (b / 1e9).toFixed(1) + " GB"; };
+      status("[data-total]", show(n)); status("[data-index-total]", show(x));
+      $("[data-tight]").hidden = !free || n + (totals.elements.index.checked ? x : 0) <= Number(free);
+    };
+    totals.addEventListener("change", count); count();
+  }
 
   // --- Am I looking at a saved copy? -----------------------------------
   fetch("/api/v1/status", { cache: "no-store" }).then(function (r) {
@@ -108,6 +226,8 @@
           var u = new URL(i.getAttribute("src"), location.origin);
           if (u.origin === location.origin) imgs.push(u.pathname + u.search);
         });
+        var brand = d.querySelector("link[data-brand]");
+        if (brand) imgs.push(brand.getAttribute("href"));
         return cache.put(url, r).then(function () {
           return Promise.all(imgs.map(function (u) { return cache.add(u).catch(function () {}); }));
         }).then(function () {

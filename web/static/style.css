@@ -31,15 +31,15 @@ h2{font-size:1.25rem;margin:2.2rem 0 .6rem}
 .search{display:flex;gap:.5rem;max-width:40rem}
 .search input{flex:1;min-width:0}
 
-input,textarea,button,.button{font:inherit;color:inherit;border-radius:3px}
-input:not([type=radio],[type=checkbox]),textarea{width:100%;background:var(--sheet);color:var(--ink);border:1px solid var(--mute);padding:.65rem .75rem}
+input,textarea,select,button,.button{font:inherit;color:inherit;border-radius:3px}
+input:not([type=radio],[type=checkbox],[type=color]),textarea,select{width:100%;background:var(--sheet);color:var(--ink);border:1px solid var(--mute);padding:.65rem .75rem}
 ::placeholder{color:var(--mute);opacity:1}
 textarea{resize:vertical;line-height:1.5}
 button,.button{display:inline-block;background:var(--sheet);color:var(--ink);border:1px solid var(--mute);padding:.6rem 1rem;cursor:pointer;text-decoration:none;font-weight:600}
 button:hover,.button:hover{border-color:var(--ink)}
-.search button,.form button,[data-sync]{background:var(--blaze);border-color:var(--blaze);color:#1d1703}
+.search button,.form button,[data-sync],.main{background:var(--blaze);border-color:var(--blaze);color:#1d1703}
 .form{display:grid;gap:1rem;max-width:40rem;justify-items:start}
-.form>label,.form fieldset{width:100%;font-weight:600}.form label input,.form label textarea{margin-top:.3rem;font-weight:400}
+.form>label,.form fieldset{width:100%;font-weight:600}.form label input,.form label textarea,.form select{margin-top:.3rem;font-weight:400}
 fieldset{border:0;padding:0;margin:0}.radio{display:inline-flex;gap:.4rem;align-items:center;margin-right:1.1rem;padding:.4rem 0;font-weight:400}
 .hint{color:var(--mute);font-size:.92rem;font-weight:400;margin:.6rem 0 0}.form .hint{margin:0}
 
@@ -75,6 +75,25 @@ th,td{border:1px solid var(--line);padding:.4rem .6rem;text-align:left;vertical-
 pre{overflow-x:auto;background:var(--sheet);border:1px solid var(--line);padding:.8rem;font-size:.92rem}
 .prose pre{white-space:pre-wrap}
 blockquote{margin:1rem 0;padding-left:1rem;border-left:2px solid var(--line)}
+/* Diagrams are often dark lines on nothing, which vanish on a dark page. */
+@media(prefers-color-scheme:dark){.prose img,.read>img{background:#fff}}
+.deep{max-width:40rem}
+progress{width:100%;max-width:40rem;height:.7rem;accent-color:var(--outpost)}
+.seal{background:#fff;padding:2px;border-radius:4px;width:auto;max-width:12rem;object-fit:contain}
+.tagline{margin:.4rem 0 0}.tagline+h1{margin-top:.6rem}
+.detail{font-size:1.15rem}
+input[type=color]{display:block;width:5rem;height:2.6rem;padding:.2rem;background:var(--sheet);border:1px solid var(--mute)}
+input[type=file]{padding:.5rem}
+.pictures{display:grid;gap:.8rem}.pictures [data-picture-options]{display:grid;gap:.8rem}.pictures label{font-weight:600}
+.kept{display:flex;flex-wrap:wrap;gap:.4rem 1rem;align-items:center}.kept img{max-height:6rem;object-fit:cover}
+.radio.wide{display:flex;align-items:start;margin:0}.radio .hint,.pick .hint{display:block;margin:0}
+.radio input,.pick input{flex:none;width:1.15rem;height:1.15rem;margin-top:.25rem}
+.pick{display:flex;gap:.7rem;padding:.6rem 0;border-top:1px solid var(--line)}.size{white-space:nowrap;font-variant-numeric:tabular-nums}
+.total{background:var(--sheet);border-top:4px solid var(--blaze);padding:.4rem 1rem;margin:1rem 0}.total p{margin:.5rem 0}
+@media(min-width:48rem) and (min-height:45rem){.total{position:sticky;bottom:0}}
+.form fieldset>label:not(.radio){display:block}
+.moderate p{margin:.3rem 0;flex-basis:100%}
+.code{font:600 1.5rem/1.4 ui-monospace,Menlo,Consolas,monospace}
 figure{margin:1.2rem 0}figcaption{color:var(--mute);font-size:.95rem}
 .after{margin-top:2.5rem;padding-top:.6rem;border-top:1px solid var(--line)}
 .downloads a{margin-left:.8rem}
@@ -87,4 +106,7 @@ figure{margin:1.2rem 0}figcaption{color:var(--mute);font-size:.95rem}
 footer{margin-top:4rem;border-top:1px solid var(--line);padding:1.2rem 0 2rem}
 footer .wrap{display:flex;flex-wrap:wrap;gap:.6rem 2rem;align-items:center;justify-content:space-between}footer a{margin-right:1.2rem}
 footer p{margin:0}
-@media print{.top,footer,.after,.form,.moderate{display:none}body{background:#fff;color:#000}}
+@media print{.pager,.saved-copy,.top,footer,.after,.form,.moderate{display:none}body{background:#fff;color:#000}}
+.form button.quiet{background:none;border-color:var(--mute);color:var(--ink)}
+@media(min-width:36rem){.filters{grid-template-columns:1fr 1fr auto;align-items:end}.filters>:first-child{grid-column:1/-1}}
+.search+.list,.search+p{margin-top:1.4rem}

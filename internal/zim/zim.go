@@ -8,12 +8,14 @@ package zim
 
 import (
 	"bytes"
+	"cmp"
 	"crypto/md5"
 	"encoding/binary"
 	"errors"
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -441,24 +443,7 @@ func (a *Archive) inflate(n uint32) ([]byte, bool, error) {
 			return c.data, wide, nil
 		}
 	}
-	src := io.NewSectionReader(a.f, start+1, end-start-1)
-	var r io.Reader
-	switch info[0] & 0x0f {
-	case 4:
-		if r, err = xz.NewReader(src); err != nil {
-			return nil, false, err
-		}
-	case 5:
-		d, err := zstd.NewReader(src, zstd.WithDecoderConcurrency(1), zstd.WithDecoderMaxMemory(maxCluster))
-		if err != nil {
-			return nil, false, err
-		}
-		defer d.Close()
-		r = d
-	default:
-		return nil, false, fmt.Errorf("zim: unsupported compression %d", info[0]&0x0f)
-	}
-	data, err := readCluster(r, wide)
+	data, err := a.decompress(start, end, info[0])
 	if err != nil {
 		return nil, false, err
 	}
@@ -467,6 +452,29 @@ func (a *Archive) inflate(n uint32) ([]byte, bool, error) {
 		a.cache = a.cache[:cachedClusters]
 	}
 	return data, wide, nil
+}
+
+func (a *Archive) decompress(start, end int64, info byte) ([]byte, error) {
+	src := io.NewSectionReader(a.f, start+1, end-start-1)
+	var r io.Reader
+	switch info & 0x0f {
+	case 4:
+		x, err := xz.NewReader(src)
+		if err != nil {
+			return nil, err
+		}
+		r = x
+	case 5:
+		d, err := zstd.NewReader(src, zstd.WithDecoderConcurrency(1), zstd.WithDecoderMaxMemory(maxCluster))
+		if err != nil {
+			return nil, err
+		}
+		defer d.Close()
+		r = d
+	default:
+		return nil, fmt.Errorf("zim: unsupported compression %d", info&0x0f)
+	}
+	return readCluster(r, info&0x10 != 0)
 }
 
 // readCluster reads exactly the size given by the cluster's offset table.
@@ -605,4 +613,98 @@ func (a *Archive) ModTime() time.Time {
 		return st.ModTime()
 	}
 	return time.Time{}
+}
+
+// UUID identifies this edition of the archive.
+func (a *Archive) UUID() [16]byte {
+	var id [16]byte
+	a.f.ReadAt(id[:], 8)
+	return id
+}
+
+// Entry returns a directory entry by position.
+func (a *Archive) Entry(i uint32) (Entry, error) { return a.entryAt(i) }
+
+// PageRef locates one HTML page. It is small because large archives have
+// millions of them.
+type PageRef struct{ Cluster, Blob, Index uint32 }
+
+// Pages lists every HTML page once, in the order it is stored. stop is asked
+// now and then whether to give up.
+func (a *Archive) Pages(stop func() bool) ([]PageRef, error) {
+	n, at := a.entries, a.entryAt
+	if a.titleFront {
+		n, at = a.titleCount, a.titleAt
+	}
+	ns := byte('A')
+	if a.newNS {
+		ns = 'C'
+	}
+	var out []PageRef
+	for i := uint32(0); i < n; i++ {
+		if i%4096 == 0 && stop() {
+			return nil, ErrStopped
+		}
+		e, err := at(i)
+		if err != nil {
+			return nil, err
+		}
+		if e.NS == ns && !e.redirect && e.cluster != noIndex && e.IsHTML() {
+			out = append(out, PageRef{e.cluster, e.blob, e.Index})
+		}
+	}
+	slices.SortFunc(out, func(x, y PageRef) int {
+		return cmp.Or(cmp.Compare(x.Cluster, y.Cluster), cmp.Compare(x.Blob, y.Blob))
+	})
+	return slices.Compact(out), nil
+}
+
+// ErrStopped is returned when a long operation was asked to stop.
+var ErrStopped = errors.New("stopped")
+
+const maxPage = 16 << 20
+
+// ReadPages passes each page's HTML to fn, unpacking every cluster only once.
+// Damaged clusters are skipped. The data is only valid during the call.
+func (a *Archive) ReadPages(refs []PageRef, fn func(i int, html []byte) error) error {
+	for i := 0; i < len(refs); {
+		c := refs[i].Cluster
+		j := i
+		for j < len(refs) && refs[j].Cluster == c {
+			j++
+		}
+		start, end, err := a.clusterBounds(c)
+		var info [1]byte
+		if err == nil {
+			_, err = a.f.ReadAt(info[:], start)
+		}
+		var r io.ReaderAt
+		var size int64
+		if err == nil {
+			if t := info[0] & 0x0f; t == 0 || t == 1 {
+				sec := io.NewSectionReader(a.f, start+1, end-start-1)
+				r, size = sec, sec.Size()
+			} else {
+				var data []byte
+				if data, err = a.decompress(start, end, info[0]); err == nil {
+					r, size = bytes.NewReader(data), int64(len(data))
+				}
+			}
+		}
+		for ; i < j; i++ {
+			var html []byte
+			if err == nil {
+				if from, to, e := blobRange(r, size, refs[i].Blob, info[0]&0x10 != 0); e == nil && to-from <= maxPage {
+					html = make([]byte, to-from)
+					if _, e := r.ReadAt(html, from); e != nil && e != io.EOF {
+						html = nil
+					}
+				}
+			}
+			if e := fn(i, html); e != nil {
+				return e
+			}
+		}
+	}
+	return nil
 }
