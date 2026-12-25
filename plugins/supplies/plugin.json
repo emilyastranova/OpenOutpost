@@ -1,0 +1,8 @@
+{
+  "id": "supplies",
+  "name": "Supplies",
+  "version": "0.1.0",
+  "description": "A shared count of what the group has. Anyone can update it, and items appear in search.",
+  "api": 1,
+  "permissions": ["storage", "search.provide"]
+}

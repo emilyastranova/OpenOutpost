@@ -1,0 +1,21 @@
+{{define "content"}}{{$d := .Data}}{{$v := .}}<div class="wrap read"><h1>Operator</h1>
+{{if not .Operator}}<p>Operators pin notices, endorse or hide contributions, and look after the library.</p>
+{{if $d.Error}}<p class="error" role="alert">{{$d.Error}}</p>{{end}}
+{{if not $d.Secure}}<p class="notice">This connection is not encrypted, so others on the network could read your password. Sign in on the outpost itself or use the secure address if you can.</p>{{end}}
+<form method="post" action="/operator/login" class="form"><label>Password<input type="password" name="password" required autocomplete="current-password"></label><button>Sign in</button></form>
+{{else}}
+{{if $d.BadClock}}<p class="error">This machine's clock says {{date $d.Now}}, which is wrong. Set it, or dates on posts and certificates will be wrong too.</p>{{end}}
+{{if $d.Changed}}<div class="error"><p>These files no longer match the checksum recorded for them:</p><ul>{{range $d.Changed}}<li>{{.}}</li>{{end}}</ul></div>{{end}}
+{{if $d.Problems}}<div class="error"><p>These files could not be added to the library:</p><ul>{{range $d.Problems}}<li>{{.}}</li>{{end}}</ul></div>{{end}}
+<section><h2>Library</h2><p>{{count $d.Docs "file" "files"}} and {{count $d.Archives "archive" "archives"}} in <code>{{$d.LibraryDir}}</code>. Copy files there, then scan.</p>
+<form method="post" action="/operator/rescan"><button>Scan for new files</button></form></section>
+<section><h2>Hidden contributions</h2>{{if $d.Hidden}}<ul class="list">{{range $d.Hidden}}<li class="item"><a href="{{.URL}}"><strong>{{if .Title}}{{.Title}}{{else}}Reply{{end}}</strong></a><p class="meta">{{.Author}}, {{date .Time}}</p>{{template "act" args .ID "unhide" "Show again" $v.Here}}</li>{{end}}</ul>{{else}}<p>None.</p>{{end}}</section>
+<section><h2>Signing keys</h2><p>Confirm a key only after comparing its fingerprint with its owner in person.</p>
+{{if $d.Keys}}<ul class="list">{{range $d.Keys}}<li class="item"><strong>{{.Author}}</strong> {{if .Endorsed}}<span class="tag signed">Verified</span>{{end}}<p class="fp">{{.Fingerprint}}</p><div class="moderate">{{if .Endorsed}}{{template "act" args .ID "unendorse" "Withdraw" $v.Here}}{{else}}{{template "act" args .ID "endorse" "I have confirmed this key" $v.Here}}{{end}}{{template "act" args .ID "remove" "Remove" $v.Here}}</div></li>{{end}}</ul>{{else}}<p>None yet.</p>{{end}}</section>
+<section><h2>Plugins</h2><p>Only turn on plugins from people you trust.</p>
+{{if $d.Plugins}}<ul class="list">{{range $d.Plugins}}<li class="item"><strong>{{.Name}}</strong> {{.Version}}{{if .Enabled}} <span class="tag outpost">On</span>{{end}}
+{{if .Description}}<p>{{.Description}}</p>{{end}}{{if .Error}}<p class="error">{{.Error}}</p>{{end}}
+{{if .PermissionText}}<p>It can:</p><ul>{{range .PermissionText}}<li>{{.}}</li>{{end}}</ul>{{end}}
+<form method="post" action="/operator/plugin"><input type="hidden" name="id" value="{{.ID}}">{{if .Enabled}}<button name="enable" value="0">Turn off</button>{{else}}<button name="enable" value="1">Turn on</button>{{end}}</form></li>{{end}}</ul>{{else}}<p>None installed. Put plugin folders in the plugins folder, then restart.</p>{{end}}</section>
+<form method="post" action="/operator/logout"><button>Sign out</button></form>{{end}}
+</div>{{end}}

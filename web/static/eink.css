@@ -1,0 +1,35 @@
+/* For e-readers: black on white, large targets, no motion, and only CSS that
+   decade-old browsers understand. No variables, grid or flexbox. */
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:#fff;color:#000;font:1.2em/1.5 Georgia,"Bookerly","Noto Serif",serif}
+*,*:before,*:after{-webkit-box-sizing:border-box;box-sizing:border-box}
+.wrap{max-width:42em;margin:0 auto;padding:0 1em}
+[hidden]{display:none!important}
+a{color:#000;text-decoration:underline}
+h1{font-size:1.6em;line-height:1.2;margin:.8em 0 .5em}h2{font-size:1.25em;margin:1.5em 0 .4em;border-bottom:2px solid #000}
+.skip{position:absolute;left:-999em}
+.top{border-bottom:3px solid #000;padding:.4em 0}
+.top a{display:inline-block;padding:.4em .9em .4em 0}.brand{font-weight:bold;text-decoration:none}.top .on{font-weight:bold;text-decoration:none}
+input,textarea,button,.button{font-family:inherit;font-size:1em;color:#000;background:#fff;border:2px solid #000;border-radius:0;padding:.5em .7em;-webkit-appearance:none}
+input[type=radio],input[type=checkbox]{-webkit-appearance:auto;width:1.2em;height:1.2em}
+textarea,.form input{width:100%}.form input[type=radio]{width:1.2em}
+button,.button{display:inline-block;font-weight:bold;text-decoration:none;margin:.3em .3em .3em 0}
+.search input{width:65%}
+.form label{display:block;margin:.8em 0}.form .radio{display:inline-block;margin:.3em 1em .3em 0}fieldset{border:0;padding:0;margin:0}
+.list{list-style:none;margin:0;padding:0}.item{padding:.6em 0;border-bottom:1px solid #000}.item p{margin:.2em 0}
+.meta,.hint{font-size:.9em}.cat{font-weight:bold;text-transform:capitalize}
+.tag{border:2px solid #000;padding:0 .35em;font-size:.8em;font-weight:bold;white-space:nowrap}
+.tag.source,.tag.outpost{background:#000;color:#fff}.tag.community{border-style:dashed}
+.prov{border:2px solid #000;border-left-width:12px;padding:.4em .8em;margin:0 0 1.2em;font-size:.95em}
+.prov.community{border-style:dashed;border-left-width:4px}.prov p{margin:.2em 0}
+.pinned{border:3px solid #000;padding:0 .8em;margin:1em 0}.pinned h2{margin-top:.6em}
+.fp{font-family:monospace;font-size:.8em;word-wrap:break-word}
+.legend dt{margin-top:.5em}.legend dd{margin:0}
+.prose{word-wrap:break-word}img,video{max-width:100%;height:auto}
+table{border-collapse:collapse;font-size:.9em}th,td{border:1px solid #000;padding:.3em;text-align:left;vertical-align:top}
+pre{white-space:pre-wrap;border:1px solid #000;padding:.5em;font-size:.85em}
+.error,.notice,.saved-copy{border:3px solid #000;padding:.5em .8em}
+.moderate form{display:inline-block}.reply{border-top:1px solid #000;padding:.4em 0}.downloads a,.filter a{margin-right:1em}.filter .on{font-weight:bold;text-decoration:none}
+footer{border-top:3px solid #000;margin-top:2em;padding:.5em 0 6em}footer a{margin-right:1em}
+.pager{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:2px solid #000}
+.pager button{width:50%;margin:0;border:0;padding:.7em 0}.pager button+button{border-left:2px solid #000}

@@ -1,0 +1,4 @@
+{{define "content"}}<div class="wrap read"><h1>Start another outpost</h1>
+<p>OpenOutpost is one file that runs without installing anything. Download the one for your computer, then run it.</p>
+{{if .Data}}<ul class="list">{{range .Data}}<li class="item"><a href="/kit/{{path .Name}}"><strong>{{.Name}}</strong></a><p class="meta">{{size .Size}}</p></li>{{end}}</ul>
+<p class="hint">After downloading, compare the file with SHA256SUMS if you can.</p>{{else}}<p>This outpost has no copies to share yet. An operator can add them by putting release files in the <code>kit</code> folder.</p>{{end}}</div>{{end}}

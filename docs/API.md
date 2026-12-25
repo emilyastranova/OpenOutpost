@@ -1,0 +1,72 @@
+# HTTP API, version 1
+
+For apps on devices that need their own software, such as a reMarkable or a jailbroken Kindle. The base address is `http://OUTPOST:8080/api/v1/`. Reading needs no key, and answers are JSON unless noted. Within version 1, fields may be added but not changed or removed.
+
+Errors have a matching HTTP status and look like `{"error": "add a title"}`.
+
+## Reading
+
+| Address | Returns |
+| --- | --- |
+| `GET status` | `name`, `version`, `api`, `time`, `cursor` |
+| `GET library` | `documents` and `archives` |
+| `GET docs/PATH` | A library page, or details of a file |
+| `GET articles/ARCHIVE/NS/PATH` | An archive article |
+| `GET search?q=WORDS&limit=20` | `results`. Each has an `api` address that fetches it. |
+| `GET posts?limit=50` | Board posts, newest first |
+| `GET posts/ID` | A post with `replies`, or a community page |
+| `GET pages` | Community pages |
+| `GET keys` | PGP public keys, and whether the operator has confirmed them |
+| `GET changes?since=CURSOR` | What is new. See below. |
+| `GET packs` | Sets of page addresses for offline copies |
+
+Files are at `/files/PATH`, and support range requests for resuming and seeking.
+
+### Choosing a format
+
+`docs`, `articles` and `posts/ID` accept `?format=`:
+
+- `json` (default): `title`, `html`, `text`, `provenance`, and `markdown` where it exists
+- `text`: plain text. The first line states the origin.
+- `html`: one page with no outside files
+
+For ready-made files, `/export?what=WHAT&format=FORMAT` takes a pack ID, `doc:PATH`, `post:ID` or `page:ID`, and `html`, `epub` or `txt`.
+
+## Provenance
+
+Everything readable has a `provenance` object. **Show it to the reader.**
+
+| Field | Meaning |
+| --- | --- |
+| `kind` | `source` (backup of something published elsewhere), `outpost` (added by the operator) or `community` |
+| `origin`, `retrieved`, `license` | For backups |
+| `integrity` | `verified`, `changed` or `checking`. Missing if no checksum was recorded. |
+| `author`, `endorsed` | For community items |
+| `signature` | `signed` (valid, but the key's owner is unconfirmed) or `vouched` (the operator confirmed the owner) |
+| `fingerprint` | The signing key |
+
+## Keeping a copy up to date
+
+1. Call `changes?since=0`. Store `items` by `id`, and keep `cursor`.
+2. Later, call `changes?since=CURSOR`. Replace items that appear again, and delete every ID in `removed`.
+
+## Posting
+
+```
+curl http://OUTPOST:8080/api/v1/posts -H 'Content-Type: application/json' \
+  -d '{"title": "Well is dry", "body": "Use the one by the school.", "author": "Sam", "category": "notice"}'
+```
+
+| Field | |
+| --- | --- |
+| `kind` | `post` (default), `reply` or `page` |
+| `title` | Needed for posts and pages, up to 140 characters |
+| `body` | Markdown, or a clearsigned PGP message. For signed posts and pages, the first signed line is the title. |
+| `author` | Optional |
+| `category` | Posts: `news`, `notice`, `need`, `offer` or `note` |
+| `parent` | Replies: the post's ID |
+| `replaces` | Pages: the ID of the page being edited |
+
+The answer is the new item, with status 201. If the status is 429, wait and try again.
+
+Before signing, register a key with `POST keys` and `{"public_key": "-----BEGIN PGP..."}`.

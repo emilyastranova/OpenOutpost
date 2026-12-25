@@ -1,0 +1,14 @@
+{{define "content"}}{{$d := .Data}}<div class="wrap">
+<h1>Library</h1>
+<form action="/search" class="search" role="search"><input type="search" name="q" aria-label="Search the library"><button>Search</button></form>
+<dl class="legend">
+<div><dt><span class="tag source">Backup</span></dt><dd>A copy of something published elsewhere, with its source named.</dd></div>
+<div><dt><span class="tag outpost">Outpost</span></dt><dd>Added by the operator of this outpost.</dd></div>
+<div><dt><span class="tag community">Community</span></dt><dd>Written by someone on this network. Judge it for yourself.</dd></div>
+</dl>
+{{if $d.Archives}}<section><h2>Archives</h2>{{template "archives" $d.Archives}}</section>{{end}}
+{{range $d.Shelves}}<section id="{{.Name}}"><h2>{{.Name}}</h2>{{template "docs" .Docs}}</section>{{end}}
+<section id="community"><h2>Community pages</h2>
+{{if $d.Community}}<ul class="list">{{range $d.Community}}<li class="item"><a href="{{.URL}}"><strong>{{.Title}}</strong></a><p class="meta">{{.Author}}, {{date .Time}} {{template "tag" .Prov}}</p></li>{{end}}</ul>{{else}}<p>Nobody has written one yet.</p>{{end}}
+<p><a class="button" href="/community/new">Write a page</a></p></section>
+</div>{{end}}

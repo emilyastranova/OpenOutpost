@@ -1,0 +1,6 @@
+/data/
+/dist/
+/toolchain/
+/openoutpost
+/openoutpost.exe
+*.tmp

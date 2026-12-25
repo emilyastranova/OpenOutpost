@@ -1,0 +1,10 @@
+{{define "content"}}{{$d := .Data}}<div class="wrap read">
+<h1>{{if $d.Replaces}}Edit page{{else}}Write a page{{end}}</h1>
+<p>Share something you know: a repair, a recipe, a map of local wells. It appears in the library straight away, marked as a community contribution.{{if $d.Replaces}} Earlier versions are kept.{{end}}</p>
+{{if $d.Error}}<p class="error" role="alert">Not saved: {{$d.Error}}.</p>{{end}}
+<form method="post" action="/community" class="form" data-outbox="page"><input type="hidden" name="replaces" value="{{$d.Replaces}}">
+<label>Title<input name="title" maxlength="140" value="{{$d.Title}}"></label>
+<label>Text<textarea name="body" rows="18" required>{{$d.Body}}</textarea></label>
+<p class="hint">Formatting: # heading, **bold**, - list item, [link text](address). If this could affect someone's safety, say how you know it.</p>
+{{template "author" $d.Author}}
+<button>Save page</button> <span data-outbox-status role="status"></span></form></div>{{end}}

@@ -1,0 +1,9 @@
+{{define "content"}}{{$d := .Data}}<div class="wrap">
+<h1>Search</h1>
+<form action="/search" class="search" role="search"><input type="search" name="q" value="{{$d.Q}}" aria-label="Search this outpost"><button>Search</button></form>
+{{if $d.Q}}{{if or $d.Hits $d.Plugins}}<ul class="list">
+{{range $d.Hits}}<li class="item"><a href="{{.URL}}"><strong>{{.Title}}</strong></a>{{if .Snippet}}<p>{{.Snippet}}</p>{{end}}<p class="meta">{{.In}} {{template "tag" .Prov}}</p></li>{{end}}
+{{range $d.Plugins}}<li class="item"><a href="{{.URL}}"><strong>{{.Title}}</strong></a>{{if .Snippet}}<p>{{.Snippet}}</p>{{end}}<p class="meta">{{.Plugin}}</p></li>{{end}}
+</ul>{{else}}<p>Nothing matches “{{$d.Q}}”. Try fewer or simpler words.</p>{{end}}
+<p class="hint">Archives are searched by how titles begin. Everything else is searched in full.</p>{{end}}
+</div>{{end}}

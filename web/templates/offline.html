@@ -1,0 +1,19 @@
+{{define "content"}}{{$d := .Data}}<div class="wrap read">
+<h1>Take it with you</h1>
+<p>Keep a copy, so you can read it when you are out of range.</p>
+<section><h2>Download a file</h2>
+<p>Works on any device. Pictures are left out to keep files small.</p>
+<table><thead><tr><th>Collection</th><th>Web page</th><th>E-book</th><th>Plain text</th></tr></thead><tbody>
+{{range $d.Packs}}<tr><td>{{.Title}}</td><td><a href="/export?what={{.ID}}&amp;format=html">.html</a></td><td><a href="/export?what={{.ID}}&amp;format=epub">.epub</a></td><td><a href="/export?what={{.ID}}&amp;format=txt">.txt</a></td></tr>{{end}}</tbody></table>
+<p class="hint">Single pages have download links at the bottom. Older Kindle browsers accept only the plain text file.</p></section>
+<section data-app hidden><h2>Keep it in this browser</h2>
+<p>Choose what to save. It updates whenever you visit, and this site opens from your saved copy when the outpost is out of range.</p>
+<div data-packs></div><p><button type="button" data-sync>Save and update</button> <span data-sync-status role="status"></span></p>
+<h3>Saved pages</h3><ul class="list" data-saved></ul></section>
+<section data-insecure hidden><h2>Install the app</h2>
+<p>Browsers only keep a site for offline use if it is secure. This outpost makes its own certificate, which your device has to accept once.</p>
+{{if $d.Secure}}<ol><li><a href="/outpost-ca.crt">Download the certificate</a>.</li>
+<li><strong>Android:</strong> open Settings, search for “CA certificate”, then choose the file.<br><strong>iPhone or iPad:</strong> open Settings, tap Profile Downloaded and install it. Then go to General, About, Certificate Trust Settings and turn it on.<br><strong>Computer:</strong> import it as an authority in your browser's certificate settings.</li>
+<li>Open <a href="{{$d.Secure}}">{{$d.Secure}}</a>.</li></ol>
+<p class="hint">The certificate is limited to this outpost's names and to private network addresses. It cannot vouch for sites on the Internet. Your device may still show a general warning. If you would rather not, use the downloads above.</p>{{else}}<p>The secure address is turned off on this outpost, so use the downloads above.</p>{{end}}</section>
+</div>{{end}}

@@ -1,0 +1,18 @@
+{{define "content"}}{{$a := .Data}}{{$v := .}}<article class="wrap read">
+<h1>{{$a.Title}}</h1>
+{{if $a.Notice}}<p class="notice">{{$a.Notice}} <a href="/community/{{$a.Root}}">Read the current version</a></p>{{end}}
+{{template "prov" $a.Prov}}
+{{with $a.Doc}}{{$f := path .Path}}
+{{if eq .Kind "video"}}<video controls preload="metadata" src="/files/{{$f}}"></video>
+{{else if eq .Kind "audio"}}<audio controls preload="metadata" src="/files/{{$f}}"></audio>
+{{else if eq .Kind "image"}}<img src="/files/{{$f}}" alt="{{.Title}}">{{end}}
+{{if ne .Kind "page"}}<p><a class="button" href="/files/{{$f}}">Open</a> <a class="button" href="/files/{{$f}}" download>Download, {{size .Size}}</a></p>{{end}}{{end}}
+<div class="prose">{{$a.HTML}}</div>
+<div class="after">
+{{if $a.Export}}<p><button type="button" data-save hidden>Save for offline</button> <span data-save-status role="status"></span></p>{{template "downloads" $a.Export}}{{end}}
+{{if $a.Original}}<p><a href="{{$a.Original}}" target="_blank" rel="noopener">Open the original layout</a></p>{{end}}
+{{with $a.Page}}<p><a class="button" href="/community/{{$a.Root}}/edit">Edit this page</a></p>
+{{if .Signed}}<p><a href="/signed/{{.ID}}">Signed original</a>, to check with your own copy of GnuPG</p>{{end}}
+{{if gt (len $a.Revs) 1}}<h2>Versions</h2><ul class="list">{{range $a.Revs}}<li class="item"><a href="/community/{{$a.Root}}?rev={{.ID}}">{{date .Time}}</a> by {{.Author}} {{template "tag" .Prov}}{{if .Hidden}} <span class="tag bad">Hidden</span>{{end}}</li>{{end}}</ul>{{end}}
+{{if $v.Operator}}{{template "moderate" args . $v.Here}}{{end}}{{end}}
+</div></article>{{end}}

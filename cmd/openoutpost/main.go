@@ -1,0 +1,277 @@
+// Command openoutpost runs an offline knowledge hub: a reference library, a
+// community board and a web interface, in one file with nothing to install.
+package main
+
+import (
+	"bufio"
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"io/fs"
+	"log"
+	"net"
+	"net/http"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"strings"
+	"syscall"
+	"time"
+
+	"openoutpost/internal/library"
+	"openoutpost/internal/plugins"
+	"openoutpost/internal/server"
+	"openoutpost/internal/zim"
+)
+
+var version = "dev"
+
+const usage = `OpenOutpost, an offline knowledge hub
+
+  openoutpost [serve]              start the outpost
+  openoutpost password             set the operator password
+  openoutpost source FILE URL      record where a library file came from
+  openoutpost check                check library files for damage or changes
+  openoutpost plugin NAME          create a new plugin to start from
+  openoutpost version
+
+Options (put them after the command):
+  -data DIR      where everything is kept (default "data")
+  -library DIR   reference files (default DATA/library)
+  -http ADDR     web address (default ":8080")
+  -https ADDR    secure web address, "" to turn off (default ":8443")
+  -name NAME     name of this outpost
+`
+
+func main() {
+	log.SetFlags(log.Ltime)
+	cmd, args := "serve", os.Args[1:]
+	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
+		cmd, args = args[0], args[1:]
+	}
+	fl := flag.NewFlagSet(cmd, flag.ExitOnError)
+	fl.Usage = func() { fmt.Fprint(os.Stderr, usage) }
+	data := fl.String("data", "data", "")
+	libDir := fl.String("library", "", "")
+	httpAddr := fl.String("http", ":8080", "")
+	httpsAddr := fl.String("https", ":8443", "")
+	name := fl.String("name", "", "")
+	fl.Parse(args)
+	if *libDir == "" {
+		*libDir = filepath.Join(*data, "library")
+	}
+
+	var err error
+	switch cmd {
+	case "serve":
+		err = serve(*data, *libDir, *httpAddr, *httpsAddr, *name)
+	case "password":
+		err = password(*data)
+	case "source":
+		if fl.NArg() != 2 {
+			err = errors.New("usage: openoutpost source FILE URL")
+		} else {
+			err = source(*libDir, fl.Arg(0), fl.Arg(1))
+		}
+	case "check":
+		err = check(*libDir)
+	case "plugin":
+		if fl.NArg() != 1 {
+			err = errors.New("usage: openoutpost plugin NAME")
+		} else if err = plugins.Scaffold(filepath.Join(*data, "plugins"), fl.Arg(0)); err == nil {
+			fmt.Printf("Created %s\nTurn it on from the operator page.\n", filepath.Join(*data, "plugins", fl.Arg(0)))
+		}
+	case "version":
+		fmt.Println(version)
+	case "help":
+		fmt.Print(usage)
+	default:
+		fmt.Fprint(os.Stderr, usage)
+		os.Exit(2)
+	}
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "openoutpost:", err)
+		os.Exit(1)
+	}
+}
+
+func serve(data, libDir, httpAddr, httpsAddr, name string) error {
+	dirs := []string{filepath.Join(data, "plugins")}
+	if exe, err := os.Executable(); err == nil {
+		dirs = append(dirs, filepath.Join(filepath.Dir(exe), "plugins")) // examples shipped alongside
+	}
+	port := ""
+	if httpsAddr != "" {
+		_, p, err := net.SplitHostPort(httpsAddr)
+		if err != nil {
+			return fmt.Errorf("-https: %w", err)
+		}
+		port = p
+	}
+	s, err := server.New(server.Options{DataDir: data, LibraryDir: libDir, PluginDirs: dirs, Name: name, Version: version, HTTPSPort: port})
+	if err != nil {
+		return err
+	}
+	defer s.Close()
+
+	h := s.Handler()
+	mk := func() *http.Server {
+		return &http.Server{Handler: h, ReadHeaderTimeout: 10 * time.Second, ReadTimeout: time.Minute, IdleTimeout: 2 * time.Minute, MaxHeaderBytes: 32 << 10,
+			// Browsers probe untrusted certificates constantly. Not worth logging.
+			ErrorLog: log.New(quiet{}, "", 0)}
+	}
+	fail := make(chan error, 2)
+	plain := mk()
+	l, err := net.Listen("tcp", httpAddr)
+	if err != nil {
+		return err
+	}
+	go func() { fail <- plain.Serve(l) }()
+	servers := []*http.Server{plain}
+	if httpsAddr != "" {
+		ca, err := s.Authority()
+		if err != nil {
+			return err
+		}
+		tl, err := net.Listen("tcp", httpsAddr)
+		if err != nil {
+			return err
+		}
+		sec := mk()
+		sec.TLSConfig = ca.TLS()
+		go func() { fail <- sec.ServeTLS(tl, "", "") }()
+		servers = append(servers, sec)
+	}
+
+	fmt.Println("OpenOutpost is running. Open one of these:")
+	_, p, _ := net.SplitHostPort(l.Addr().String())
+	fmt.Printf("  http://localhost:%s\n", p)
+	if host, _, _ := net.SplitHostPort(httpAddr); host == "" {
+		addrs, _ := net.InterfaceAddrs()
+		for _, a := range addrs {
+			if n, ok := a.(*net.IPNet); ok && n.IP.To4() != nil && !n.IP.IsLoopback() {
+				fmt.Printf("  http://%s:%s\n", n.IP, p)
+			}
+		}
+	}
+	if s.FirstPassword != "" {
+		fmt.Printf("\nOperator password (shown only once, write it down): %s\nChange it any time with: openoutpost password\n", s.FirstPassword)
+	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	select {
+	case err := <-fail:
+		return err
+	case <-ctx.Done():
+	}
+	end, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	for _, x := range servers {
+		x.Shutdown(end)
+	}
+	return nil
+}
+
+type quiet struct{}
+
+func (quiet) Write(b []byte) (int, error) {
+	if !strings.Contains(string(b), "TLS handshake error") {
+		log.Print(strings.TrimSpace(string(b)))
+	}
+	return len(b), nil
+}
+
+func password(data string) error {
+	fmt.Print("New operator password (it will be visible as you type): ")
+	line, err := bufio.NewReader(os.Stdin).ReadString('\n')
+	if err != nil && line == "" {
+		return err
+	}
+	if err := server.SetPassword(data, strings.TrimSpace(line)); err != nil {
+		return err
+	}
+	fmt.Println("Saved. Restart the outpost for it to take effect.")
+	return nil
+}
+
+// source records a file's origin and checksum in sources.json.
+func source(dir, file, origin string) error {
+	abs, err := filepath.Abs(file)
+	if err != nil {
+		return err
+	}
+	root, err := filepath.Abs(dir)
+	if err != nil {
+		return err
+	}
+	rel, err := filepath.Rel(root, abs)
+	if err != nil || strings.HasPrefix(rel, "..") {
+		return fmt.Errorf("%s is not inside the library folder %s", file, dir)
+	}
+	sum, err := library.HashFile(abs)
+	if err != nil {
+		return err
+	}
+	m, err := library.ReadSources(dir)
+	if err != nil {
+		return err
+	}
+	rel = filepath.ToSlash(rel)
+	i := m[rel]
+	i.Origin, i.SHA256, i.Retrieved = origin, sum, time.Now().Format("2006-01-02")
+	m[rel] = i
+	if err := library.WriteSources(dir, m); err != nil {
+		return err
+	}
+	fmt.Printf("Recorded %s\n  from   %s\n  sha256 %s\n", rel, origin, sum)
+	return nil
+}
+
+func check(dir string) error {
+	m, err := library.ReadSources(dir)
+	if err != nil {
+		return err
+	}
+	bad := 0
+	err = filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		rel, _ := filepath.Rel(dir, p)
+		rel = filepath.ToSlash(rel)
+		if want := m[rel].SHA256; want != "" {
+			sum, err := library.HashFile(p)
+			switch {
+			case err != nil:
+				fmt.Printf("ERROR    %s: %v\n", rel, err)
+				bad++
+			case !strings.EqualFold(sum, want):
+				fmt.Printf("CHANGED  %s\n", rel)
+				bad++
+			default:
+				fmt.Printf("ok       %s\n", rel)
+			}
+			return nil
+		}
+		if strings.EqualFold(filepath.Ext(p), ".zim") {
+			a, err := zim.Open(p)
+			if err == nil {
+				err = a.Check()
+				a.Close()
+			}
+			if err != nil {
+				fmt.Printf("DAMAGED  %s: %v\n", rel, err)
+				bad++
+			} else {
+				fmt.Printf("ok       %s (built-in checksum only)\n", rel)
+			}
+		}
+		return nil
+	})
+	if err == nil && bad > 0 {
+		err = fmt.Errorf("%d file(s) need attention", bad)
+	}
+	return err
+}

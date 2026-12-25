@@ -1,0 +1,41 @@
+/* Serves saved pages when the outpost is out of range. Pages are only stored
+   when someone asks for them, so nothing private is kept by accident. */
+var SHELL = "shell-__VERSION__", V = "?v=__VERSION__";
+var FILES = ["/static/style.css" + V, "/static/eink.css" + V, "/static/app.js" + V, "/static/icon.svg", "/static/icon-192.png", "/manifest.webmanifest"];
+
+self.addEventListener("install", function (e) {
+  e.waitUntil(caches.open(SHELL).then(function (c) {
+    return Promise.all([c.addAll(FILES), fetch("/offline", { credentials: "omit" }).then(function (r) { return c.put("/offline", r); })]);
+  }).then(function () { return self.skipWaiting(); }));
+});
+
+self.addEventListener("activate", function (e) {
+  e.waitUntil(caches.keys().then(function (ks) {
+    return Promise.all(ks.map(function (k) { if (k !== SHELL && k !== "saved") return caches.delete(k); }));
+  }).then(function () { return self.clients.claim(); }));
+});
+
+self.addEventListener("fetch", function (e) {
+  var r = e.request, u = new URL(r.url);
+  if (r.method !== "GET" || u.origin !== location.origin || u.pathname.indexOf("/api/") === 0 || r.headers.has("range")) return;
+  if (u.pathname.indexOf("/static/") === 0) {
+    // Pages saved before an update ask for older versions of these files.
+    e.respondWith(caches.match(r).then(function (hit) {
+      return hit || fetch(r).catch(function () { return caches.match(r, { ignoreSearch: true }); }).then(function (x) { return x || Response.error(); });
+    }));
+    return;
+  }
+  e.respondWith(caches.match(r, { ignoreVary: true }).then(function (hit) {
+    var net = fetch(r);
+    if (!hit) {
+      return net.catch(function () {
+        return r.mode === "navigate" ? caches.match("/offline").then(function (x) { return x || Response.error(); }) : Response.error();
+      });
+    }
+    // At the edge of range requests hang, so do not wait long for a page we have.
+    return Promise.race([
+      net.catch(function () { return hit; }),
+      new Promise(function (ok) { setTimeout(function () { ok(hit); }, 4000); })
+    ]);
+  }));
+});

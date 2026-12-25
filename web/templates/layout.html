@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en"{{if .Eink}} class="eink"{{end}}>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{if .Title}}{{.Title}} – {{end}}{{.Site}}</title>
+<meta name="theme-color" content="#17342b">
+<link rel="stylesheet" href="/static/{{if .Eink}}eink{{else}}style{{end}}.css?v={{.V}}" data-v="{{.V}}">
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/static/icon-192.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<script src="/static/app.js?v={{.V}}" defer></script>
+</head>
+<body data-rendered="{{.Rendered}}">
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+<a class="brand" href="/"><span class="mark" aria-hidden="true"></span>{{.Site}}</a>
+<nav aria-label="Main">
+<a href="/library"{{if eq .Section "library"}} class="on"{{end}}>Library</a>
+<a href="/board"{{if eq .Section "board"}} class="on"{{end}}>Board</a>
+<a href="/offline"{{if eq .Section "offline"}} class="on"{{end}}>Take it with you</a>
+{{range .Nav}}<a href="{{.URL}}">{{.Title}}</a>
+{{end}}{{if .Operator}}<a href="/operator"{{if eq .Section "operator"}} class="on"{{end}}>Operator</a>{{end}}
+</nav>
+</div></header>
+<p class="saved-copy" data-saved-copy hidden></p>
+<main id="main">
+{{template "content" .}}
+</main>
+<footer><div class="wrap">
+<form method="post" action="/view"><input type="hidden" name="back" value="{{.Here}}">
+{{if .Eink}}<button name="view" value="standard">Switch to the standard view</button>{{else}}<button name="view" value="eink">Switch to the e-ink view</button>{{end}}</form>
+<p><a href="/keys">Signing keys</a> <a href="/kit">Start another outpost</a> <a href="/operator">Operator</a></p>
+</div></footer>
+{{if .Eink}}<div class="pager" data-pager hidden><button type="button" data-turn="-1">Previous screen</button><button type="button" data-turn="1">Next screen</button></div>{{end}}
+</body>
+</html>
+
+{{define "tag"}}{{if eq .Kind "source"}}<span class="tag source">Backup</span>{{else if eq .Kind "outpost"}}<span class="tag outpost">Outpost</span>{{else}}<span class="tag community">Community</span>{{if .Endorsed}} <span class="tag endorsed">Endorsed</span>{{end}}{{if .Signature}} <span class="tag signed">{{if eq .Signature "vouched"}}Signed, verified{{else}}Signed{{end}}</span>{{end}}{{end}}{{if eq .Integrity "changed"}} <span class="tag bad">Changed</span>{{end}}{{end}}
+
+{{define "prov"}}<aside class="prov {{.Kind}}" aria-label="Where this came from">
+{{if eq .Kind "source"}}<p><strong>Backup copy</strong>{{if .Origin}} of {{if isURL .Origin}}<a href="{{.Origin}}">{{origin .Origin}}</a>{{else}}{{.Origin}}{{end}}{{end}}{{if .Retrieved}}, saved {{.Retrieved}}{{end}}.
+{{if eq .Integrity "verified"}}Matches the checksum recorded when it was saved.{{else if eq .Integrity "checking"}}Checking it against its recorded checksum.{{else if eq .Integrity "changed"}}<strong class="warn">This file has changed since it was saved. Do not rely on it until an operator has checked it.</strong>{{else}}No checksum was recorded for it.{{end}}</p>
+{{else if eq .Kind "outpost"}}<p><strong>Added by the operator.</strong> No outside source is recorded.{{if eq .Integrity "changed"}} <strong class="warn">This file has changed since its checksum was recorded.</strong>{{end}}</p>
+{{else}}<p><strong>Community contribution</strong> by {{.Author}}. {{if .Endorsed}}The operator has endorsed it.{{else}}The operator has not checked it.{{end}}
+{{if eq .Signature "vouched"}}It is signed, and the operator has confirmed who holds the key.{{else if eq .Signature "signed"}}It is signed, but nobody here has confirmed who holds the key.{{end}}</p>{{if .Fingerprint}}<p class="fp">Key {{.Fingerprint}}</p>{{end}}{{end}}
+{{if .License}}<p>License: {{.License}}</p>{{end}}</aside>{{end}}
+
+{{define "row"}}<li class="item{{if .Hidden}} hidden-item{{end}}"><a href="{{.URL}}"><strong>{{.Title}}</strong></a>
+<p class="meta"><span class="cat">{{.Label}}</span> {{.Author}}, {{date .Time}}{{if .Replies}}, {{count .Replies "reply" "replies"}}{{end}} {{template "tag" .Prov}}{{if .Hidden}} <span class="tag bad">Hidden</span>{{end}}</p></li>{{end}}
+
+{{define "docs"}}<ul class="list">{{range .}}<li class="item"><a href="/library/{{path .Path}}"><strong>{{.Title}}</strong></a>
+<p class="meta">{{if ne .Kind "page"}}<span class="cat">{{.Kind}}</span> {{size .Size}} {{end}}{{template "tag" .Prov}}</p></li>{{end}}</ul>{{end}}
+
+{{define "archives"}}<ul class="list">{{range .}}<li class="item"><a href="/read/{{.Name}}/"><strong>{{.Title}}</strong></a>
+{{if .Summary}}<p>{{.Summary}}</p>{{end}}<p class="meta">{{count .Articles "title" "titles"}}, {{size .Size}} {{template "tag" .Prov}}</p></li>{{end}}</ul>{{end}}
+
+{{define "downloads"}}<p class="downloads">Download: <a href="/export?what={{.}}&amp;format=html">Web page</a> <a href="/export?what={{.}}&amp;format=epub">E-book</a> <a href="/export?what={{.}}&amp;format=txt">Plain text</a></p>{{end}}
+
+{{define "act"}}<form method="post" action="/operator/moderate"><input type="hidden" name="target" value="{{index . 0}}"><input type="hidden" name="back" value="{{index . 3}}"><button name="action" value="{{index . 1}}">{{index . 2}}</button></form>{{end}}
+
+{{define "moderate"}}{{$p := index . 0}}{{$here := index . 1}}<div class="moderate" aria-label="Operator tools">
+{{if eq $p.Kind "post"}}{{if $p.Pinned}}{{template "act" args $p.ID "unpin" "Unpin" $here}}{{else}}{{template "act" args $p.ID "pin" "Pin to top" $here}}{{end}}{{end}}
+{{if $p.Endorsed}}{{template "act" args $p.ID "unendorse" "Withdraw endorsement" $here}}{{else}}{{template "act" args $p.ID "endorse" "Endorse" $here}}{{end}}
+{{if $p.Hidden}}{{template "act" args $p.ID "unhide" "Show again" $here}}{{else}}{{template "act" args $p.ID "hide" "Hide" $here}}{{end}}
+{{template "act" args $p.ID "remove" "Remove for good" $here}}</div>{{end}}
+
+{{define "author"}}<label>Your name <span class="hint">optional</span><input name="author" maxlength="60" value="{{.}}" autocomplete="nickname" data-remember="author"></label>{{end}}

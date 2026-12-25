@@ -1,0 +1,418 @@
+package server
+
+import (
+	"errors"
+	"html/template"
+	"net/http"
+	"strings"
+	"unicode/utf8"
+
+	"openoutpost/internal/clean"
+	"openoutpost/internal/library"
+	"openoutpost/internal/pgp"
+	"openoutpost/internal/store"
+)
+
+const tooFast = "This device has sent a lot in the last minute. Wait a moment, then try again. Go back to keep what you wrote."
+
+// Categories for board posts, in display order.
+var Categories = []struct{ ID, Name string }{
+	{"news", "News"}, {"notice", "Notice"}, {"need", "Need"}, {"offer", "Offer"}, {"note", "Note"},
+}
+
+func categoryName(id string) string {
+	for _, c := range Categories {
+		if c.ID == id {
+			return c.Name
+		}
+	}
+	return "Note"
+}
+
+// post is a contribution ready to show: a board post, reply or page revision.
+type post struct {
+	store.Item
+	URL     string
+	Label   string // category name
+	Prov    library.Provenance
+	Replies int
+}
+
+func (p post) content() clean.Result { return clean.HTML(library.Markdown(p.Body), nil) }
+func (p post) HTML() template.HTML   { return template.HTML(p.content().HTML) }
+func (p post) Text() string          { return p.content().Text }
+
+func (s *Server) present(it store.Item) post {
+	p := post{Item: it, URL: "/board/" + it.ID, Label: categoryName(it.Category)}
+	switch {
+	case it.Kind == store.Page:
+		p.URL = "/community/" + rootOf(it.Record)
+	case it.Kind == store.Reply:
+		p.URL = "/board/" + it.Parent + "#" + it.ID
+	}
+	p.Prov = library.Provenance{Kind: library.Community, Author: it.Author, Endorsed: it.Endorsed}
+	if it.Fingerprint != "" {
+		p.Prov.Signature, p.Prov.Fingerprint = "signed", it.Fingerprint
+		if k, ok := s.key(it.Fingerprint); ok && k.Endorsed {
+			p.Prov.Signature = "vouched"
+		}
+	}
+	return p
+}
+
+func (s *Server) presentAll(items []store.Item) []post {
+	out := make([]post, len(items))
+	for i, it := range items {
+		out[i] = s.present(it)
+	}
+	return out
+}
+
+// posts lists board posts, newest first.
+func (s *Server) posts(hidden bool) []post {
+	replies := map[string]int{}
+	for _, r := range s.db.List(func(i store.Item) bool { return i.Kind == store.Reply && !i.Hidden }) {
+		replies[r.Parent]++
+	}
+	out := s.presentAll(s.db.List(func(i store.Item) bool { return i.Kind == store.Post && (hidden || !i.Hidden) }))
+	for i := range out {
+		out[i].Replies = replies[out[i].ID]
+	}
+	return out
+}
+
+func rootOf(r store.Record) string {
+	if r.Replaces != "" {
+		return r.Replaces
+	}
+	return r.ID
+}
+
+// communityPages lists the current revision of each community page.
+func (s *Server) communityPages() []post {
+	seen := map[string]bool{}
+	return s.presentAll(s.db.List(func(i store.Item) bool {
+		if i.Kind != store.Page || i.Hidden || seen[rootOf(i.Record)] {
+			return false
+		}
+		seen[rootOf(i.Record)] = true
+		return true
+	}))
+}
+
+func (s *Server) revisions(root string, hidden bool) []post {
+	return s.presentAll(s.db.List(func(i store.Item) bool {
+		return i.Kind == store.Page && rootOf(i.Record) == root && (hidden || !i.Hidden)
+	}))
+}
+
+func (s *Server) key(fingerprint string) (store.Item, bool) {
+	l := s.db.List(func(i store.Item) bool { return i.Kind == store.Key && i.Fingerprint == fingerprint })
+	if len(l) == 0 {
+		return store.Item{}, false
+	}
+	return l[0], true
+}
+
+func (s *Server) allKeys() []store.Item {
+	return s.db.List(func(i store.Item) bool { return i.Kind == store.Key && !i.Hidden })
+}
+
+// contribute validates and stores a contribution. The web forms, the API and
+// plugins all go through it.
+func (s *Server) contribute(r store.Record) (store.Record, error) {
+	in := store.Record{
+		Kind: r.Kind, Title: strings.Join(strings.Fields(r.Title), " "), Category: r.Category,
+		Body: strings.TrimSpace(strings.ReplaceAll(r.Body, "\r\n", "\n")), Parent: r.Parent, Replaces: r.Replaces,
+		Author: strings.Join(strings.Fields(r.Author), " "),
+	}
+	if !utf8.ValidString(in.Title + in.Body + in.Author) {
+		return in, errors.New("the text contains characters that could not be read")
+	}
+	switch in.Kind {
+	case store.Post, store.Page:
+		in.Parent = ""
+	case store.Reply:
+		if p, ok := s.db.Get(in.Parent); !ok || p.Kind != store.Post || p.Hidden {
+			return in, errors.New("the post you are replying to is no longer here")
+		}
+		in.Title, in.Category = "", ""
+	default:
+		return in, errors.New("kind must be post, reply or page")
+	}
+	if in.Kind != store.Page {
+		in.Replaces = ""
+	} else if in.Replaces != "" {
+		old, ok := s.db.Get(in.Replaces)
+		if !ok || old.Kind != store.Page {
+			return in, errors.New("the page you are editing is no longer here")
+		}
+		in.Replaces = rootOf(old.Record)
+	}
+	if in.Kind == store.Post {
+		known := false
+		for _, c := range Categories {
+			known = known || c.ID == in.Category
+		}
+		if !known {
+			in.Category = "note"
+		}
+	} else {
+		in.Category = ""
+	}
+
+	if pgp.IsSigned(in.Body) {
+		var keys []string
+		for _, k := range s.allKeys() {
+			keys = append(keys, k.PublicKey)
+		}
+		sig, err := pgp.Verify(in.Body, keys)
+		if err != nil {
+			return in, err
+		}
+		k, ok := s.key(sig.Fingerprint)
+		if !ok {
+			return in, pgp.ErrUnknownKey
+		}
+		in.Signed, in.Fingerprint, in.SignedAt, in.Author = in.Body, sig.Fingerprint, sig.Time.Unix(), k.Author
+		in.Body = strings.TrimSpace(strings.ReplaceAll(sig.Text, "\r\n", "\n"))
+		if in.Kind != store.Reply {
+			// The title must come from the signed text, or anyone could put a
+			// misleading title on someone else's signed words.
+			first, rest, _ := strings.Cut(in.Body, "\n")
+			in.Title, in.Body = strings.TrimSpace(strings.TrimLeft(first, "# ")), strings.TrimSpace(rest)
+		}
+		again := s.db.List(func(i store.Item) bool {
+			return i.Fingerprint == in.Fingerprint && i.SignedAt == in.SignedAt && i.Kind != store.Key && i.Title+i.Body == in.Title+in.Body
+		})
+		if len(again) > 0 {
+			return in, errors.New("this signed message has already been posted")
+		}
+	} else {
+		for _, k := range s.allKeys() {
+			if k.Endorsed && strings.EqualFold(k.Author, in.Author) {
+				return in, errors.New("that name belongs to a verified key. Sign the message, or use a different name")
+			}
+		}
+	}
+	if in.Author == "" {
+		in.Author = "Anonymous"
+	}
+	switch {
+	case in.Kind != store.Reply && in.Title == "":
+		return in, errors.New("add a title")
+	case in.Body == "" && in.Kind != store.Post:
+		return in, errors.New("write something first")
+	case utf8.RuneCountInString(in.Title) > 140:
+		return in, errors.New("keep the title under 140 characters")
+	case utf8.RuneCountInString(in.Author) > 60:
+		return in, errors.New("keep the name under 60 characters")
+	case len(in.Body) > 100<<10:
+		return in, errors.New("that is too long. Split it into parts under 100 KB")
+	}
+	out, err := s.db.Add(in)
+	if err == nil && in.Kind == store.Post && !strings.HasSuffix(in.Author, "(plugin)") {
+		p := s.present(store.Item{Record: out})
+		s.plug.Emit("post.created", map[string]any{"id": p.ID, "title": p.Title, "text": p.Text(), "author": p.Author, "category": p.Category, "url": p.URL})
+	}
+	return out, err
+}
+
+func (s *Server) mayPost(w http.ResponseWriter, r *http.Request) bool {
+	if s.limit.allow("post "+clientIP(r), 10, 6) {
+		return true
+	}
+	s.message(w, r, http.StatusTooManyRequests, "Slow down a little", tooFast)
+	return false
+}
+
+// draft carries a rejected form back so nothing typed is lost.
+type draft struct {
+	Error, Title, Body, Author, Category, Replaces string
+}
+
+func draftFrom(r *http.Request) draft {
+	return draft{Title: r.FormValue("title"), Body: r.FormValue("body"), Author: r.FormValue("author"), Category: r.FormValue("category"), Replaces: r.FormValue("replaces")}
+}
+
+func (d draft) record(kind string) store.Record {
+	return store.Record{Kind: kind, Title: d.Title, Body: d.Body, Author: d.Author, Category: d.Category, Replaces: d.Replaces}
+}
+
+func (s *Server) boardData(r *http.Request, d draft) map[string]any {
+	all := s.posts(s.isOperator(r))
+	cat := r.URL.Query().Get("category")
+	var pinned, rest []post
+	for _, p := range all {
+		if cat != "" && p.Category != cat {
+			continue
+		}
+		if p.Pinned {
+			pinned = append(pinned, p)
+		} else {
+			rest = append(rest, p)
+		}
+	}
+	return map[string]any{"Pinned": pinned, "Posts": rest, "Categories": Categories, "Category": cat, "Draft": d}
+}
+
+func (s *Server) board(w http.ResponseWriter, r *http.Request) {
+	s.render(w, r, 200, "board", "Board", "board", s.boardData(r, draft{Category: "note"}))
+}
+
+func (s *Server) boardCreate(w http.ResponseWriter, r *http.Request) {
+	if !s.mayPost(w, r) {
+		return
+	}
+	d := draftFrom(r)
+	rec, err := s.contribute(d.record(store.Post))
+	if err != nil {
+		d.Error = err.Error()
+		s.render(w, r, 400, "board", "Board", "board", s.boardData(r, d))
+		return
+	}
+	http.Redirect(w, r, "/board/"+rec.ID, http.StatusSeeOther)
+}
+
+func (s *Server) showPost(w http.ResponseWriter, r *http.Request, status int, d draft) {
+	op := s.isOperator(r)
+	it, ok := s.db.Get(r.PathValue("id"))
+	if !ok || it.Kind != store.Post || (it.Hidden && !op) {
+		s.notFound(w, r)
+		return
+	}
+	replies := s.presentAll(s.db.List(func(i store.Item) bool {
+		return i.Kind == store.Reply && i.Parent == it.ID && (op || !i.Hidden)
+	}))
+	for i, j := 0, len(replies)-1; i < j; i, j = i+1, j-1 {
+		replies[i], replies[j] = replies[j], replies[i]
+	}
+	s.render(w, r, status, "post", it.Title, "board", map[string]any{"Post": s.present(it), "Replies": replies, "Draft": d})
+}
+
+func (s *Server) boardPost(w http.ResponseWriter, r *http.Request) { s.showPost(w, r, 200, draft{}) }
+
+func (s *Server) boardReply(w http.ResponseWriter, r *http.Request) {
+	if !s.mayPost(w, r) {
+		return
+	}
+	d := draftFrom(r)
+	rec := d.record(store.Reply)
+	rec.Parent = r.PathValue("id")
+	rec, err := s.contribute(rec)
+	if err != nil {
+		d.Error = err.Error()
+		s.showPost(w, r, 400, d)
+		return
+	}
+	http.Redirect(w, r, "/board/"+rec.Parent+"#"+rec.ID, http.StatusSeeOther)
+}
+
+func (s *Server) communityPage(w http.ResponseWriter, r *http.Request) {
+	root := r.PathValue("id")
+	revs := s.revisions(root, s.isOperator(r))
+	if len(revs) == 0 {
+		s.notFound(w, r)
+		return
+	}
+	cur := revs[0]
+	for _, p := range revs { // operators see hidden revisions, but not first
+		if !p.Hidden {
+			cur = p
+			break
+		}
+	}
+	latest := cur.ID
+	if want := r.URL.Query().Get("rev"); want != "" {
+		found := false
+		for _, p := range revs {
+			if p.ID == want {
+				cur, found = p, true
+			}
+		}
+		if !found {
+			s.notFound(w, r)
+			return
+		}
+	}
+	a := article{Title: cur.Title, HTML: cur.HTML(), Prov: cur.Prov, Page: &cur, Revs: revs, Root: root, Export: "page:" + cur.ID}
+	if cur.ID != latest {
+		a.Notice = "You are reading an earlier version of this page."
+	}
+	s.render(w, r, 200, "article", cur.Title, "library", a)
+}
+
+func (s *Server) communityEdit(w http.ResponseWriter, r *http.Request) {
+	d := draft{}
+	title := "Write a page"
+	if id := r.PathValue("id"); id != "" {
+		revs := s.revisions(id, false)
+		if len(revs) == 0 {
+			s.notFound(w, r)
+			return
+		}
+		d.Title, d.Body, d.Replaces = revs[0].Title, revs[0].Body, id
+		title = "Edit " + d.Title
+	}
+	s.render(w, r, 200, "edit", title, "library", d)
+}
+
+func (s *Server) communitySave(w http.ResponseWriter, r *http.Request) {
+	if !s.mayPost(w, r) {
+		return
+	}
+	d := draftFrom(r)
+	rec, err := s.contribute(d.record(store.Page))
+	if err != nil {
+		d.Error = err.Error()
+		s.render(w, r, 400, "edit", "Write a page", "library", d)
+		return
+	}
+	http.Redirect(w, r, "/community/"+rootOf(rec), http.StatusSeeOther)
+}
+
+// signedOriginal returns the exact signed text so anyone can check it with
+// their own copy of GnuPG instead of trusting this outpost.
+func (s *Server) signedOriginal(w http.ResponseWriter, r *http.Request) {
+	it, ok := s.db.Get(r.PathValue("id"))
+	if !ok || (it.Hidden && !s.isOperator(r)) || (it.Signed == "" && it.PublicKey == "") {
+		s.notFound(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.Write([]byte(it.Signed + it.PublicKey))
+}
+
+func (s *Server) keys(w http.ResponseWriter, r *http.Request) {
+	s.render(w, r, 200, "keys", "Signing keys", "", map[string]any{"Keys": s.allKeys(), "Error": "", "Key": ""})
+}
+
+func (s *Server) addKey(text string) (store.Record, error) {
+	k, err := pgp.ParseKey(text)
+	if err != nil {
+		return store.Record{}, err
+	}
+	if len(k.Armored) > 64<<10 {
+		return store.Record{}, errors.New("that key is too large. Export it with: gpg --armor --export-options export-minimal --export YOUR_NAME")
+	}
+	if old, ok := s.key(k.Fingerprint); ok {
+		return old.Record, nil
+	}
+	name := []rune(strings.Join(strings.Fields(k.Name), " "))
+	return s.db.Add(store.Record{Kind: store.Key, Author: string(name[:min(len(name), 60)]), Fingerprint: k.Fingerprint, PublicKey: k.Armored})
+}
+
+func (s *Server) keyAdd(w http.ResponseWriter, r *http.Request) {
+	if !s.mayPost(w, r) {
+		return
+	}
+	if _, err := s.addKey(r.FormValue("key")); err != nil {
+		text := r.FormValue("key")
+		if errors.Is(err, pgp.ErrPrivateKey) {
+			text = ""
+		}
+		s.render(w, r, 400, "keys", "Signing keys", "", map[string]any{"Keys": s.allKeys(), "Error": err.Error(), "Key": text})
+		return
+	}
+	http.Redirect(w, r, "/keys", http.StatusSeeOther)
+}

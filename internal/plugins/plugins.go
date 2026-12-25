@@ -1,0 +1,600 @@
+// Package plugins runs JavaScript plugins inside the server.
+//
+// A plugin is a folder holding plugin.json and main.js. Its code sees only
+// the "outpost" object, and only the parts its manifest asks for and the
+// operator agreed to. It has no file, network or process access. Calls are
+// time-limited, but memory is not, so plugins should still come from someone
+// the operator trusts. docs/PLUGINS.md is the authoring guide.
+package plugins
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log"
+	"net/url"
+	"os"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+
+	"openoutpost/internal/clean"
+	"openoutpost/internal/library"
+	"openoutpost/internal/store"
+
+	"github.com/dop251/goja"
+)
+
+const (
+	APIVersion = 1
+	callLimit  = 3 * time.Second
+	maxStorage = 1 << 20
+)
+
+// Permissions a manifest can request, in the words shown to the operator.
+var Permissions = map[string]string{
+	"storage":         "Keep its own data on this outpost",
+	"board.read":      "Read the board",
+	"board.write":     "Post to the board",
+	"library.search":  "Search the library",
+	"search.provide":  "Add its own results to search",
+	"browser.scripts": "Run its own scripts in visitors' browsers, which gives it full control of the pages they see",
+}
+
+type Manifest struct {
+	ID          string   `json:"id"`
+	Name        string   `json:"name"`
+	Version     string   `json:"version"`
+	Description string   `json:"description"`
+	API         int      `json:"api"`
+	Permissions []string `json:"permissions"`
+}
+
+// Host is what the server offers to plugins.
+type Host interface {
+	PluginPosts(limit int) []map[string]any
+	PluginCreatePost(plugin, title, body, category string) (string, error)
+	PluginSearch(q string, limit int) []map[string]any
+}
+
+type Page struct {
+	Path, Title string
+	Nav         bool
+}
+
+type Plugin struct {
+	Manifest
+	Dir     string
+	Enabled bool
+	Error   string
+
+	run *instance
+}
+
+func (p Plugin) Can(perm string) bool {
+	for _, x := range p.Permissions {
+		if x == perm {
+			return true
+		}
+	}
+	return false
+}
+
+func (p Plugin) PermissionText() []string {
+	var out []string
+	for _, x := range p.Permissions {
+		out = append(out, Permissions[x])
+	}
+	return out
+}
+
+type Manager struct {
+	dirs    []string
+	dataDir string
+	host    Host
+
+	mu   sync.RWMutex
+	list []*Plugin
+}
+
+func New(dirs []string, dataDir string, host Host) *Manager {
+	return &Manager{dirs: dirs, dataDir: dataDir, host: host}
+}
+
+var validID = regexp.MustCompile(`^[a-z][a-z0-9-]{1,31}$`)
+
+func readManifest(dir string) (Manifest, error) {
+	var m Manifest
+	b, err := os.ReadFile(filepath.Join(dir, "plugin.json"))
+	if err != nil {
+		return m, err
+	}
+	if err := json.Unmarshal(b, &m); err != nil {
+		return m, fmt.Errorf("plugin.json: %w", err)
+	}
+	if m.Name == "" {
+		m.Name = m.ID
+	}
+	if !validID.MatchString(m.ID) || m.ID != filepath.Base(dir) {
+		return m, errors.New("plugin.json: id must match the folder name and use only a-z, 0-9 and -")
+	}
+	if m.API != APIVersion {
+		return m, fmt.Errorf("needs plugin API %d, this outpost has %d", m.API, APIVersion)
+	}
+	for _, p := range m.Permissions {
+		if Permissions[p] == "" {
+			return m, fmt.Errorf("plugin.json: unknown permission %q", p)
+		}
+	}
+	return m, nil
+}
+
+// Load finds plugins and starts those in enabled.
+func (m *Manager) Load(enabled map[string]bool) {
+	var list []*Plugin
+	seen := map[string]bool{}
+	for _, dir := range m.dirs {
+		entries, _ := os.ReadDir(dir)
+		for _, e := range entries {
+			pdir := filepath.Join(dir, e.Name())
+			if _, err := os.Stat(filepath.Join(pdir, "plugin.json")); err != nil || seen[e.Name()] {
+				continue
+			}
+			seen[e.Name()] = true
+			man, err := readManifest(pdir)
+			p := &Plugin{Manifest: man, Dir: pdir}
+			if err != nil {
+				p.ID, p.Name, p.Error = e.Name(), e.Name(), err.Error()
+			} else if enabled[p.ID] {
+				p.Enabled = true
+				if p.run, err = m.start(p); err != nil {
+					p.Error = err.Error()
+					log.Printf("plugin %s: %v", p.ID, err)
+				}
+			}
+			list = append(list, p)
+		}
+	}
+	sort.Slice(list, func(i, j int) bool { return list[i].Name < list[j].Name })
+	m.mu.Lock()
+	m.list = list
+	m.mu.Unlock()
+}
+
+func (m *Manager) List() []*Plugin {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return m.list
+}
+
+func (m *Manager) Get(id string) *Plugin {
+	for _, p := range m.List() {
+		if p.ID == id && p.run != nil {
+			return p
+		}
+	}
+	return nil
+}
+
+// NavLink is a plugin page shown in the site menu.
+type NavLink struct{ Title, URL string }
+
+func (m *Manager) Nav() []NavLink {
+	var out []NavLink
+	for _, p := range m.List() {
+		if p.run == nil {
+			continue
+		}
+		for _, pg := range p.run.pages {
+			if pg.Nav {
+				out = append(out, NavLink{pg.Title, "/x/" + p.ID + pg.Path})
+			}
+		}
+	}
+	return out
+}
+
+type Result struct {
+	Title   string `json:"title"`
+	URL     string `json:"url"`
+	Snippet string `json:"snippet"`
+	Plugin  string `json:"plugin"`
+}
+
+// Search collects results from plugins that provide them.
+func (m *Manager) Search(q string) []Result {
+	var out []Result
+	for _, p := range m.List() {
+		if p.run == nil || p.run.search == nil {
+			continue
+		}
+		v, err := p.run.call(p.run.search, q)
+		if err != nil {
+			log.Printf("plugin %s: search: %v", p.ID, err)
+			continue
+		}
+		items, _ := v.([]any)
+		for i, it := range items {
+			o, _ := it.(map[string]any)
+			if o == nil || i >= 10 {
+				continue
+			}
+			// Results can only point into the plugin's own pages.
+			out = append(out, Result{str(o["title"]), "/x/" + p.ID + "/" + strings.TrimLeft(str(o["path"]), "/"), str(o["snippet"]), p.Name})
+		}
+	}
+	return out
+}
+
+// Emit tells plugins about an event without making the caller wait.
+func (m *Manager) Emit(event string, data any) {
+	for _, p := range m.List() {
+		if p.run == nil {
+			continue
+		}
+		for _, fn := range p.run.events[event] {
+			go func() {
+				if _, err := p.run.call(fn, data); err != nil {
+					log.Printf("plugin %s: %s: %v", p.ID, event, err)
+				}
+			}()
+		}
+	}
+}
+
+type Request struct {
+	Method   string            `json:"method"`
+	Path     string            `json:"path"`
+	Query    map[string]string `json:"query"`
+	Form     map[string]string `json:"form"`
+	Body     string            `json:"body"`
+	Operator bool              `json:"operator"`
+}
+
+type Response struct {
+	Status      int
+	Title       string
+	HTML        string // placed inside the site layout
+	Body        string // sent as is, with ContentType
+	ContentType string
+	Redirect    string
+}
+
+// Handle runs the plugin page matching the request path.
+func (p *Plugin) Handle(r Request) (Response, error) {
+	h, ok := p.run.handlers[r.Path]
+	if !ok {
+		return Response{Status: 404}, nil
+	}
+	v, err := p.run.call(h.fn, r)
+	if err != nil {
+		return Response{}, err
+	}
+	res := Response{Status: 200, Title: h.page.Title}
+	if s, ok := v.(string); ok {
+		res.HTML = s
+		return res, nil
+	}
+	o, _ := v.(map[string]any)
+	if o == nil {
+		return res, errors.New("page returned neither a string nor an object")
+	}
+	switch n := o["status"].(type) {
+	case int64:
+		if n >= 200 && n <= 599 {
+			res.Status = int(n)
+		}
+	}
+	if t := str(o["title"]); t != "" {
+		res.Title = t
+	}
+	if to := str(o["redirect"]); to != "" {
+		res.Redirect = "/x/" + p.ID + "/" + strings.TrimLeft(to, "/")
+	} else if j, ok := o["json"]; ok {
+		b, err := json.Marshal(j)
+		if err != nil {
+			return res, err
+		}
+		res.Body, res.ContentType = string(b), "application/json"
+	} else if t, ok := o["text"]; ok {
+		res.Body, res.ContentType = str(t), "text/plain; charset=utf-8"
+	} else {
+		res.HTML = str(o["html"])
+	}
+	return res, nil
+}
+
+func str(v any) string {
+	if v == nil {
+		return ""
+	}
+	return fmt.Sprint(v)
+}
+
+type handler struct {
+	page Page
+	fn   goja.Callable
+}
+
+// instance is one running plugin. The interpreter is single-threaded, so mu
+// serialises every call into it.
+type instance struct {
+	mu       sync.Mutex
+	vm       *goja.Runtime
+	parse    goja.Callable
+	pages    []Page
+	handlers map[string]handler
+	events   map[string][]goja.Callable
+	search   goja.Callable
+	data     map[string]json.RawMessage
+	dataFile string
+}
+
+func (in *instance) limited(f func() (goja.Value, error)) (goja.Value, error) {
+	fired := make(chan struct{})
+	t := time.AfterFunc(callLimit, func() {
+		in.vm.Interrupt("took longer than " + callLimit.String())
+		close(fired)
+	})
+	v, err := f()
+	if !t.Stop() {
+		<-fired
+	}
+	in.vm.ClearInterrupt()
+	return v, err
+}
+
+func (in *instance) call(fn goja.Callable, arg any) (out any, err error) {
+	in.mu.Lock()
+	defer in.mu.Unlock()
+	defer func() {
+		if r := recover(); r != nil {
+			err = fmt.Errorf("crashed: %v", r)
+		}
+	}()
+	v, err := in.limited(func() (goja.Value, error) { return fn(goja.Undefined(), in.js(arg)) })
+	if err != nil || v == nil {
+		return nil, err
+	}
+	return v.Export(), nil
+}
+
+// js hands plain copies to the plugin, so it never holds live Go values.
+func (in *instance) js(v any) goja.Value {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return goja.Null()
+	}
+	out, err := in.parse(goja.Undefined(), in.vm.ToValue(string(b)))
+	if err != nil {
+		return goja.Null()
+	}
+	return out
+}
+
+func (m *Manager) start(p *Plugin) (*instance, error) {
+	src, err := os.ReadFile(filepath.Join(p.Dir, "main.js"))
+	if err != nil {
+		return nil, err
+	}
+	prog, err := goja.Compile(p.ID+"/main.js", string(src), true)
+	if err != nil {
+		return nil, err
+	}
+	vm := goja.New()
+	vm.SetMaxCallStackSize(500)
+	in := &instance{vm: vm, handlers: map[string]handler{}, events: map[string][]goja.Callable{},
+		data: map[string]json.RawMessage{}, dataFile: filepath.Join(m.dataDir, p.ID+".json")}
+	in.parse, _ = goja.AssertFunction(vm.Get("JSON").ToObject(vm).Get("parse"))
+	stringify, _ := goja.AssertFunction(vm.Get("JSON").ToObject(vm).Get("stringify"))
+
+	fail := func(format string, a ...any) { panic(vm.NewGoError(fmt.Errorf(format, a...))) }
+	need := func(perm string) {
+		if !p.Can(perm) {
+			fail("add %q to permissions in plugin.json to use this", perm)
+		}
+	}
+	fnArg := func(v goja.Value) goja.Callable {
+		fn, ok := goja.AssertFunction(v)
+		if !ok {
+			fail("expected a function")
+		}
+		return fn
+	}
+	limit := func(v goja.Value) int {
+		if n := int(v.ToInteger()); n > 0 && n <= 100 {
+			return n
+		}
+		return 20
+	}
+
+	api := vm.NewObject()
+	api.Set("id", p.ID)
+	api.Set("version", APIVersion)
+	api.Set("log", func(s string) { log.Printf("plugin %s: %s", p.ID, s) })
+	api.Set("escape", clean.Escape)
+	api.Set("markdown", func(s string) string { return clean.HTML(library.Markdown(s), nil).HTML })
+	api.Set("url", func(path string, q map[string]string) string {
+		v := url.Values{}
+		for k, s := range q {
+			v.Set(k, s)
+		}
+		u := "/x/" + p.ID + "/" + strings.TrimLeft(path, "/")
+		if len(v) > 0 {
+			u += "?" + v.Encode()
+		}
+		return u
+	})
+	api.Set("page", func(c goja.FunctionCall) goja.Value {
+		pg := Page{Path: "/" + strings.Trim(c.Argument(0).String(), "/"), Title: p.Name}
+		if o, ok := c.Argument(1).Export().(map[string]any); ok {
+			if t := str(o["title"]); t != "" {
+				pg.Title = t
+			}
+			pg.Nav, _ = o["nav"].(bool)
+		}
+		in.handlers[pg.Path] = handler{pg, fnArg(c.Argument(2))}
+		in.pages = append(in.pages, pg)
+		return goja.Undefined()
+	})
+	api.Set("on", func(c goja.FunctionCall) goja.Value {
+		name := c.Argument(0).String()
+		if name != "post.created" {
+			fail("unknown event %q", name)
+		}
+		need("board.read")
+		in.events[name] = append(in.events[name], fnArg(c.Argument(1)))
+		return goja.Undefined()
+	})
+
+	board := vm.NewObject()
+	board.Set("list", func(c goja.FunctionCall) goja.Value {
+		need("board.read")
+		return in.js(m.host.PluginPosts(limit(c.Argument(0))))
+	})
+	board.Set("create", func(c goja.FunctionCall) goja.Value {
+		need("board.write")
+		o, _ := c.Argument(0).Export().(map[string]any)
+		id, err := m.host.PluginCreatePost(p.Name, str(o["title"]), str(o["body"]), str(o["category"]))
+		if err != nil {
+			fail("%v", err)
+		}
+		return vm.ToValue(id)
+	})
+	api.Set("board", board)
+
+	lib := vm.NewObject()
+	lib.Set("search", func(c goja.FunctionCall) goja.Value {
+		need("library.search")
+		return in.js(m.host.PluginSearch(c.Argument(0).String(), limit(c.Argument(1))))
+	})
+	api.Set("library", lib)
+
+	search := vm.NewObject()
+	search.Set("provide", func(c goja.FunctionCall) goja.Value {
+		need("search.provide")
+		in.search = fnArg(c.Argument(0))
+		return goja.Undefined()
+	})
+	api.Set("search", search)
+
+	if p.Can("storage") {
+		if b, err := os.ReadFile(in.dataFile); err == nil {
+			if err := json.Unmarshal(b, &in.data); err != nil {
+				return nil, fmt.Errorf("saved data is damaged (%s): %w", in.dataFile, err)
+			}
+		}
+	}
+	save := func() {
+		b, err := json.Marshal(in.data)
+		if err == nil && len(b) > maxStorage {
+			err = errors.New("storage is full (1 MB)")
+		}
+		if err == nil {
+			err = os.MkdirAll(m.dataDir, 0o755)
+		}
+		if err == nil {
+			err = store.WriteFile(in.dataFile, b, 0o644)
+		}
+		if err != nil {
+			fail("%v", err)
+		}
+	}
+	// put undoes the change in memory if it could not be saved.
+	put := func(key string, v json.RawMessage) {
+		old, had := in.data[key]
+		defer func() {
+			if r := recover(); r != nil {
+				delete(in.data, key)
+				if had {
+					in.data[key] = old
+				}
+				panic(r)
+			}
+		}()
+		if v == nil {
+			delete(in.data, key)
+		} else {
+			in.data[key] = v
+		}
+		save()
+	}
+	st := vm.NewObject()
+	st.Set("get", func(c goja.FunctionCall) goja.Value {
+		need("storage")
+		if v, ok := in.data[c.Argument(0).String()]; ok {
+			return in.js(v)
+		}
+		if len(c.Arguments) > 1 {
+			return c.Argument(1)
+		}
+		return goja.Null()
+	})
+	st.Set("set", func(c goja.FunctionCall) goja.Value {
+		need("storage")
+		v, err := stringify(goja.Undefined(), c.Argument(1))
+		if err != nil {
+			panic(err)
+		}
+		if goja.IsUndefined(v) {
+			fail("that value cannot be stored")
+		}
+		put(c.Argument(0).String(), json.RawMessage(v.String()))
+		return goja.Undefined()
+	})
+	st.Set("remove", func(c goja.FunctionCall) goja.Value {
+		need("storage")
+		put(c.Argument(0).String(), nil)
+		return goja.Undefined()
+	})
+	st.Set("keys", func(c goja.FunctionCall) goja.Value {
+		need("storage")
+		keys := []string{}
+		for k := range in.data {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		return in.js(keys)
+	})
+	api.Set("storage", st)
+	vm.Set("outpost", api)
+
+	if _, err := in.limited(func() (goja.Value, error) { return vm.RunProgram(prog) }); err != nil {
+		return nil, err
+	}
+	return in, nil
+}
+
+// Scaffold writes a small working plugin to start from.
+func Scaffold(dir, id string) error {
+	if !validID.MatchString(id) {
+		return errors.New("plugin names use a-z, 0-9 and -, and start with a letter")
+	}
+	dir = filepath.Join(dir, id)
+	if _, err := os.Stat(dir); err == nil {
+		return fmt.Errorf("%s already exists", dir)
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	man, _ := json.MarshalIndent(Manifest{ID: id, Name: id, Version: "0.1.0", Description: "What this plugin does.", API: APIVersion, Permissions: []string{"storage"}}, "", "  ")
+	if err := os.WriteFile(filepath.Join(dir, "plugin.json"), append(man, '\n'), 0o644); err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(dir, "main.js"), []byte(`// See docs/PLUGINS.md for everything the "outpost" object can do.
+
+outpost.page("/", { title: "Hello", nav: true }, function (req) {
+  if (req.method === "POST") {
+    outpost.storage.set("name", req.form.name);
+    return { redirect: "/" };
+  }
+  var name = outpost.storage.get("name", "traveller");
+  return "<h1>Hello, " + outpost.escape(name) + "</h1>" +
+    '<form method="post" class="form"><label>Your name <input name="name"></label>' +
+    "<button>Save</button></form>";
+});
+`), 0o644)
+}

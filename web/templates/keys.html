@@ -1,0 +1,16 @@
+{{define "content"}}{{$d := .Data}}{{$v := .}}<div class="wrap read">
+<h1>Signing keys</h1>
+<p>Anyone can post under any name here. If it matters that people know a message is really yours, sign it with PGP. A signature shows that the holder of a key wrote the text and that nobody has changed it since.</p>
+<p>The name on a key is only what its maker typed. Keys marked <span class="tag signed">Verified</span> belong to people the operator has confirmed, ideally face to face by comparing the fingerprint.</p>
+<h2>Keys on this outpost</h2>
+{{if $d.Keys}}<ul class="list">{{range $d.Keys}}<li class="item"><strong>{{.Author}}</strong> {{if .Endorsed}}<span class="tag signed">Verified</span>{{else}}<span class="tag">Not confirmed</span>{{end}}<p class="fp">{{.Fingerprint}}</p><p><a href="/signed/{{.ID}}">Public key</a></p></li>{{end}}</ul>{{else}}<p>None yet.</p>{{end}}
+<h2>Add your public key</h2>
+{{if $d.Error}}<p class="error" role="alert">Not added: {{$d.Error}}.</p>{{end}}
+<form method="post" action="/keys" class="form"><label>Public key<textarea name="key" rows="8" required spellcheck="false" placeholder="-----BEGIN PGP PUBLIC KEY BLOCK-----">{{$d.Key}}</textarea></label>
+<p class="hint">Any email address in the key becomes visible to everyone on this network.</p><button>Add key</button></form>
+<h2>How to sign with GnuPG</h2>
+<ol><li>Export your public key and add it above:<pre>gpg --armor --export YOUR_NAME</pre></li>
+<li>Write your message in a file. The first line becomes the title.</li>
+<li>Sign it:<pre>gpg --clearsign message.txt</pre></li>
+<li>Paste all of <code>message.txt.asc</code> into the text box of a post, reply or page.</li></ol>
+</div>{{end}}

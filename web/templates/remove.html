@@ -1,0 +1,4 @@
+{{define "content"}}{{$i := .Data.Item}}<div class="wrap read"><h1>Remove for good?</h1>
+<p>“{{if $i.Title}}{{$i.Title}}{{else}}{{$i.Author}}{{end}}” will be erased from this outpost. This cannot be undone. Copies people have already saved are not affected. Hiding it instead keeps it here where only operators can see it.</p>
+<div class="moderate"><form method="post" action="/operator/moderate"><input type="hidden" name="target" value="{{$i.ID}}"><input type="hidden" name="sure" value="1"><input type="hidden" name="back" value="/operator"><button name="action" value="remove">Remove for good</button></form>
+{{template "act" args $i.ID "hide" "Hide instead" "/operator"}}</div><p><a href="{{.Data.Back}}">Go back</a></p></div>{{end}}

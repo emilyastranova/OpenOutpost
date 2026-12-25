@@ -1,0 +1,234 @@
+package server
+
+import (
+	"crypto/hmac"
+	"crypto/pbkdf2"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base32"
+	"encoding/hex"
+	"fmt"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+
+	"openoutpost/internal/library"
+	"openoutpost/internal/plugins"
+	"openoutpost/internal/store"
+)
+
+const (
+	sessionCookie = "operator"
+	sessionLength = 12 * time.Hour
+	hashRounds    = 150000
+)
+
+func randomHex(n int) string {
+	b := make([]byte, n)
+	rand.Read(b)
+	return hex.EncodeToString(b)
+}
+
+func randomPassword() string {
+	b := make([]byte, 10)
+	rand.Read(b)
+	s := strings.ToLower(base32.StdEncoding.EncodeToString(b))
+	return s[:4] + "-" + s[4:8] + "-" + s[8:12] + "-" + s[12:16]
+}
+
+func hashPassword(p string) string {
+	salt := randomHex(16)
+	k, err := pbkdf2.Key(sha256.New, p, []byte(salt), hashRounds, 32)
+	if err != nil {
+		panic(err) // only possible with invalid constants
+	}
+	return fmt.Sprintf("pbkdf2$%d$%s$%x", hashRounds, salt, k)
+}
+
+// SetPassword changes the operator password saved in dir and signs everyone out.
+func SetPassword(dir, p string) error {
+	if len(p) < 8 {
+		return fmt.Errorf("use at least 8 characters")
+	}
+	c, err := ReadConfig(dir)
+	if err != nil {
+		return err
+	}
+	c.Password, c.SessionKey = hashPassword(p), randomHex(32)
+	return SaveConfig(dir, c)
+}
+
+func checkPassword(hash, p string) bool {
+	f := strings.Split(hash, "$")
+	if len(f) != 4 || f[0] != "pbkdf2" {
+		return false
+	}
+	n, err := strconv.Atoi(f[1])
+	if err != nil {
+		return false
+	}
+	k, err := pbkdf2.Key(sha256.New, p, []byte(f[2]), n, 32)
+	return err == nil && hmac.Equal([]byte(hex.EncodeToString(k)), []byte(f[3]))
+}
+
+func (s *Server) sign(expiry string) string {
+	h := hmac.New(sha256.New, []byte(s.config().SessionKey))
+	h.Write([]byte(expiry))
+	return hex.EncodeToString(h.Sum(nil))
+}
+
+func (s *Server) isOperator(r *http.Request) bool {
+	c, err := r.Cookie(sessionCookie)
+	if err != nil {
+		return false
+	}
+	expiry, mac, ok := strings.Cut(c.Value, ".")
+	if !ok || !hmac.Equal([]byte(mac), []byte(s.sign(expiry))) {
+		return false
+	}
+	t, err := strconv.ParseInt(expiry, 10, 64)
+	return err == nil && time.Now().Unix() < t
+}
+
+func (s *Server) requireOperator(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if !s.isOperator(r) {
+			s.message(w, r, http.StatusForbidden, "Operators only", "Sign in as an operator to do that.")
+			return
+		}
+		next(w, r)
+	}
+}
+
+func (s *Server) login(w http.ResponseWriter, r *http.Request) {
+	if !s.limit.allow("login "+clientIP(r), 5, 2) {
+		s.message(w, r, http.StatusTooManyRequests, "Too many attempts", "Wait a minute, then try again.")
+		return
+	}
+	if !checkPassword(s.config().Password, strings.TrimSpace(r.FormValue("password"))) {
+		s.showOperator(w, r, http.StatusForbidden, "That password is not right.")
+		return
+	}
+	exp := strconv.FormatInt(time.Now().Add(sessionLength).Unix(), 10)
+	http.SetCookie(w, &http.Cookie{Name: sessionCookie, Value: exp + "." + s.sign(exp), Path: "/", HttpOnly: true, Secure: r.TLS != nil, SameSite: http.SameSiteStrictMode, MaxAge: int(sessionLength.Seconds())})
+	http.Redirect(w, r, "/operator", http.StatusSeeOther)
+}
+
+func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
+	http.SetCookie(w, &http.Cookie{Name: sessionCookie, Path: "/", HttpOnly: true, MaxAge: -1})
+	http.Redirect(w, r, "/", http.StatusSeeOther)
+}
+
+func (s *Server) operator(w http.ResponseWriter, r *http.Request) { s.showOperator(w, r, 200, "") }
+
+func (s *Server) showOperator(w http.ResponseWriter, r *http.Request, status int, msg string) {
+	d := map[string]any{"Error": msg, "Secure": r.TLS != nil}
+	if s.isOperator(r) {
+		var changed []string
+		for _, x := range s.lib.Docs() {
+			if x.Prov.Integrity == library.Changed {
+				changed = append(changed, x.Path)
+			}
+		}
+		for _, z := range s.lib.Archives() {
+			if z.Prov.Integrity == library.Changed {
+				changed = append(changed, z.Title)
+			}
+		}
+		d["Plugins"], d["Problems"], d["Changed"] = s.plug.List(), s.lib.Problems(), changed
+		d["Hidden"] = s.presentAll(s.db.List(func(i store.Item) bool { return i.Hidden }))
+		d["Keys"] = s.allKeys()
+		d["Docs"], d["Archives"] = len(s.lib.Docs()), len(s.lib.Archives())
+		d["LibraryDir"] = s.opt.LibraryDir
+		// Machines without a clock battery start up in the past.
+		d["BadClock"] = time.Now().Year() < 2026
+		d["Now"] = time.Now().Unix()
+	}
+	s.render(w, r, status, "operator", "Operator", "operator", d)
+}
+
+func (s *Server) moderate(w http.ResponseWriter, r *http.Request) {
+	if r.FormValue("action") == store.Remove && r.FormValue("sure") == "" {
+		it, ok := s.db.Get(r.FormValue("target"))
+		if !ok {
+			s.notFound(w, r)
+			return
+		}
+		s.render(w, r, 200, "remove", "Remove for good?", "", map[string]any{"Item": s.present(it), "Back": r.FormValue("back")})
+		return
+	}
+	if err := s.db.Moderate(r.FormValue("target"), r.FormValue("action")); err != nil {
+		s.message(w, r, 400, "That did not work", err.Error())
+		return
+	}
+	back(w, r)
+}
+
+func (s *Server) rescan(w http.ResponseWriter, r *http.Request) {
+	if err := s.lib.Rescan(); err != nil {
+		s.message(w, r, 500, "The library could not be scanned", err.Error())
+		return
+	}
+	http.Redirect(w, r, "/operator", http.StatusSeeOther)
+}
+
+func (s *Server) pluginToggle(w http.ResponseWriter, r *http.Request) {
+	id := r.FormValue("id")
+	s.mu.Lock()
+	next := map[string]bool{}
+	for k, v := range s.cfg.Plugins {
+		next[k] = v
+	}
+	if r.FormValue("enable") == "1" {
+		next[id] = true
+	} else {
+		delete(next, id)
+	}
+	c := s.cfg
+	c.Plugins = next
+	err := SaveConfig(s.opt.DataDir, c)
+	if err == nil {
+		s.cfg = c
+	}
+	s.mu.Unlock()
+	if err != nil {
+		s.message(w, r, 500, "The change was not saved", err.Error())
+		return
+	}
+	s.plug.Load(next)
+	http.Redirect(w, r, "/operator", http.StatusSeeOther)
+}
+
+// kit lists copies of OpenOutpost itself, so one outpost can start another.
+func (s *Server) kit(w http.ResponseWriter, r *http.Request) {
+	type file struct {
+		Name string
+		Size int64
+	}
+	var files []file
+	list, _ := os.ReadDir(filepath.Join(s.opt.DataDir, "kit"))
+	for _, e := range list {
+		if i, err := e.Info(); err == nil && i.Mode().IsRegular() && !strings.HasPrefix(e.Name(), ".") {
+			files = append(files, file{e.Name(), i.Size()})
+		}
+	}
+	s.render(w, r, 200, "kit", "Start another outpost", "", files)
+}
+
+func (s *Server) kitFile(w http.ResponseWriter, r *http.Request) {
+	name := r.PathValue("name")
+	p := filepath.Join(s.opt.DataDir, "kit", name)
+	st, err := os.Lstat(p)
+	if err != nil || !st.Mode().IsRegular() || strings.HasPrefix(name, ".") || strings.ContainsAny(name, `/\`) {
+		s.notFound(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", "application/octet-stream")
+	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", name))
+	http.ServeFile(w, r, p)
+}
+
+var _ plugins.Host = (*Server)(nil)

@@ -1,0 +1,491 @@
+// Package server is the OpenOutpost web interface and HTTP API.
+package server
+
+import (
+	"bytes"
+	"compress/gzip"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"html/template"
+	"io/fs"
+	"log"
+	"mime"
+	"net"
+	"net/http"
+	"net/url"
+	"os"
+	"path"
+	"path/filepath"
+	"strings"
+	"sync"
+	"time"
+
+	"openoutpost/internal/certs"
+	"openoutpost/internal/library"
+	"openoutpost/internal/plugins"
+	"openoutpost/internal/store"
+	"openoutpost/web"
+)
+
+type Options struct {
+	DataDir    string
+	LibraryDir string
+	PluginDirs []string
+	Name       string // overrides the saved name when set
+	Version    string
+	HTTPSPort  string // "" when HTTPS is off
+}
+
+// Config is saved as config.json in the data folder.
+type Config struct {
+	Name       string          `json:"name"`
+	Password   string          `json:"operator_password"` // salted hash
+	SessionKey string          `json:"session_key"`
+	Plugins    map[string]bool `json:"plugins"`
+}
+
+type Server struct {
+	opt       Options
+	lib       *library.Library
+	db        *store.Store
+	plug      *plugins.Manager
+	auth      *certs.Authority
+	pages     map[string]*template.Template
+	assets    map[string]asset
+	assetHash string
+	limit     limiter
+
+	mu  sync.RWMutex
+	cfg Config
+
+	// FirstPassword is set when a new operator password was just generated.
+	FirstPassword string
+}
+
+type asset struct {
+	raw, gz []byte
+	ctype   string
+}
+
+func New(opt Options) (*Server, error) {
+	if err := os.MkdirAll(opt.DataDir, 0o755); err != nil {
+		return nil, err
+	}
+	s := &Server{opt: opt}
+	if err := s.loadConfig(); err != nil {
+		return nil, err
+	}
+	var err error
+	if s.db, err = store.Open(filepath.Join(opt.DataDir, "community", "log.jsonl")); err != nil {
+		return nil, err
+	}
+	if s.db.Skipped > 0 {
+		log.Printf("community log: skipped %d damaged line(s)", s.db.Skipped)
+	}
+	if s.lib, err = library.Open(opt.LibraryDir, filepath.Join(opt.DataDir, "verified.json")); err != nil {
+		return nil, err
+	}
+	if err := s.loadAssets(); err != nil {
+		return nil, err
+	}
+	s.plug = plugins.New(opt.PluginDirs, filepath.Join(opt.DataDir, "plugin-data"), s)
+	s.plug.Load(s.config().Plugins)
+	return s, nil
+}
+
+func (s *Server) Close() error { return s.db.Close() }
+
+// Authority returns the certificate authority, creating it on first use.
+func (s *Server) Authority() (*certs.Authority, error) {
+	a, err := certs.Load(filepath.Join(s.opt.DataDir, "certs"), s.config().Name, []string{"outpost.local", "outpost.internal", "localhost"})
+	s.auth = a
+	return a, err
+}
+
+func (s *Server) config() Config {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.cfg
+}
+
+func (s *Server) loadConfig() error {
+	c, err := ReadConfig(s.opt.DataDir)
+	if err != nil {
+		return err
+	}
+	if c.Password == "" {
+		s.FirstPassword = randomPassword()
+		c.Password = hashPassword(s.FirstPassword)
+	}
+	if s.opt.Name != "" {
+		c.Name = s.opt.Name
+	}
+	s.cfg = c
+	return SaveConfig(s.opt.DataDir, c)
+}
+
+func ReadConfig(dir string) (Config, error) {
+	c := Config{Name: "OpenOutpost", SessionKey: randomHex(32)}
+	b, err := os.ReadFile(filepath.Join(dir, "config.json"))
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return c, err
+	}
+	if err == nil {
+		if err := json.Unmarshal(b, &c); err != nil {
+			return c, fmt.Errorf("config.json: %w", err)
+		}
+	}
+	if c.Plugins == nil {
+		c.Plugins = map[string]bool{}
+	}
+	return c, nil
+}
+
+func SaveConfig(dir string, c Config) error {
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	b, err := json.MarshalIndent(c, "", "  ")
+	if err != nil {
+		return err
+	}
+	return store.WriteFile(filepath.Join(dir, "config.json"), append(b, '\n'), 0o600)
+}
+
+func (s *Server) loadAssets() error {
+	s.assets = map[string]asset{}
+	h := sha256.New()
+	err := fs.WalkDir(web.FS, "static", func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		b, err := fs.ReadFile(web.FS, p)
+		if err != nil {
+			return err
+		}
+		h.Write([]byte(p))
+		h.Write(b)
+		s.assets[path.Base(p)] = asset{raw: b, ctype: mime.TypeByExtension(path.Ext(p))}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	s.assetHash = hex.EncodeToString(h.Sum(nil)[:5])
+	types := map[string]string{".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".webmanifest": "application/manifest+json", ".png": "image/png"}
+	for name, a := range s.assets {
+		if t := types[path.Ext(name)]; t != "" {
+			a.ctype = t // the system's own MIME table may be missing or odd
+		}
+		if name == "sw.js" {
+			a.raw = bytes.ReplaceAll(a.raw, []byte("__VERSION__"), []byte(s.assetHash))
+		}
+		if path.Ext(name) != ".png" {
+			a.gz = gz(a.raw)
+		}
+		s.assets[name] = a
+	}
+
+	s.pages = map[string]*template.Template{}
+	files, err := fs.Glob(web.FS, "templates/*.html")
+	if err != nil {
+		return err
+	}
+	for _, f := range files {
+		name := strings.TrimSuffix(path.Base(f), ".html")
+		if name == "layout" {
+			continue
+		}
+		t, err := template.New("layout.html").Funcs(funcs).ParseFS(web.FS, "templates/layout.html", f)
+		if err != nil {
+			return err
+		}
+		s.pages[name] = t
+	}
+	return nil
+}
+
+func gz(b []byte) []byte {
+	var buf bytes.Buffer
+	w, _ := gzip.NewWriterLevel(&buf, 6)
+	w.Write(b)
+	w.Close()
+	return buf.Bytes()
+}
+
+var funcs = template.FuncMap{
+	"date": func(t int64) string {
+		if t == 0 {
+			return ""
+		}
+		return time.Unix(t, 0).Format("2 Jan 2006, 15:04")
+	},
+	"size":   sizeText,
+	"path":   escapePath,
+	"origin": originText,
+	"isURL":  func(s string) bool { return strings.HasPrefix(s, "http://") || strings.HasPrefix(s, "https://") },
+	"count": func(v any, one, many string) string {
+		n := fmt.Sprint(v)
+		if n == "1" {
+			return "1 " + one
+		}
+		return n + " " + many
+	},
+	"args": func(v ...any) []any { return v },
+}
+
+func sizeText(n int64) string {
+	switch {
+	case n < 1000:
+		return fmt.Sprintf("%d bytes", n)
+	case n < 1e6:
+		return fmt.Sprintf("%.0f KB", float64(n)/1e3)
+	case n < 1e9:
+		return fmt.Sprintf("%.1f MB", float64(n)/1e6)
+	}
+	return fmt.Sprintf("%.1f GB", float64(n)/1e9)
+}
+
+func escapePath(p string) string { return (&url.URL{Path: "/" + p}).EscapedPath()[1:] }
+
+// originText shortens a source URL to its host.
+func originText(s string) string {
+	if u, err := url.Parse(s); err == nil && u.Host != "" {
+		return strings.TrimPrefix(u.Host, "www.")
+	}
+	return s
+}
+
+// view is what every template receives.
+type view struct {
+	Site, Title, Section string
+	Here                 string // current address, for returning after a form
+	Eink, Operator       bool
+	Nav                  []plugins.NavLink
+	V                    string
+	Rendered             int64
+	Data                 any
+}
+
+func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, page, title, section string, data any) {
+	v := view{
+		Site: s.config().Name, Title: title, Section: section, Here: r.URL.RequestURI(),
+		Eink: wantsEink(r), Operator: s.isOperator(r), Nav: s.plug.Nav(), V: s.assetHash,
+		Rendered: time.Now().Unix(), Data: data,
+	}
+	if r.Method != http.MethodGet {
+		v.Here = "/"
+	}
+	var buf bytes.Buffer
+	if err := s.pages[page].Execute(&buf, v); err != nil {
+		log.Printf("template %s: %v", page, err)
+		http.Error(w, "This page could not be shown.", http.StatusInternalServerError)
+		return
+	}
+	h := w.Header()
+	h.Set("Content-Type", "text/html; charset=utf-8")
+	h.Set("Content-Security-Policy", pageCSP)
+	h.Set("Cache-Control", "no-cache")
+	send(w, r, status, buf.Bytes())
+}
+
+const pageCSP = "default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+
+// send writes a text response, compressed when the browser allows it.
+func send(w http.ResponseWriter, r *http.Request, status int, b []byte) {
+	h := w.Header()
+	h.Add("Vary", "Accept-Encoding")
+	if len(b) > 1000 && strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {
+		h.Set("Content-Encoding", "gzip")
+		b = gz(b)
+	}
+	h.Set("Content-Length", fmt.Sprint(len(b)))
+	w.WriteHeader(status)
+	if r.Method != http.MethodHead {
+		w.Write(b)
+	}
+}
+
+func (s *Server) message(w http.ResponseWriter, r *http.Request, status int, title, text string) {
+	s.render(w, r, status, "message", title, "", text)
+}
+
+func (s *Server) notFound(w http.ResponseWriter, r *http.Request) {
+	s.message(w, r, http.StatusNotFound, "Nothing here", "This outpost has no page at that address. It may have been removed, or the link may point to something that was never saved.")
+}
+
+// wantsEink honours the visitor's choice, then recognises common e-readers.
+func wantsEink(r *http.Request) bool {
+	if c, err := r.Cookie("view"); err == nil {
+		return c.Value == "eink"
+	}
+	ua := strings.ToLower(r.UserAgent())
+	for _, d := range []string{"kindle", "kobo", "nook", "remarkable", "pocketbook", "tolino", "e-reader", "eink"} {
+		if strings.Contains(ua, d) {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *Server) setView(w http.ResponseWriter, r *http.Request) {
+	v := "standard"
+	if r.FormValue("view") == "eink" {
+		v = "eink"
+	}
+	// Scripts read this cookie to restyle saved pages, so it is not HttpOnly.
+	http.SetCookie(w, &http.Cookie{Name: "view", Value: v, Path: "/", MaxAge: 5 * 365 * 24 * 3600, SameSite: http.SameSiteLaxMode})
+	back(w, r)
+}
+
+// back returns to the page a form came from, never to another site.
+func back(w http.ResponseWriter, r *http.Request) {
+	to := r.FormValue("back")
+	if !strings.HasPrefix(to, "/") || strings.HasPrefix(to, "//") || strings.ContainsAny(to, "\\\r\n\t") {
+		to = "/"
+	}
+	http.Redirect(w, r, to, http.StatusSeeOther)
+}
+
+func (s *Server) static(w http.ResponseWriter, r *http.Request) {
+	s.asset(w, r, r.PathValue("name"), "public, max-age=31536000, immutable")
+}
+
+func (s *Server) asset(w http.ResponseWriter, r *http.Request, name, cache string) {
+	a, ok := s.assets[name]
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	h := w.Header()
+	h.Set("Content-Type", a.ctype)
+	h.Set("Cache-Control", cache)
+	h.Set("Vary", "Accept-Encoding")
+	b := a.raw
+	if a.gz != nil && strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {
+		h.Set("Content-Encoding", "gzip")
+		b = a.gz
+	}
+	h.Set("Content-Length", fmt.Sprint(len(b)))
+	w.Write(b)
+}
+
+func (s *Server) Handler() http.Handler {
+	m := http.NewServeMux()
+	m.HandleFunc("GET /{$}", s.home)
+	m.HandleFunc("GET /static/{name}", s.static)
+	m.HandleFunc("GET /sw.js", func(w http.ResponseWriter, r *http.Request) { s.asset(w, r, "sw.js", "no-cache") })
+	m.HandleFunc("GET /manifest.webmanifest", s.manifest)
+	m.HandleFunc("GET /favicon.ico", func(w http.ResponseWriter, r *http.Request) { s.asset(w, r, "icon.svg", "max-age=86400") })
+	m.HandleFunc("POST /view", s.setView)
+
+	m.HandleFunc("GET /search", s.search)
+	m.HandleFunc("GET /library", s.libraryIndex)
+	m.HandleFunc("GET /library/{path...}", s.libraryDoc)
+	m.HandleFunc("GET /files/{path...}", s.libraryFile)
+	m.HandleFunc("GET /read/{zim}/{$}", s.readMain)
+	m.HandleFunc("GET /read/{zim}/{ns}/{path...}", s.readArticle)
+	m.HandleFunc("GET /zim/{zim}/{ns}/{path...}", s.rawArticle)
+
+	m.HandleFunc("GET /board", s.board)
+	m.HandleFunc("POST /board", s.boardCreate)
+	m.HandleFunc("GET /board/{id}", s.boardPost)
+	m.HandleFunc("POST /board/{id}", s.boardReply)
+	m.HandleFunc("GET /community/new", s.communityEdit)
+	m.HandleFunc("POST /community", s.communitySave)
+	m.HandleFunc("GET /community/{id}", s.communityPage)
+	m.HandleFunc("GET /community/{id}/edit", s.communityEdit)
+	m.HandleFunc("GET /signed/{id}", s.signedOriginal)
+	m.HandleFunc("GET /keys", s.keys)
+	m.HandleFunc("POST /keys", s.keyAdd)
+
+	m.HandleFunc("GET /offline", s.offline)
+	m.HandleFunc("GET /export", s.export)
+	m.HandleFunc("GET /outpost-ca.crt", s.caCert)
+	m.HandleFunc("GET /kit", s.kit)
+	m.HandleFunc("GET /kit/{name}", s.kitFile)
+
+	m.HandleFunc("GET /operator", s.operator)
+	m.HandleFunc("POST /operator/login", s.login)
+	m.HandleFunc("POST /operator/logout", s.logout)
+	m.HandleFunc("POST /operator/moderate", s.requireOperator(s.moderate))
+	m.HandleFunc("POST /operator/rescan", s.requireOperator(s.rescan))
+	m.HandleFunc("POST /operator/plugin", s.requireOperator(s.pluginToggle))
+
+	m.HandleFunc("/x/{id}/{path...}", s.pluginPage)
+	s.apiRoutes(m)
+	m.HandleFunc("/", s.notFound)
+
+	// Rejects forms submitted from other sites or from sandboxed archive pages.
+	cross := http.NewCrossOriginProtection()
+	cross.SetDenyHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, "This form was sent from another site, so it was refused.", http.StatusForbidden)
+	}))
+	inner := cross.Handler(m)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("Referrer-Policy", "same-origin")
+		if r.Method == http.MethodPost {
+			r.Body = http.MaxBytesReader(w, r.Body, 256<<10)
+		}
+		inner.ServeHTTP(w, r)
+	})
+}
+
+func (s *Server) manifest(w http.ResponseWriter, r *http.Request) {
+	name := s.config().Name
+	b, _ := json.Marshal(map[string]any{
+		"name": name, "short_name": name, "start_url": "/", "scope": "/", "display": "standalone",
+		"background_color": "#e9eee9", "theme_color": "#17342b",
+		"icons": []map[string]string{
+			{"src": "/static/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"},
+			{"src": "/static/icon-192.png", "sizes": "192x192", "type": "image/png"},
+			{"src": "/static/icon-512.png", "sizes": "512x512", "type": "image/png"},
+		},
+	})
+	w.Header().Set("Content-Type", "application/manifest+json")
+	send(w, r, 200, b)
+}
+
+func clientIP(r *http.Request) string {
+	h, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return r.RemoteAddr
+	}
+	return h
+}
+
+// limiter allows short bursts per address, then slows them down.
+type limiter struct {
+	mu sync.Mutex
+	m  map[string]*bucket
+}
+
+type bucket struct {
+	left float64
+	at   time.Time
+}
+
+func (l *limiter) allow(key string, burst, perMinute float64) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	now := time.Now()
+	if l.m == nil || len(l.m) > 5000 {
+		l.m = map[string]*bucket{}
+	}
+	b := l.m[key]
+	if b == nil {
+		b = &bucket{burst, now}
+		l.m[key] = b
+	}
+	b.left = min(burst, b.left+now.Sub(b.at).Minutes()*perMinute)
+	b.at = now
+	if b.left < 1 {
+		return false
+	}
+	b.left--
+	return true
+}
