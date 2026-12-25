@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strings"
 	"time"
 
@@ -24,23 +25,6 @@ import (
 func sumOf(b []byte) string {
 	h := sha256.Sum256(b)
 	return hex.EncodeToString(h[:])
-}
-
-type kitFile struct {
-	Name string
-	Size int64
-}
-
-// kitFiles are copies of OpenOutpost for handing on.
-func (s *Server) kitFiles() []kitFile {
-	var out []kitFile
-	list, _ := os.ReadDir(s.kitDir())
-	for _, e := range list {
-		if i, err := e.Info(); err == nil && i.Mode().IsRegular() && !strings.HasPrefix(e.Name(), ".") {
-			out = append(out, kitFile{e.Name(), i.Size()})
-		}
-	}
-	return out
 }
 
 func (s *Server) updateDir() string { return filepath.Join(s.opt.DataDir, "updates") }
@@ -185,7 +169,15 @@ func (s *Server) install(version string) error {
 		os.Rename(exe+".old", exe)
 		return err
 	}
-	// From now on this is the version to hand on.
+	return s.shelve(version)
+}
+
+// shelve makes a version that arrived the one to hand on. Tools stay, unless
+// newer ones came along.
+func (s *Server) shelve(version string) error {
+	if !versionName.MatchString(version) {
+		return os.ErrNotExist
+	}
 	dir := filepath.Join(s.updateDir(), version)
 	if err := os.MkdirAll(s.kitDir(), 0o755); err != nil {
 		return err
@@ -197,6 +189,13 @@ func (s *Server) install(version string) error {
 		}
 	}
 	files, _ := os.ReadDir(dir)
+	if slices.ContainsFunc(files, func(e os.DirEntry) bool { return kitGo.MatchString(e.Name()) }) {
+		for _, e := range old {
+			if kitGo.MatchString(strings.TrimPrefix(e.Name(), ".proof-")) {
+				os.Remove(filepath.Join(s.kitDir(), e.Name()))
+			}
+		}
+	}
 	for _, e := range files {
 		if err := os.Rename(filepath.Join(dir, e.Name()), filepath.Join(s.kitDir(), e.Name())); err != nil {
 			return err

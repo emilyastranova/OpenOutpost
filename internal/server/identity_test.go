@@ -114,9 +114,9 @@ func TestAuthorsTravel(t *testing.T) {
 			t.Fatal(st, page)
 		}
 	}
-	profile(ann, "display", "Ann Lee", "pronouns", "she/they", "travel", "1", "how", "Phone", "detail", "555-0199")
+	profile(ann, "display", "Ann Lee", "pronouns", "she/they", "travel", "1", "bio", "I fix *radios*.\r\n\r\n\r\n- by hand", "how", "Phone", "detail", "555-0199")
 	ann.face(90)
-	profile(bo, "display", "Bo", "pronouns", "he/him")
+	profile(bo, "display", "Bo", "pronouns", "he/him", "bio", "Private man")
 	bo.face(200)
 	_, p := ann.post(map[string]string{"title": "Bridge is out", "body": "Go by the mill."})
 	id := p["id"].(string)
@@ -124,7 +124,7 @@ func TestAuthorsTravel(t *testing.T) {
 	a.join("Quiet") // wrote nothing, so stays unknown
 
 	first := a.parcel("pictures=1")
-	for _, secret := range []string{"555-0199", "quiet", "he/him"} {
+	for _, secret := range []string{"555-0199", "quiet", "he/him", "Private man"} {
 		if bytes.Contains(first, []byte(secret)) {
 			t.Error("the parcel tells", secret)
 		}
@@ -144,6 +144,18 @@ func TestAuthorsTravel(t *testing.T) {
 	has(t, page, who)
 	has(t, b.get(who), "Bridge is out", "has an account at <strong>Longmont</strong>", "she/they")
 	hasNot(t, b.get(who), "555-0199")
+	for _, page := range []string{b.get(who), a.get("/people/ann-lee")} {
+		has(t, page, "I fix <em>radios</em>.", "<li>by hand</li>")
+	}
+	if n := strings.Count(ann.get("/account"), `class="way-row"`); n != 1 {
+		t.Error("rows with one contact:", n)
+	}
+	if n := strings.Count(ann.get("/account?more=1"), `class="way-row"`); n != 2 {
+		t.Error("rows after asking for another:", n)
+	}
+	if n := strings.Count(bo.get("/account"), `class="way-row"`); n != 1 {
+		t.Error("rows at first:", n)
+	}
 	l, _ := os.ReadDir(filepath.Join(b.s.opt.DataDir, "faces-away"))
 	if len(l) != 1 {
 		t.Error("pictures that came:", len(l))

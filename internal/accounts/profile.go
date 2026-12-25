@@ -23,12 +23,16 @@ type Contact struct {
 type Profile struct {
 	Name     string    `json:"name,omitempty"` // shown instead of the username
 	Pronouns string    `json:"pronouns,omitempty"`
+	Bio      string    `json:"bio,omitempty"` // Markdown
 	Contacts []Contact `json:"contacts,omitempty"`
 	Members  bool      `json:"members_only,omitempty"` // contacts are for people signed in here
-	StayHome bool      `json:"stay_home,omitempty"`    // pronouns and picture do not travel with what they write
+	StayHome bool      `json:"stay_home,omitempty"`    // pronouns, bio and picture do not travel with what they write
 }
 
-const MaxContacts = 12
+const (
+	MaxContacts = 30
+	MaxBio      = 1000
+)
 
 // Shown is the name others see.
 func (a *Account) Shown() string {
@@ -96,6 +100,23 @@ func plain(s string, most int, lines bool) (string, bool) {
 	return s, utf8.ValidString(s) && utf8.RuneCountInString(s) <= most
 }
 
+// written keeps the lines and indents of a longer text, with at most one empty
+// line in a row.
+func written(s string, most int) (string, bool) {
+	var out []string
+	for _, l := range strings.Split(strings.ReplaceAll(norm.NFC.String(s), "\r\n", "\n"), "\n") {
+		l = strings.TrimRightFunc(strings.ReplaceAll(l, "\t", "    "), unicode.IsSpace)
+		if _, ok := plain(l, most, false); !ok {
+			return "", false
+		}
+		if l != "" || len(out) > 0 && out[len(out)-1] != "" {
+			out = append(out, l)
+		}
+	}
+	s = strings.TrimRight(strings.Join(out, "\n"), "\n")
+	return s, utf8.RuneCountInString(s) <= most
+}
+
 // Tidy checks a profile and evens out its spaces.
 func (p Profile) Tidy() (Profile, error) {
 	var ok bool
@@ -111,6 +132,9 @@ func (p Profile) Tidy() (Profile, error) {
 	}
 	if p.Pronouns, ok = plain(p.Pronouns, 40, false); !ok {
 		return p, errors.New("use up to 40 characters for pronouns")
+	}
+	if p.Bio, ok = written(p.Bio, MaxBio); !ok {
+		return p, fmt.Errorf("use up to %d characters for the bio", MaxBio)
 	}
 	var l []Contact
 	for _, c := range p.Contacts {

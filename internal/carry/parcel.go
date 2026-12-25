@@ -44,6 +44,7 @@ type Person struct {
 	Username string `json:"username"`
 	Name     string `json:"name,omitempty"`
 	Pronouns string `json:"pronouns,omitempty"`
+	Bio      string `json:"bio,omitempty"`
 	Picture  string `json:"picture,omitempty"` // file in faces/, named after its contents
 	Since    int64  `json:"since,omitempty"`   // things written before this are by someone else
 	Gone     bool   `json:"gone,omitempty"`

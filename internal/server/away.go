@@ -67,7 +67,7 @@ func (s *Server) ownPeople() (lines []carry.Line, faces map[string]string) {
 		if !a.Suspended {
 			p.Name = a.Name
 			if !a.StayHome {
-				p.Pronouns = a.Pronouns
+				p.Pronouns, p.Bio = a.Pronouns, a.Bio
 				if a.Picture != "" {
 					if b, err := os.ReadFile(s.faceFile(a.ID)); err == nil && len(b) <= maxFace {
 						p.Picture = pictureID(b)
@@ -135,8 +135,8 @@ func fitPerson(i carry.Item) bool {
 	if p == nil || p.Username != i.Target || !accounts.IsUsername(p.Username) || p.Picture != "" && !facePath.MatchString("faces/"+p.Picture+".jpg") {
 		return false
 	}
-	t, err := accounts.Profile{Name: p.Name, Pronouns: p.Pronouns}.Tidy()
-	return err == nil && t.Name == p.Name && t.Pronouns == p.Pronouns
+	t, err := accounts.Profile{Name: p.Name, Pronouns: p.Pronouns, Bio: p.Bio}.Tidy()
+	return err == nil && t.Name == p.Name && t.Pronouns == p.Pronouns && t.Bio == p.Bio
 }
 
 // takePerson remembers someone from elsewhere. The lock must be held.
@@ -280,7 +280,7 @@ func (s *Server) awayPerson(w http.ResponseWriter, r *http.Request, username, co
 	if name == "" {
 		name = username
 	}
-	s.render(w, r, 200, "person", name, "people", map[string]any{"Name": name, "Username": s.handle(username, n.Key, n.Name), "Pronouns": who.Pronouns, "Face": s.awayFaceURL(who),
+	s.render(w, r, 200, "person", name, "people", map[string]any{"Name": name, "Username": s.handle(username, n.Key, n.Name), "Pronouns": who.Pronouns, "Bio": bio(who.Bio), "Face": s.awayFaceURL(who),
 		"Posts": posts, "Home": s.outpostName(n.Key, n.Name), "HomeAbout": n.About, "HomeCode": n.Code, "Trusted": n.Trust == trusted})
 }
 

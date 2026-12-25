@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"net/http"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -275,24 +274,6 @@ func (s *Server) pluginToggle(w http.ResponseWriter, r *http.Request) {
 	}
 	s.plug.Load(next)
 	http.Redirect(w, r, "/operator", http.StatusSeeOther)
-}
-
-// kit lists copies of OpenOutpost itself, so one outpost can start another.
-func (s *Server) kit(w http.ResponseWriter, r *http.Request) {
-	s.render(w, r, 200, "kit", "Start another outpost", "", s.kitFiles())
-}
-
-func (s *Server) kitFile(w http.ResponseWriter, r *http.Request) {
-	name := r.PathValue("name")
-	p := filepath.Join(s.opt.DataDir, "kit", name)
-	st, err := os.Lstat(p)
-	if err != nil || !st.Mode().IsRegular() || strings.HasPrefix(name, ".") || strings.ContainsAny(name, `/\`) {
-		s.notFound(w, r)
-		return
-	}
-	w.Header().Set("Content-Type", "application/octet-stream")
-	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", name))
-	http.ServeFile(w, r, p)
 }
 
 var _ plugins.Host = (*Server)(nil)

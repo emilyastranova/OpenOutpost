@@ -21,6 +21,7 @@ var (
 	// posted is for what people type into a box here.
 	posted = goldmark.New(goldmark.WithExtensions(extension.GFM), goldmark.WithRendererOptions(html.WithHardWraps()),
 		goldmark.WithParserOptions(parser.WithASTTransformers(util.Prioritized(fitIn{}, 900))))
+	manual = goldmark.New(goldmark.WithExtensions(extension.GFM), goldmark.WithParserOptions(parser.WithAutoHeadingID()))
 	// Forms are cleaned away, so the boxes of a checklist become characters.
 	boxes = strings.NewReplacer(`<input checked="" disabled="" type="checkbox"> `, "☑ ", `<input disabled="" type="checkbox"> `, "☐ ")
 )
@@ -32,6 +33,9 @@ func Markdown(s string) string { return convert(md, s) }
 // come below the title of the page, and pictures from elsewhere become links,
 // since they would not load here.
 func Posted(s string) string { return convert(posted, s) }
+
+// Manual converts the documentation, with headings that links can point to.
+func Manual(s string) string { return convert(manual, s) }
 
 func convert(m goldmark.Markdown, s string) string {
 	var b bytes.Buffer

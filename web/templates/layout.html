@@ -44,7 +44,7 @@
 <footer><div class="wrap">
 <form method="post" action="/view"><input type="hidden" name="back" value="{{.Here}}">
 {{if .Eink}}<button name="view" value="standard">Switch to the standard view</button>{{else}}<button name="view" value="eink">Switch to the e-ink view</button>{{end}}</form>
-<nav aria-label="More pages"><a href="/bulletins">Bulletins</a> <a href="/carry">Carry updates</a> <a href="/outposts">Outposts</a> {{if .Brand.HasContacts}}<a href="/contacts">Official contacts</a> {{end}}<a href="/keys">Signing keys</a> <a href="/kit">Start another outpost</a> <a href="/operator">Operator</a></nav>
+<nav aria-label="More pages"><a href="/bulletins">Bulletins</a> <a href="/carry">Carry updates</a> <a href="/outposts">Outposts</a> {{if .Brand.HasContacts}}<a href="/contacts">Official contacts</a> {{end}}<a href="/keys">Signing keys</a> <a href="/kit">Dev kit and guides</a> <a href="/operator">Operator</a></nav>
 </div></footer>
 {{if .Eink}}<div class="pager" data-pager hidden><button type="button" data-turn="-1">Previous screen</button><button type="button" data-turn="1">Next screen</button></div>{{end}}
 </body>
@@ -67,7 +67,8 @@
 
 {{define "handle"}}{{with .Prov.Handle}} <span class="handle">{{.}}</span>{{end}}{{end}}
 
-{{define "by"}}{{if .Face}}<img class="face" src="{{.Face}}" alt="" width="24" height="24" loading="lazy"> {{end}}{{if .Person}}<a href="/people/{{.Person}}">{{.Author}}</a>{{else}}{{.Author}}{{end}}{{if .Prov.Pronouns}} ({{.Prov.Pronouns}}){{end}}{{template "handle" .}}{{end}}
+{{define "byline"}}<div class="byline">{{if .Face}}<img class="face" src="{{.Face}}" alt="" width="44" height="44" loading="lazy">{{end}}<div><p class="by"><strong>{{if .Person}}<a href="/people/{{.Person}}">{{.Author}}</a>{{else}}{{.Author}}{{end}}</strong>{{if .Prov.Pronouns}} ({{.Prov.Pronouns}}){{end}}</p>
+<p class="meta">{{if .Prov.Handle}}<span class="handle">{{.Prov.Handle}}</span> {{else if and .Person (ne .Person .Author)}}<span class="handle">@{{.Person}}</span> {{end}}<span class="when">{{if ne .Kind "reply"}}<span class="cat">{{.Label}}</span>, {{end}}{{date .Time}}</span></p></div></div>{{end}}
 
 {{define "row"}}<li class="item{{if .Hidden}} hidden-item{{end}}"><a href="{{.URL}}"><strong>{{.Title}}</strong></a>
 <p class="meta"><span class="cat">{{.Label}}</span> {{.Author}}{{template "handle" .}}, {{date .Time}}{{if .Replies}}, {{count .Replies "reply" "replies"}}{{end}}{{if .Images}}, {{count .ImageCount "picture" "pictures"}}{{end}} {{template "tag" .Prov}}{{if .Hidden}} <span class="tag bad">Hidden</span>{{end}}</p></li>{{end}}

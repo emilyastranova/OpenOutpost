@@ -573,6 +573,9 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("GET /offline", s.offline)
 	m.HandleFunc("GET /export", s.export)
 	m.HandleFunc("GET /outpost-ca.crt", s.caCert)
+	m.HandleFunc("GET /docs/{name}", s.guidePage)
+	m.HandleFunc("GET /docs/images/{name}", s.guidePicture)
+	m.HandleFunc("GET /docs", func(w http.ResponseWriter, r *http.Request) { http.Redirect(w, r, "/kit", http.StatusSeeOther) })
 	m.HandleFunc("GET /kit", s.kit)
 	m.HandleFunc("GET /kit/{name}", s.kitFile)
 

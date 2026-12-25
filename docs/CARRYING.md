@@ -43,11 +43,11 @@ Under **Bulletins**, an operator can publish notices that appear at the top of t
 - Listings from plugins: market, jobs, supplies and requests, and businesses and public services from the directory. People in the directory stay at home.
 - Pictures, if ticked
 - Library files, maps and apps that you choose
-- New versions of OpenOutpost, if ticked
+- New versions of OpenOutpost, and the dev kit, if ticked
 
 When you hide or remove something, that travels too. Pins, passwords, passkeys, contact methods, codes, settings and sample content never do.
 
-People who wrote something that travels are described along with it: username, display name, pronouns and, if pictures are ticked, their picture. They are shown as `ana@longmont`. If two outposts have the same name, part of the code is added, as in `ana@longmont-jnhrl`. Changes follow with the next parcel. Anyone can keep their pronouns and picture at home, under **My account**. Listings from plugins show only the name they were given.
+People who wrote something that travels are described along with it: username, display name, pronouns, bio and, if pictures are ticked, their picture. They are shown as `ana@longmont`. If two outposts have the same name, part of the code is added, as in `ana@longmont-jnhrl`. Changes follow with the next parcel. Anyone can keep their pronouns, bio and picture at home, under **My account**. Listings from plugins show only the name they were given.
 
 ### Hiding an outpost
 
@@ -58,7 +58,7 @@ What someone wrote can only be changed at the outpost where they wrote it. If a 
 ### Updating OpenOutpost by hand
 
 1. On any computer with the source, run `./build.sh kit` and copy `dist/` to `data/kit/` at one outpost.
-2. Tick **OpenOutpost itself** when packing a parcel there.
+2. Tick **OpenOutpost itself** when packing a parcel there. **OpenOutpost and the dev kit** also takes the Go tools along, which are much larger.
 3. The receiving operator must have allowed new versions from that outpost, which is a separate step from trusting its news. The version then shows under **Other outposts**, and is installed when they press **Install and restart**.
 
 Before it replaces anything, the outpost checks the signature and checksum again and runs the new program once. The old program stays next to it with `.old` added to its name.
@@ -112,7 +112,7 @@ An outpost's code is the first 100 bits of the SHA-256 of `openoutpost code`, a 
 - `contribution` carries a `record`, in the same form as in `data/community/log.jsonl`
 - `withdraw` takes back the contribution named in `target`
 - `entry` is something a plugin shares, with `plugin`, `target`, `time` and `value`
-- `person` describes the account named in `target` at the outpost that signed it. `person` holds `username`, `name`, `pronouns`, `picture` and `since`, or `gone` if the account no longer has anything that travels. It applies to contributions by that `user` with the same key, written after `since`. Older versions of OpenOutpost ignore it and count it as refused.
+- `person` describes the account named in `target` at the outpost that signed it. `person` holds `username`, `name`, `pronouns`, `bio` (Markdown), `picture` and `since`, or `gone` if the account no longer has anything that travels. It applies to contributions by that `user` with the same key, written after `since`. Older versions of OpenOutpost ignore it and count it as refused.
 
 `picture` is the first 40 hexadecimal digits of the SHA-256 of a JPEG, which is in the parcel as `faces/PICTURE.jpg`.
 

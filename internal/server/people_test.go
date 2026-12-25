@@ -388,7 +388,7 @@ func TestProfiles(t *testing.T) {
 	has(t, page, "Ann Lee 🌲", "@ann-lee, she/they", "Node !a1b2c3d4 &lt;b&gt;", "4 Mill Lane\nCedar Hollow", "Hello", `href="tel:5550100"`)
 	hasNot(t, page, "tel:144")
 	// The new name shows on what was written before, with a link.
-	has(t, guest.get("/board/"+id), `<a href="/people/ann-lee">Ann Lee 🌲</a> (she/they)`, "(@ann-lee)")
+	has(t, guest.get("/board/"+id), `<a href="/people/ann-lee">Ann Lee 🌲</a></strong> (she/they)`, "(@ann-lee)")
 	has(t, guest.get("/api/v1/posts"), `"user":"ann-lee"`)
 
 	ann.do("POST", "/account", "application/x-www-form-urlencoded", strings.Replace(body, "everyone", "members", 1))

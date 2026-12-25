@@ -9,7 +9,7 @@ An offline knowledge hub for when the Internet is gone. Run it on almost any com
 - **Search inside everything.** Build an index to search every word at once, or save the space and let visitors run a slower deep search.
 - **Clear origins.** Every page says whether it is a backup, was added by the operator, or came from the community. Checksums catch changed files.
 - **Board and community pages.** Anyone can contribute, with or without an account. Text can be formatted with buttons or by typing Markdown, with a preview. Posts can have pictures, which are made small unless someone needs the full detail. Operators can pin, endorse, hide and remove. PGP signatures are optional.
-- **Accounts, if you want one.** A username and a passkey, or a password if you prefer, with no email or phone number. People can add a picture, a display name, pronouns and any way to reach them, from a Meshtastic node to a bench at noon on Sundays. Only you, the helpers you choose and the operator can change what you add. Guests get a code for each thing they add instead, and are marked as guests.
+- **Accounts, if you want one.** A username and a passkey, or a password if you prefer, with no email or phone number. People can add a picture, a display name, pronouns, a bio and any way to reach them, from a Meshtastic node to a bench at noon on Sundays. Only you, the helpers you choose and the operator can change what you add. Guests get a code for each thing they add instead, and are marked as guests.
 - **News that travels by hand.** Runners carry signed parcels from outpost to outpost, in the app or as a file. Everything shows where it was written, and anything changed on the way is refused. New versions of OpenOutpost travel the same way. See [docs/CARRYING.md](docs/CARRYING.md).
 - **Maps.** Street and trail maps that work offline, with wells, clinics, shelters and hazards marked by the people nearby. Tap a trail for its name and length. Any area can be printed to scale, over several sheets if needed, with a grid, a key and scale bars. Operators cut out the area they need, and places can be exchanged with GPS units as .gpx.
 - **Video.** Plays Khan Academy, TED and other video archives from Kiwix, with subtitles.
@@ -72,7 +72,7 @@ Everything it saves goes in `data/`. Back up that folder and you have backed up 
 | `data/index/` | Search indexes. Safe to delete. |
 | `data/branding/` | The outpost's seal or logo |
 | `data/plugins/`, `data/plugin-data/` | Plugins and what they store |
-| `data/kit/` | Copies of OpenOutpost for others to download |
+| `data/kit/` | Copies of OpenOutpost and its dev kit for others to download |
 | `data/certs/` | The outpost's certificate authority. Keep `ca.key` private. |
 | `data/identity.json` | The key that signs parcels. Keep it private, and back it up. |
 | `data/outposts.json` | Other outposts, and which ones you trust |
@@ -87,13 +87,15 @@ To use files on another drive, pass `-library /path/to/files`.
 
 ## Rebuild it without the Internet
 
-All libraries are in `vendor/`, so Go is the only thing needed to build. To prepare for losing that too, put the [Go archives](https://go.dev/dl/) for your machines in `toolchain/` and run:
+Every outpost can hold a dev kit: programs for 16 platforms, the source with all libraries, and Go for Windows, Mac and Linux. Visitors find it under **Dev kit and guides**, along with these guides, and need nothing else to repair or change OpenOutpost. Make one with:
 
 ```
 ./build.sh kit
 ```
 
-Copy `dist/` to `data/kit/`. The outpost then offers programs for 15 platforms, its source and the Go toolchain to anyone who visits "Start another outpost".
+Then copy what is in `dist/` to `data/kit/`. No downloads are needed, because Go can build itself for the other systems. See [Changing OpenOutpost](docs/DEVELOPING.md).
+
+[Looking after an outpost](docs/MAINTAINING.md) covers starting with the computer, backups, moving, updates and repairs. The plan for phones, ESP32 boards and routers is in [Small and unusual hosts](docs/HOSTS.md).
 
 ## Offline use in browsers needs HTTPS
 
@@ -107,7 +109,7 @@ Browsers only allow passkeys on secure sites with a name, never at a number such
 
 To use other names, such as `library.lan`, add them under Operator, **Certificate**. Devices that already accepted the certificate keep working at the old addresses, and accept the new one only to use a new name. The same page can replace the certificate, for example if someone may have copied its key.
 
-An account belongs to one outpost. Passwords, passkeys, contact methods and the list of who owns what never travel in parcels. What someone wrote does, and so do their username, display name, pronouns and picture. At other outposts they appear as `ana@longmont`: Ana, who was signed in at Longmont. The outpost signs this, so no other outpost can speak for its people. Anyone can keep their pronouns and picture at home, under **My account**.
+An account belongs to one outpost. Passwords, passkeys, contact methods and the list of who owns what never travel in parcels. What someone wrote does, and so do their username, display name, pronouns, bio and picture. At other outposts they appear as `ana@longmont`: Ana, who was signed in at Longmont. The outpost signs this, so no other outpost can speak for its people. Anyone can keep their pronouns, bio and picture at home, under **My account**.
 
 ### Operators
 

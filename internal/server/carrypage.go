@@ -64,9 +64,13 @@ func (s *Server) carryPage(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) showCarry(w http.ResponseWriter, r *http.Request, status int, rc *receipt, problem string) {
-	var size int64
+	var size, tools int64
 	for _, k := range s.kitFiles() {
-		size += k.Size
+		if k.isTool() {
+			tools += k.Size
+		} else {
+			size += k.Size
+		}
 	}
 	var others []neighbour
 	for _, n := range s.net.list() {
@@ -75,13 +79,13 @@ func (s *Server) showCarry(w http.ResponseWriter, r *http.Request, status int, r
 		}
 	}
 	s.render(w, r, status, "carry", "Carry updates", "carry", map[string]any{
-		"Code": s.ownCode(), "Key": s.net.id.Key, "Outposts": others, "Files": s.carryFiles(), "Program": size, "Version": s.opt.Version,
+		"Code": s.ownCode(), "Key": s.net.id.Key, "Outposts": others, "Files": s.carryFiles(), "Program": size, "Tools": tools, "Version": s.opt.Version,
 		"Receipt": rc, "Error": problem, "Pictures": s.imageUse(),
 	})
 }
 
 func orderFrom(q url.Values) order {
-	return order{For: q.Get("for"), Pictures: q.Get("pictures") != "", Files: q["file"], Program: q.Get("program") != "", All: q.Get("all") != ""}
+	return order{For: q.Get("for"), Pictures: q.Get("pictures") != "", Files: q["file"], Program: q.Get("program") != "" || q.Get("tools") != "", Tools: q.Get("tools") != "", All: q.Get("all") != ""}
 }
 
 func (s *Server) carryParcel(w http.ResponseWriter, r *http.Request) {
@@ -296,6 +300,11 @@ func (s *Server) outpostsSave(w http.ResponseWriter, r *http.Request) {
 				fail(sentence(err))
 				return
 			}
+		}
+	case "shelve":
+		if err := s.shelve(r.FormValue("version")); err != nil {
+			fail("The files were not added: " + sentence(err))
+			return
 		}
 	case "install":
 		if s.opt.Restart == nil {

@@ -194,3 +194,7 @@ main p>.button,main p>button{margin:0 .4rem .4rem 0}.places .cat,.read .meta .ca
 .md-bar{display:flex;flex-wrap:wrap;gap:.3rem}.form .md-bar button{padding:.3rem .65rem;min-width:2.5rem;min-height:2.5rem;font-size:.95rem;font-weight:400;border-color:var(--line);background:var(--sheet)}.form .md-bar .md-b{font-weight:800}.form .md-bar .md-i{font-style:italic;font-family:var(--read)}.form .md-bar .md-see{margin-left:auto;font-weight:600;border-color:var(--mute)}.md-bar button:disabled{opacity:.45}
 .md-look{border:1px dashed var(--mute);border-radius:3px;padding:.2rem .9rem;min-height:8rem;font-weight:400}
 .md-help table{width:100%;border-collapse:collapse;font-weight:400}.md-help td{width:50%;overflow-wrap:anywhere}.md-help td>:first-child{margin-top:0}.md-help td>:last-child{margin-bottom:0}.md-help pre{border:0;background:none;padding:0;white-space:pre-wrap}.md-help h2{font-size:1.15rem}
+.way-row{position:relative}.form .way-gone{justify-self:start;padding:.1rem 0 .4rem;font-size:.95rem}.bio{margin:1rem 0 1.4rem}.bio>:first-child{margin-top:0}
+[data-way-more]{margin:.7rem 0}
+.byline{display:flex;align-items:center;gap:.7rem;margin:.8rem 0}.byline p{margin:0}.byline .face{flex:none}.by{line-height:1.35;color:var(--mute);overflow-wrap:anywhere}.by strong{color:var(--ink)}.byline .meta{display:flex;flex-wrap:wrap;gap:0 .9rem}.reply .byline{margin:.4rem 0}
+.reply.just-in{padding-left:1rem}

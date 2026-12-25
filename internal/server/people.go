@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"openoutpost/internal/accounts"
+	"openoutpost/internal/clean"
+	"openoutpost/internal/library"
 	"openoutpost/internal/plugins"
 	"openoutpost/internal/store"
 )
@@ -338,7 +340,8 @@ func (s *Server) showAccount(w http.ResponseWriter, r *http.Request, status int,
 		if d.Profile.Contacts == nil {
 			d.Profile = d.User.Profile
 		}
-		for more := 0; more < 2 && len(d.Profile.Contacts) < accounts.MaxContacts; more++ {
+		// One row to start with, and another when they ask for it.
+		if n := len(d.Profile.Contacts); n == 0 || r.FormValue("more") != "" && n < accounts.MaxContacts {
 			d.Profile.Contacts = append(d.Profile.Contacts, accounts.Contact{})
 		}
 		d.Devices, d.Proved = s.acc.Devices(d.User.ID), s.acc.Proved(s.token(r))
@@ -556,7 +559,7 @@ func (s *Server) saveProfile(w http.ResponseWriter, r *http.Request, u *accounts
 		s.message(w, r, http.StatusTooManyRequests, "Slow down a little", tooFast)
 		return
 	}
-	p := accounts.Profile{Name: r.FormValue("display"), Pronouns: r.FormValue("pronouns"), Members: r.FormValue("seen") == "members", StayHome: r.FormValue("travel") == "" && r.Form.Has("travels")}
+	p := accounts.Profile{Name: r.FormValue("display"), Pronouns: r.FormValue("pronouns"), Bio: r.FormValue("bio"), Members: r.FormValue("seen") == "members", StayHome: r.FormValue("travel") == "" && r.Form.Has("travels")}
 	how, detail := r.Form["how"], r.Form["detail"]
 	for i := range min(len(how), len(detail), accounts.MaxContacts+2) {
 		p.Contacts = append(p.Contacts, accounts.Contact{How: how[i], Detail: detail[i]})
@@ -569,8 +572,14 @@ func (s *Server) saveProfile(w http.ResponseWriter, r *http.Request, u *accounts
 		s.showAccount(w, r, 400, accountPage{User: u, Error: full(err), Profile: p})
 		return
 	}
-	http.Redirect(w, r, "/account?saved=1", http.StatusSeeOther)
+	to := "/account?saved=1"
+	if r.FormValue("more") != "" { // the button for another row, without scripts
+		to += "&more=1#reach"
+	}
+	http.Redirect(w, r, to, http.StatusSeeOther)
 }
+
+func bio(s string) template.HTML { return template.HTML(clean.HTML(library.Posted(s), nil).HTML) }
 
 // way is how to reach someone. A number is only a phone number if they say
 // so, because it can also be a radio frequency.
@@ -598,7 +607,7 @@ func (s *Server) person(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	u := s.user(r)
-	d := map[string]any{"Name": a.Shown(), "Username": a.Username, "Pronouns": a.Pronouns, "Face": faceURL(a), "Self": u != nil && u.ID == a.ID, "Has": len(a.Contacts) > 0, "Operator": a.Operator}
+	d := map[string]any{"Name": a.Shown(), "Username": a.Username, "Pronouns": a.Pronouns, "Bio": bio(a.Bio), "Face": faceURL(a), "Self": u != nil && u.ID == a.ID, "Has": len(a.Contacts) > 0, "Operator": a.Operator}
 	if !a.Members || u != nil || s.isOperator(r) {
 		var l []way
 		for _, c := range a.Contacts {

@@ -1,4 +1,4 @@
-/* Passkeys. Signing in with a username and password works without this file. */
+/* Accounts: passkeys and the profile form. Both work in a simpler way without this file. */
 (function () {
   "use strict";
   // Usernames have no spaces or capitals, so show what will be used.
@@ -7,6 +7,27 @@
     var at = u.selectionStart, v = u.value.toLowerCase().replace(/\s/g, "-");
     if (v !== u.value) { u.value = v; u.setSelectionRange(at, at); }
   });
+  // Ways to reach someone: add and remove rows without saving in between.
+  var more = document.querySelector("[data-way-more]");
+  if (more) (function () {
+    var set = more.parentNode, most = +set.getAttribute("data-ways");
+    function rows() { return set.querySelectorAll(".way-row"); }
+    function count() { more.hidden = rows().length >= most; }
+    function removable(row) {
+      var b = document.createElement("button"); b.type = "button"; b.className = "plain way-gone"; b.textContent = "Remove";
+      b.onclick = function () {
+        if (rows().length > 1) row.parentNode.removeChild(row);
+        else Array.prototype.forEach.call(row.querySelectorAll("input,textarea"), function (e) { e.value = ""; });
+        count(); more.focus();
+      };
+      row.appendChild(b);
+    }
+    var blank = rows()[0].cloneNode(true);
+    Array.prototype.forEach.call(blank.querySelectorAll("input,textarea"), function (e) { e.value = ""; e.removeAttribute("value"); e.textContent = ""; });
+    Array.prototype.forEach.call(rows(), removable);
+    more.type = "button";
+    more.onclick = function () { var r = blank.cloneNode(true); removable(r); set.insertBefore(r, more); count(); r.querySelector("input").focus(); };
+  })();
   if (!window.PublicKeyCredential || !navigator.credentials || !window.fetch) return;
   var $ = function (s) { return document.querySelector(s); }, out = $("[data-passkey-status]");
   function say(t) { if (out) { out.hidden = !t; out.textContent = t; } }

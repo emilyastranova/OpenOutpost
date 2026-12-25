@@ -43,6 +43,7 @@ type order struct {
 	Pictures bool
 	Files    []string // library paths
 	Program  bool
+	Tools    bool // the dev kit too
 	All      bool // even what the receiver is known to have
 }
 
@@ -215,6 +216,9 @@ func (s *Server) pack(o order) (*packing, error) {
 			kit = versionIn(k.Name, kit)
 		}
 		for _, k := range s.kitFiles() {
+			if k.isTool() && !o.Tools {
+				continue
+			}
 			info := library.SourceInfo{Version: versionIn(k.Name, kit)}
 			disk := filepath.Join(s.kitDir(), k.Name)
 			sum, err := s.lib.Sum(library.File{Path: "kit:" + k.Name, Disk: disk})

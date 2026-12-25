@@ -10,6 +10,7 @@
 <label class="radio"><input type="checkbox" name="pictures" value="1" checked> Pictures{{if $d.Pictures}}, up to {{size $d.Pictures}}{{end}}</label>
 {{if $d.Files}}<details><summary>Library files, maps and apps</summary>{{$g := ""}}{{range $d.Files}}{{if ne .Group $g}}{{$g = .Group}}<h3>{{.Group}}</h3>{{end}}<label class="pick"><input type="checkbox" name="file" value="{{.Path}}"> <span>{{.Title}} <span class="size">{{size .Size}}</span></span></label>{{end}}</details>{{end}}
 {{if $d.Program}}<label class="radio"><input type="checkbox" name="program" value="1"> OpenOutpost itself, version {{$d.Version}}, {{size $d.Program}}</label>{{end}}
+{{if $d.Tools}}<label class="radio"><input type="checkbox" name="tools" value="1"> OpenOutpost and the dev kit, for changing it, {{size $d.Tools}} more</label>{{end}}
 <label>Your name <span class="hint">optional, for the delivery log</span><input name="runner" maxlength="60" data-remember="author"></label>
 <p><button>Download the parcel</button> <button type="button" class="main" data-carry-take hidden>Carry it in this app</button></p><p data-carry-status role="status"></p></form></section>
 <section data-carrying hidden><h2>What you are carrying</h2><ul class="list" data-carried></ul></section>

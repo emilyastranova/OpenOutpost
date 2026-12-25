@@ -1,14 +1,14 @@
 {{define "content"}}{{$d := .Data}}{{$v := .}}{{$p := $d.Post}}<article class="wrap read">
 <p class="crumb"><a href="/board">Board</a></p>
 <h1>{{$p.Title}}</h1>
-<p class="meta"><span class="cat">{{$p.Label}}</span> {{template "by" $p}}, {{date $p.Time}}</p>
+{{template "byline" $p}}
 {{template "prov" $p.Prov}}
 <div class="prose">{{$p.HTML}}</div>
 {{if $p.Signed}}<p class="meta">Signed {{date $p.SignedAt}}. <a href="/signed/{{$p.ID}}">Signed original</a></p>{{end}}
 {{template "own" $d.Access}}
 {{if $v.Operator}}{{template "moderate" args $p $v.Here}}{{end}}
 <section><h2>Replies</h2>
-{{range $d.Replies}}<div class="reply{{if .Hidden}} hidden-item{{end}}" id="{{.ID}}"><p class="meta"><strong>{{template "by" .}}</strong>, {{date .Time}} {{template "tag" .Prov}}{{if .Hidden}} <span class="tag bad">Hidden</span>{{end}}</p><div class="prose">{{.HTML}}</div>
+{{range $d.Replies}}<div class="reply{{if .Hidden}} hidden-item{{end}}" id="{{.ID}}">{{template "byline" .}}<p class="meta">{{template "tag" .Prov}}{{if .Hidden}} <span class="tag bad">Hidden</span>{{end}}</p><div class="prose">{{.HTML}}</div>
 {{if .Signed}}<p class="meta">Signed {{date .SignedAt}}. <a href="/signed/{{.ID}}">Signed original</a></p>{{end}}
 {{with index $d.Mine .ID}}{{if .Thing}}{{template "own" .}}{{end}}{{end}}{{if $v.Operator}}{{template "moderate" args . $v.Here}}{{end}}</div>{{else}}<p>No replies yet.</p>{{end}}
 <h3 id="reply">Reply</h3>
