@@ -20,5 +20,5 @@
 <section id="outposts"><h2>Is it genuine?</h2>
 <p>Every outpost has its own code. This one is:</p><p class="code">{{$d.Code}}</p>
 <p>Compare codes with the other operator in person, by radio or on paper. If they match, the parcel is from them.</p>
-{{if $d.Outposts}}<table><thead><tr><th>Outpost</th><th>Code</th><th></th></tr></thead><tbody>{{range $d.Outposts}}<tr><td>{{.Name}}</td><td class="fp">{{.Code}}</td><td>{{if eq .Trust "trusted"}}<span class="tag signed">Confirmed</span>{{else}}Not confirmed{{end}}</td></tr>{{end}}</tbody></table>{{end}}
+{{if $d.Outposts}}<table><thead><tr><th>Outpost</th><th>Code</th><th></th></tr></thead><tbody>{{range $d.Outposts}}<tr><td>{{.Name}}{{with .About}}<p class="meta">{{.}}</p>{{end}}</td><td class="fp">{{.Code}}</td><td>{{if eq .Trust "trusted"}}<span class="tag signed">Confirmed</span>{{else}}Not confirmed{{end}}</td></tr>{{end}}</tbody></table>{{end}}
 {{if .Operator}}<p><a class="button" href="/operator/outposts">Manage outposts</a></p>{{end}}</section></div>{{end}}

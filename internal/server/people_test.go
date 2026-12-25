@@ -341,7 +341,7 @@ func TestCertificatePage(t *testing.T) {
 	has(t, page, "not a name that can be used", "library.lan")
 	_, page = x.form("/operator/certificate", "do", "names", "names", "library.lan\r\nhall.local")
 	has(t, page, "Saved.", "https://library.lan:8443", "https://hall.local:8443")
-	if len(told) != 2 || len(x.s.auth.Extra()) != 2 {
+	if len(told) != 3 || told[0] != x.s.Address() || len(x.s.addedNames()) != 2 {
 		t.Error(told)
 	}
 	has(t, x.get("/offline"), "library.lan")

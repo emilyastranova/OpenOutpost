@@ -166,7 +166,7 @@ func (s *Server) logo(w http.ResponseWriter, r *http.Request) {
 func (s *Server) contacts(w http.ResponseWriter, r *http.Request) {
 	b := s.config().Branding
 	s.render(w, r, 200, "contacts", "Official contacts", "contacts", map[string]any{
-		"About": template.HTML(clean.HTML(library.Markdown(b.About), nil).HTML), "Contacts": b.Contacts,
+		"About": template.HTML(clean.HTML(library.Posted(b.About), nil).HTML), "Contacts": b.Contacts,
 	})
 }
 
@@ -176,7 +176,7 @@ func (s *Server) contactPart() (part, bool) {
 	if len(b.Contacts) == 0 && b.About == "" {
 		return part{}, false
 	}
-	h := library.Markdown(b.About)
+	h := library.Posted(b.About)
 	if len(b.Contacts) > 0 {
 		h += "<table><thead><tr><th>Who</th><th>How</th><th>Notes</th></tr></thead><tbody>"
 		for _, c := range b.Contacts {
@@ -206,6 +206,7 @@ func (s *Server) showBranding(w http.ResponseWriter, r *http.Request, status int
 		limit = defaultMax
 	}
 	s.render(w, r, status, "branding", "Name and contacts", "operator", map[string]any{
+		"Address": s.config().Address, "Port": s.opt.HTTPSPort, "Next": s.addressFor(name), "New": s.unnamed(), "Handle": slug(s.config().Name),
 		"Name": name, "B": b, "Error": msg, "Saved": r.URL.Query().Get("saved") != "", "ImageLimit": limit, "ImageUse": s.imageUse(),
 	})
 }
@@ -264,6 +265,11 @@ func (s *Server) brandingSave(w http.ResponseWriter, r *http.Request) {
 		}
 		return nil
 	}()
+	// The first real name also gives the outpost its address. After that people
+	// may rely on it, so it only changes if the operator says so.
+	if err == nil && (s.unnamed() || r.FormValue("move") != "") {
+		err = s.moveAddress(s.addressFor(name))
+	}
 	if err == nil {
 		err = s.update(func(c *Config) error { c.Name, c.Branding, c.ImageLimit = name, next, limit; return nil })
 	}

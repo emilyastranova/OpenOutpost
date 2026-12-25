@@ -1,7 +1,7 @@
 {{define "do"}}<form method="post" action="/operator/outposts"><input type="hidden" name="code" value="{{index . 0}}"><button name="do" value="{{index . 1}}">{{index . 2}}</button></form>{{end}}
 {{define "content"}}{{$d := .Data}}<div class="wrap read"><h1>Other outposts</h1>{{template "tabs" "outposts"}}
 {{if $d.Error}}<p class="error" role="alert">{{$d.Error}}.</p>{{end}}{{with $d.Receipt}}{{template "receipt" .}}{{end}}
-<p>This outpost's code. Give it to other operators, so they know a parcel is really from you.</p><p class="code">{{$d.Code}}</p>
+<p>This outpost is <strong>{{.Site}}</strong>{{with .Brand.Tagline}}, {{.}}{{end}}. <a href="/operator/branding">Change the name</a></p><p>Its code. Give it to other operators, so they know a parcel is really from you.</p><p class="code">{{$d.Code}}</p>
 <section id="waiting"><h2>Waiting for you</h2>
 {{if $d.Waiting}}<ul class="list">{{range $d.Waiting}}<li class="item">{{if .Error}}<strong>{{.File}}</strong><p class="error">{{.Error}}.</p>{{else}}<strong>{{.Outpost}}</strong>{{if eq .Trust "trusted"}} <span class="tag signed">Confirmed</span>{{end}}
 <p class="fp">{{.Code}}</p><p class="meta">Packed {{date .Made}}. {{count .Count "item" "items"}}{{if .Pictures}}, {{count .Pictures "picture" "pictures"}}{{end}}{{if .Program}}, OpenOutpost itself{{end}}, {{size .Size}}</p>{{if .Files}}<ul>{{range .Files}}<li>{{.}}</li>{{end}}</ul>{{end}}{{end}}
@@ -9,7 +9,7 @@
 <p class="hint">Large parcels go faster from a USB stick. Copy them to <code>{{$d.Incoming}}</code>, and they appear here.</p></section>
 <section id="known"><h2>Outposts</h2>
 {{if $d.Outposts}}<ul class="list">{{range $d.Outposts}}<li class="item"><strong>{{.Name}}</strong>{{if eq .Trust "trusted"}} <span class="tag signed">Trusted</span>{{else if eq .Trust "blocked"}} <span class="tag bad">Blocked</span>{{else}} <span class="tag community">Not confirmed</span>{{end}}{{if .Software}} <span class="tag outpost">May send new versions</span>{{end}}
-<p class="fp">{{.Code}}</p><p class="meta">{{if .Seen}}Last parcel packed {{date .Seen}}{{else}}No parcels from here yet{{end}}</p>
+{{with .About}}<p>{{.}}</p>{{end}}<p class="fp">{{.Code}}</p><p class="meta">{{if .Seen}}Last parcel packed {{date .Seen}}{{else}}No parcels from here yet{{end}}</p>
 <div class="moderate">{{if eq .Trust "trusted"}}{{if .Software}}{{template "do" args .Code "nosoftware" "Refuse new versions"}}{{else}}{{template "do" args .Code "software" "Accept new versions of OpenOutpost"}}{{end}}{{template "do" args .Code "untrust" "Stop trusting"}}{{else}}{{template "do" args .Code "trust" "The code matches, trust it"}}{{end}}{{if ne .Trust "blocked"}}{{template "do" args .Code "block" "Block"}}{{end}}{{template "do" args .Code "forget" "Forget"}}</div></li>{{end}}</ul>{{else}}<p>None yet.</p>{{end}}
 <h3>Trust an outpost before its first parcel</h3><form method="post" action="/operator/outposts" class="form"><label>Its code<input name="code" required maxlength="40" autocomplete="off" placeholder="XXXXX-XXXXX-XXXXX-XXXXX"></label><label>Its name <span class="hint">optional</span><input name="name" maxlength="80"></label>
 <label class="radio"><input type="checkbox" name="software" value="1"> Also accept new versions of OpenOutpost from it</label><button name="do" value="add">Trust this outpost</button></form>

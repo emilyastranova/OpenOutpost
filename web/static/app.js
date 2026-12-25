@@ -6,8 +6,53 @@
   var doc = document;
   function $(s) { return doc.querySelector(s); }
   function each(s, f) { Array.prototype.forEach.call(doc.querySelectorAll(s), f); }
-  function load(k, d) { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } }
-  function keep(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
+
+  // --- Which outpost is this? -------------------------------------------
+  // Two outposts can have the same address, and a browser takes them for one
+  // site. So everything kept here is filed under the outpost it belongs to.
+  // Only what is about the person or the device is shared.
+  var me = doc.body.getAttribute("data-outpost") || "", hide = doc.body.getAttribute("data-hide") || "";
+  var SHARED = /^(carrying|lastoutpost|mapstyle|field\.author|outposts|here|moved|first)$/;
+  function named(k, id) { return SHARED.test(k) || !me ? k : (id || me) + ":" + k; }
+  function load(k, d, id) { try { var v = JSON.parse(localStorage.getItem(named(k, id))); return v === null ? d : v; } catch (e) { return d; } }
+  function keep(k, v) { try { localStorage.setItem(named(k), JSON.stringify(v)); return true; } catch (e) { return false; } }
+  // Versions before this one did not file anything. What they left belongs to
+  // the first outpost seen since.
+  if (me && load("first", null) === null) {
+    var old = ["news", "read", "newsAt", "notify", "reminders", "answers", "later", "outbox", "codes", "saved", "rules", "packs", "menu", "menued", "basics", "synced", "layout", "maps", "mapview", "mapprint"], had = false;
+    try {
+      old.forEach(function (k) { var v = localStorage.getItem(k); if (v === null) return; had = true; localStorage.setItem(named(k), v); localStorage.removeItem(k); });
+    } catch (e) {}
+    keep("first", had ? me : "-");
+    if (had) { // copies made by that version still run its scripts, so make them anew
+      var l0 = load("saved", {});
+      keep("stale", Object.keys(l0).filter(function (u) { return typeof l0[u] === "string" || !l0[u].by; }));
+      ["menued", "basics", "synced", "layout"].forEach(function (k) { localStorage.removeItem(named(k)); });
+    }
+  }
+  // Such a copy may still have been written on. That is for its own outpost.
+  if (me && load("first", "-") !== "-") ["outbox", "later"].forEach(function (k) {
+    try {
+      var left = JSON.parse(localStorage.getItem(k)), id = load("first");
+      if (!left || !left.length) return;
+      localStorage.setItem(named(k, id), JSON.stringify(load(k, [], id).concat(left))); localStorage.removeItem(k);
+    } catch (e) {}
+  });
+  function shelfOf(kind, id) { return !me || load("first", "-") === (id || me) ? kind : kind + "-" + (id || me); }
+  function ours(r) { var at = r.headers.get("X-Outpost"); if (me && at && at !== me) { var e = new Error("this is another outpost"); e.other = true; throw e; } return r; }
+  window.outpost = {
+    id: me, load: load, keep: keep,
+    cache: function (kind) { return caches.open(shelfOf(kind)); },
+    match: function (u, o) { return caches.open(shelfOf("saved")).then(function (c) { return c.match(u, o); }); },
+    // ask is fetch, but only ever talks to the outpost this page is from.
+    ask: function (u, o) {
+      o = o || {}; o.headers = o.headers || {};
+      if (me) o.headers["X-Outpost"] = me;
+      if (hide && o.credentials === "omit") o.headers["X-Hide"] = hide;
+      return fetch(u, o).then(ours);
+    }
+  };
+  var ask = window.outpost.ask, store = window.outpost;
 
   // Saved pages may have been stored with the other stylesheet.
   var eink = /(^|; )view=eink/.test(doc.cookie), css = $("link[data-v]");
@@ -49,7 +94,7 @@
 
   // --- Sending later ---------------------------------------------------
   function send(p) {
-    return fetch("/api/v1/posts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(p) });
+    return ask("/api/v1/posts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(p) });
   }
   // --- Pictures ---------------------------------------------------------
   // Photos are made smaller here, before sending, so they cross a weak signal
@@ -94,7 +139,7 @@
     function next(n) {
       if (n === blobs.length) return Promise.resolve(out);
       if (tell) tell("Sending picture " + (n + 1) + " of " + blobs.length + "…");
-      return fetch("/api/v1/images" + (full ? "?quality=full" : ""), { method: "POST", body: blobs[n] }).then(function (r) {
+      return ask("/api/v1/images" + (full ? "?quality=full" : ""), { method: "POST", body: blobs[n] }).then(function (r) {
         return r.json().then(function (a) {
           if (r.status === 429 || r.status >= 500) throw new Error("busy");
           if (!r.ok) throw new Refused(a.error);
@@ -163,7 +208,7 @@
       ev.preventDefault();
       var g = function (n) { var e = f.elements[n]; return e ? e.value : ""; };
       var p = { kind: f.getAttribute("data-outbox"), title: g("title"), body: g("body"), author: g("author"), category: g("category"), replaces: g("replaces"), code: g("code"), parent: f.getAttribute("data-parent") || "", lat: g("lat"), lon: g("lon"), days: g("days") };
-      var out = f.querySelector("[data-outbox-status]"), btn = f.querySelector("button");
+      var out = f.querySelector("[data-outbox-status]"), btn = f.querySelector("button:not([type=button])");
       var pick = f.querySelector("[type=file]"), files = pick ? pick.files : [], full = !!f.querySelector("[name=quality][value=full]:checked");
       p.images = [];
       Array.prototype.forEach.call(f.querySelectorAll("[name=keep]:checked"), function (k) { p.images.push({ id: k.value, caption: g("caption-" + k.value) }); });
@@ -194,6 +239,82 @@
         });
       });
     });
+  });
+
+  // --- Formatting --------------------------------------------------------
+  // Buttons type the Markdown, so what is sent is the same without them.
+  var MARKS = [["B", "Bold", "**", "b"], ["I", "Italic", "*", "i"], ["Heading", "", "# "], ["List", "", "- "], ["1. 2. 3.", "Numbered list", "1. "], ["Checklist", "", "- [ ] "], ["Quote", "", "> "], ["Link", "", "[", "k"]];
+  var LINE = /^(#{1,6} |- \[[ xX]\] |[-*] |\d+\. |> )/;
+  function type(t, from, to, text, a, b) {
+    t.focus(); t.setSelectionRange(from, to);
+    var want = t.value.slice(0, from) + text + t.value.slice(to);
+    try { doc.execCommand(text ? "insertText" : "delete", false, text); } catch (e) {} // this way it can be undone
+    if (t.value !== want) t.value = want;
+    t.setSelectionRange(a, b); t.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+  function mark(t, m) {
+    var v = t.value, a = t.selectionStart, b = t.selectionEnd, s = v.slice(a, b), n = m.length;
+    if (/^\*+$/.test(m)) {
+      var gap = /^\s*/.exec(s)[0].length, end = /\s*$/.exec(s)[0].length;
+      if (s.trim()) { a += gap; b -= end; s = v.slice(a, b); }
+      var stars = /\**$/.exec(v.slice(0, a))[0].length, after = /^\**/.exec(v.slice(b))[0].length;
+      if (stars >= n && after >= n && (n === 2 || stars !== 2)) type(t, a - n, b + n, s, a - n, b - n);
+      else type(t, a, b, m + s + m, a + n, b + n);
+    } else if (m === "[") {
+      if (/^(https?:\/\/|\/)\S+$/.test(s)) type(t, a, b, "[link text](" + s + ")", a + 1, a + 10);
+      else { s = s || "link text"; type(t, a, b, "[" + s + "](https://)", a + s.length + 3, a + s.length + 11); }
+    } else {
+      var from = v.lastIndexOf("\n", a - 1) + 1, to = v.indexOf("\n", b > a && v.charAt(b - 1) === "\n" ? b - 1 : b); if (to < 0) to = v.length;
+      var lines = v.slice(from, to).split("\n"), i = 0, num = /^\d/.test(m);
+      var on = lines.every(function (l) { return !l.trim() && lines.length > 1 || (num ? /^\d+\. /.test(l) : l.indexOf(m) === 0 && (LINE.exec(l) || [])[0] === m); });
+      var out = lines.map(function (l) { if (!l.trim() && lines.length > 1) return l; var bare = l.replace(LINE, ""); return on ? bare : (num ? ++i + ". " : m) + bare; }).join("\n");
+      // A list or quote right below a paragraph needs a line between them.
+      var lead = !on && from && v.slice(0, from - 1).split("\n").pop().trim() && !LINE.test(v.slice(0, from - 1).split("\n").pop()) ? "\n" : "";
+      var close = from + lead.length + out.length;
+      type(t, from, to, lead + out, lines.length > 1 ? from + lead.length : close, close);
+    }
+  }
+  each("textarea[data-md]", function (t, i) {
+    var label = t.parentNode, box = doc.createElement("div"), bar = doc.createElement("div"), look = doc.createElement("div"), see;
+    function button(text, name, f) {
+      var b = doc.createElement("button"); b.type = "button"; b.className = "quiet"; b.textContent = text;
+      if (name) { b.title = name; b.setAttribute("aria-label", name); }
+      b.onclick = f; bar.appendChild(b); return b;
+    }
+    function write() { look.hidden = true; t.hidden = false; see.textContent = "Preview"; Array.prototype.forEach.call(bar.children, function (b) { if (b !== see) b.disabled = false; }); }
+    box.className = "md"; bar.className = "md-bar"; look.className = "md-look prose"; look.hidden = true;
+    bar.setAttribute("role", "group"); bar.setAttribute("aria-label", "Formatting"); look.setAttribute("aria-live", "polite");
+    t.id = t.id || "md-" + i; label.htmlFor = t.id;
+    label.parentNode.insertBefore(box, label);
+    [label, bar, t, look].forEach(function (e) { box.appendChild(e); });
+    MARKS.forEach(function (m) { var b = button(m[0], m[1], function () { mark(t, m[2]); }); if (m[0].length === 1) b.className += " md-" + m[3]; });
+    see = button("Preview", "", function () {
+      if (!look.hidden) { write(); t.focus(); return; }
+      see.disabled = true;
+      ask("/api/v1/preview", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ body: t.value }) })
+        .then(function (r) { if (!r.ok) throw r; return r.json(); }).then(function (a) { look.innerHTML = a.html || "<p>Nothing written yet.</p>"; })
+        .catch(function () { look.textContent = "The preview needs the outpost, and it is out of range. Your text is still here."; })
+        .then(function () {
+          Array.prototype.forEach.call(bar.children, function (b) { b.disabled = b !== see; });
+          see.textContent = "Keep writing"; look.hidden = false; t.hidden = true;
+        });
+    });
+    see.className += " md-see";
+    t.addEventListener("keydown", function (e) {
+      if (e.isComposing) return;
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey) {
+        MARKS.forEach(function (m) { if (m[3] && m[3] === e.key.toLowerCase()) { e.preventDefault(); mark(t, m[2]); } });
+      } else if (e.key === "Enter" && !e.shiftKey && t.selectionStart === t.selectionEnd) {
+        var at = t.selectionStart, from = t.value.lastIndexOf("\n", at - 1) + 1, line = t.value.slice(from, at), l = /^(\s*)(- \[[ xX]\] |[-*] |(\d+)\. |> )/.exec(line);
+        if (!l) return;
+        e.preventDefault();
+        if (line === l[0]) { type(t, from, at, "", from, from); return; } // Enter on an empty item ends the list
+        var next = "\n" + l[1] + (l[3] ? +l[3] + 1 + ". " : l[2].replace(/[xX]/, " "));
+        type(t, at, at, next, at + next.length, at + next.length);
+      }
+    });
+    if (t.form) t.form.addEventListener("reset", write);
+    if (t.form) t.form.addEventListener("invalid", write, true);
   });
 
   // --- Pages that are still working -------------------------------------
@@ -237,7 +358,9 @@
   var slow = setTimeout(function () { range("out"); }, 8000);
   fetch("/api/v1/status", { cache: "no-store" }).then(function (r) {
     if (!r.ok) throw 0;
-    clearTimeout(slow); range("in");
+    var at = r.headers.get("X-Outpost");
+    if (me && at && at !== me) return r.json().then(function (a) { clearTimeout(slow); range("out"); visiting(a.name); });
+    clearTimeout(slow); range("in"); arrive();
     flush();
     autoSync();
     return r.json().then(function (a) { handIn(a.key); });
@@ -253,12 +376,44 @@
     if (can) { var all = doc.createElement("a"); all.href = "/offline"; all.textContent = "See what is saved"; $("[data-saved-copy]").appendChild(all); }
   });
 
+  // --- Other outposts at this address ------------------------------------
+  function remember() {
+    var l = load("outposts", {}); l[me] = { name: doc.body.getAttribute("data-name"), seen: Date.now() }; keep("outposts", l);
+  }
+  function banner(text, label, go) {
+    var n = $("[data-elsewhere]"); if (!n) return;
+    var b = doc.createElement("button"); b.type = "button"; b.textContent = label; b.onclick = go;
+    n.textContent = text; n.appendChild(b); n.hidden = false;
+  }
+  function unsent(id) { return load("outbox", [], id).length + load("later", [], id).length; }
+  // A kept page from one outpost, opened next to another.
+  function visiting(name) {
+    banner("You are at " + name + " now. This is a copy from " + doc.body.getAttribute("data-name") + ", and nothing you write here is sent until you are back there.", "Go to " + name, function () { location.href = "/"; });
+  }
+  function arrive() {
+    if (!me) return;
+    var last = load("here", ""), l = load("outposts", {}), moved = load("moved", null);
+    remember();
+    if (last !== me) { keep("here", me); moved = l[last] ? last : null; keep("moved", moved); tellWorker(); }
+    if (!moved || !l[moved]) return;
+    var n = unsent(moved), was = l[moved].name;
+    banner("This is " + doc.body.getAttribute("data-name") + ". It has the same address as " + was + ", where you were before. Your sign-in and saved pages from there are kept apart" + (n ? ", and " + (n === 1 ? "1 thing" : n + " things") + " you wrote there will be sent when you are back" : "") + ".", "OK", function () { keep("moved", null); $("[data-elsewhere]").hidden = true; });
+  }
+  // The worker cannot read localStorage, so it is told what it needs.
+  function tellWorker(id) {
+    if (!window.isSecureContext || !("caches" in window) || !me) return Promise.resolve();
+    return caches.open("outposts").then(function (c) {
+      return Promise.all([c.put("/local/here", new Response(id || me)), c.put("/local/first", new Response(load("first", "-")))]);
+    }).then(function () { if (navigator.serviceWorker && navigator.serviceWorker.controller) navigator.serviceWorker.controller.postMessage("look again"); }).catch(function () {});
+  }
+
   // --- Saving for offline ----------------------------------------------
   var can = window.isSecureContext && "serviceWorker" in navigator && "caches" in window;
   if (!can) { each("[data-insecure]", function (e) { e.hidden = false; }); return; }
   // Saved pages are useless without the worker that serves them, so saving
   // waits for it and fails out loud if it could not be installed.
-  var worker = navigator.serviceWorker.register("/sw.js").then(function (reg) {
+  // A copy opened next to another outpost must not claim to be there.
+  var worker = caches.open("outposts").then(function (c) { return c.match("/local/first"); }).then(function (x) { return x ? null : tellWorker(); }).catch(function () {}).then(function () { return navigator.serviceWorker.register("/sw.js"); }).then(function (reg) {
     // Registered is not yet working: wait until it is ready to answer.
     return reg.active || Promise.race([navigator.serviceWorker.ready, new Promise(function (ok, no) { setTimeout(no, 20000); })]);
   });
@@ -284,7 +439,7 @@
     return urls.reduce(function (p, u) {
       return p.then(function () { return cache.match(u); }).then(function (hit) {
         if (hit) return hit.blob().then(function (b) { got += b.size; });
-        return fetch(u).then(function (r) {
+        return ask(u).then(function (r) {
           if (r.status !== 200) throw new Error(u);
           var c = r.body && r.clone(), put = cache.put(u, r);
           if (!c) return put.then(function () { return cache.match(u); }).then(function (x) { return x.blob(); }).then(function (b) { got += b.size; });
@@ -297,7 +452,7 @@
 
   function savePage(cache, url) {
     // Without cookies, so an operator's tools never end up in a saved copy.
-    return fetch(url, { credentials: "omit", cache: "no-cache" }).then(function (r) {
+    return ask(url, { credentials: "omit", cache: "no-cache" }).then(function (r) {
       if (!r.ok) throw new Error(url);
       return r.clone().text().then(function (html) {
         var d = new DOMParser().parseFromString(html, "text/html"), more = [], h = d.querySelector("h1");
@@ -354,7 +509,7 @@
   function sync(report) {
     if (syncing) return syncing;
     var rules = rulesNow();
-    syncing = worker.then(function () { return Promise.all([caches.open("saved"), fetch("/api/v1/packs", { cache: "no-store" }).then(function (r) { if (!r.ok) throw 0; return r.json(); })]); }).then(function (x) {
+    syncing = worker.then(function () { return Promise.all([store.cache("saved"), ask("/api/v1/packs", { cache: "no-store" }).then(function (r) { if (!r.ok) throw 0; return r.json(); })]); }).then(function (x) {
       var cache = x[0], want = wanted(x[1].packs, rules), had = savedList(), fresh = load("layout", "") !== x[1].layout;
       var gone = Object.keys(had).filter(function (u) { return had[u].by && !want[u]; });
       var todo = Object.keys(want).filter(function (u) { return fresh || !had[u] || !want[u].version || want[u].version !== had[u].version; });
@@ -413,10 +568,20 @@
       }).catch(function () {});
     }, Promise.resolve());
   }
+  function renew() {
+    var u = load("stale", [])[0];
+    if (!u) return;
+    store.cache("saved").then(function (c) { return savePage(c, u); }).then(function (s) {
+      var l = savedList(), was = l[u], media = (was || {}).media || [];
+      if (was) { was.title = s.title; was.bytes = s.bytes + (was.mediaBytes || 0); was.more = s.more.concat(media); keep("saved", l); }
+    }, function (e) { if (e.other || !e.message || e.message.charAt(0) !== "/") throw e; }) // it is gone from the outpost, so the old copy stays
+      .then(function () { keep("stale", load("stale", []).filter(function (x) { return x !== u; })); renew(); }).catch(function () {});
+  }
   function autoSync() {
+    if (can) worker.then(renew).catch(function () {});
     // What's new is kept even if nothing else was chosen.
     if (can && !Object.keys(rulesNow().packs).length && Date.now() - load("basics", 0) > 2 * 60 * 1000) {
-      keep("basics", Date.now()); worker.then(function () { return caches.open("saved"); }).then(basics).catch(function () {});
+      keep("basics", Date.now()); worker.then(function () { return store.cache("saved"); }).then(basics).catch(function () {});
     }
     if (can && Object.keys(rulesNow().packs).length && Date.now() - load("synced", 0) > 2 * 60 * 1000) sync(function () {}).catch(function () {});
   }
@@ -427,7 +592,7 @@
     var held = load("carrying", []).filter(function (p) { return p.key && p.key !== key; });
     held.reduce(function (done, p) {
       return done.then(function () { return caches.match("/carry/held/" + p.id); }).then(function (r) { return r ? r.blob() : null; }).then(function (b) {
-        if (b) return fetch("/api/v1/parcels?runner=" + encodeURIComponent(load("field.author", "")), { method: "POST", body: b }).then(function (r) { return r.status === 429 || r.status >= 500 ? null : r.json(); });
+        if (b) return ask("/api/v1/parcels?runner=" + encodeURIComponent(load("field.author", "")), { method: "POST", body: b }).then(function (r) { return r.status === 429 || r.status >= 500 ? null : r.json(); });
         return {};
       }).then(function (a) {
         if (!a) return;
@@ -441,7 +606,7 @@
   function amount(n) { return n < 1e6 ? Math.max(1, Math.round(n / 1000)) + " KB" : (n / 1e6).toFixed(1) + " MB"; }
   var btn = $("[data-save]"), at = location.pathname + location.search;
   // Copies of pages that cannot work offline were kept by earlier versions.
-  if ($("[data-no-save]") && savedList()[at]) caches.open("saved").then(function (c) { return drop(c, at); }).catch(function () {});
+  if ($("[data-no-save]") && savedList()[at]) store.cache("saved").then(function (c) { return drop(c, at); }).catch(function () {});
   if (btn) {
     var media = mediaOf(doc), total = 0, say = function (t) { status("[data-save-status]", t); };
     var kept = function () { var s = savedList()[at]; return s && !s.by && media.every(function (u) { return (s.media || []).indexOf(u) >= 0; }) ? s : null; };
@@ -459,17 +624,17 @@
     face();
     if (kept()) {
       // Browsers may clear their storage, so look before saying it is here.
-      Promise.all([at].concat(media).map(function (u) { return caches.match(u, { ignoreVary: true }); })).then(function (x) {
+      Promise.all([at].concat(media).map(function (u) { return store.match(u, { ignoreVary: true }); })).then(function (x) {
         if (!x.every(Boolean)) { var l = savedList(); delete l[at]; keep("saved", l); face(); return; }
         say("Saved on this device.");
         // In range, bring the copy up to date.
-        var s = kept(); worker.then(function () { return caches.open("saved"); }).then(function (c) { if (kept()) return refresh(c, s.media || [], s.mediaBytes || 0); }).catch(function () {});
+        var s = kept(); worker.then(function () { return store.cache("saved"); }).then(function (c) { if (kept()) return refresh(c, s.media || [], s.mediaBytes || 0); }).catch(function () {});
       });
     } else if (media.length) Promise.all(media.map(sizeOf)).then(function (n) { total = n.reduce(function (a, b) { return a + b; }, 0); face(); }).catch(function () {});
     btn.onclick = function () {
       btn.disabled = true;
       var work;
-      if (kept()) work = caches.open("saved").then(function (c) { return drop(c, at); }).then(function () { say("Removed."); });
+      if (kept()) work = store.cache("saved").then(function (c) { return drop(c, at); }).then(function () { say("Removed."); });
       else {
         say("Saving…");
         work = worker.then(function () {
@@ -478,12 +643,12 @@
           return navigator.storage && navigator.storage.estimate ? navigator.storage.estimate() : null;
         }, function () { throw new Error("worker"); }).then(function (e) {
           if (e && total && e.quota - e.usage < total * 1.1) throw new Error("space");
-          return caches.open("saved");
+          return store.cache("saved");
         }).then(function (c) {
           return saveMedia(c, media, function (n) { say("Saving… " + (total ? Math.min(99, Math.floor(100 * n / total)) + "%" : amount(n))); }).then(function (n) { return refresh(c, media, n); });
         }).then(function () { say(/^\/(read|library|community)\//.test(at) ? "Saved on this device. Out of range, you will find it in the Library and under Offline." : "Saved on this device. Out of range, you will find it under Offline."); }, function (e) {
           // Do not leave half of it behind.
-          caches.open("saved").then(function (c) {
+          store.cache("saved").then(function (c) {
             var used = {}, l = savedList(); Object.keys(l).forEach(function (u) { (l[u].more || []).forEach(function (m) { used[m] = 1; }); });
             media.forEach(function (u) { if (!used[u]) c["delete"](u); });
           }).catch(function () {});
@@ -498,12 +663,36 @@
   // With an unaccepted certificate nothing can be kept, so show how to accept it.
   worker.catch(function () { if (!navigator.serviceWorker.controller) each("[data-insecure]", function (e) { e.hidden = false; }); });
 
+  // What is kept from the others can be opened out of range, or thrown away.
+  function others() {
+    var l = load("outposts", {}), ids = Object.keys(l).filter(function (id) { return id !== me; }), ul = $("[data-other-list]");
+    ul.textContent = ""; $("[data-others]").hidden = !ids.length;
+    ids.sort(function (a, b) { return l[b].seen - l[a].seen; }).forEach(function (id) {
+      var n = Object.keys(load("saved", {}, id)).length, w = unsent(id), li = doc.createElement("li"), t = doc.createElement("strong"), p = doc.createElement("p"), row = doc.createElement("p");
+      function add(label, go) { var b = doc.createElement("button"); b.type = "button"; b.textContent = label; b.onclick = go; row.appendChild(b); row.appendChild(doc.createTextNode(" ")); }
+      li.className = "item"; t.textContent = l[id].name; p.className = "meta";
+      p.textContent = "Last visited " + new Date(l[id].seen).toLocaleDateString() + ". " + (n ? n + (n === 1 ? " page" : " pages") + " saved" : "No pages saved") + (w ? ", " + w + " waiting to be sent there" : "") + ".";
+      if (root.getAttribute("data-range") === "out") add("Open what I saved there", function () { tellWorker(id).then(function () { location.href = "/offline"; }); });
+      add("Delete it from this device", function () {
+        if (!window.confirm("Delete everything this device kept from " + l[id].name + "?" + (w ? " What is waiting to be sent there is lost." : "") + " Your account there stays.")) return;
+        var gone = []; for (var i = 0; i < localStorage.length; i++) if (localStorage.key(i).indexOf(id + ":") === 0) gone.push(localStorage.key(i));
+        gone.forEach(function (k) { localStorage.removeItem(k); });
+        var m = load("outposts", {}); delete m[id]; keep("outposts", m); if (load("moved", null) === id) keep("moved", null);
+        Promise.all(["saved", "maps", "state"].map(function (k) { return caches["delete"](shelfOf(k, id)); })).then(others);
+      });
+      li.appendChild(t); li.appendChild(p); li.appendChild(row); ul.appendChild(li);
+    });
+    var hint = $("[data-out-of-range]"); if (hint) hint.hidden = root.getAttribute("data-range") !== "out";
+  }
+  window.addEventListener("outpost-range", function () { if ($("[data-others]")) others(); });
+
   if ($("[data-app]")) {
     each("[data-app]", function (e) { e.hidden = false; });
+    others();
     var el = function (tag, text, props) { var e = doc.createElement(tag); if (text) e.textContent = text; for (var k in props || {}) e[k] = props[k]; return e; };
     var size = function (n) { return n < 1e6 ? Math.max(1, Math.round(n / 1000)) + " KB" : (n / 1e6).toFixed(1) + " MB"; };
     // The saved copy of the library knows the names of archives and shelves.
-    var shelf = caches.match("/library").then(function (r) { return r ? r.text() : ""; }).then(function (t) {
+    var shelf = store.match("/library").then(function (r) { return r ? r.text() : ""; }).then(function (t) {
       var names = {}, d = new DOMParser().parseFromString(t, "text/html");
       Array.prototype.forEach.call(d.querySelectorAll("main section"), function (s) {
         var h = s.querySelector("h2");
@@ -533,7 +722,7 @@
       if (editing) {
         var b = el("button", "Delete", { type: "button" });
         b.setAttribute("aria-label", "Delete " + e.title);
-        b.onclick = function () { caches.open("saved").then(function (c) { return drop(c, u); }).then(list); };
+        b.onclick = function () { store.cache("saved").then(function (c) { return drop(c, u); }).then(list); };
         li.appendChild(b);
       }
       return li;
@@ -577,7 +766,7 @@
         function next() {
           var u = rest.shift();
           if (!u || mineTurn !== turn) return Promise.resolve();
-          return caches.match(u, { ignoreVary: true }).then(function (r) { return r ? r.text() : ""; }).then(function (h) {
+          return store.match(u, { ignoreVary: true }).then(function (r) { return r ? r.text() : ""; }).then(function (h) {
             if (mineTurn !== turn || !all(h)) return;
             var m = new DOMParser().parseFromString(h.replace(/</g, " <"), "text/html"), body = m.querySelector(".prose") || m.querySelector("main"); if (!body) return;
             Array.prototype.forEach.call(body.querySelectorAll("form,select,button,script,style"), function (e) { e.parentNode.removeChild(e); });

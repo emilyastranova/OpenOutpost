@@ -34,6 +34,7 @@ const (
 	maxSessions  = 20
 	maxAccounts  = 20000
 	MaxHelpers   = 20
+	MaxHidden    = 40
 	codeLetters  = "abcdefghjkmnpqrstuvwxyz23456789"
 	recoveryName = "recovery"
 )
@@ -50,7 +51,11 @@ type Account struct {
 	Created   int64     `json:"created"`
 	Seen      int64     `json:"seen,omitempty"` // the day of the last visit
 	Suspended bool      `json:"suspended,omitempty"`
-	Picture   string    `json:"picture,omitempty"` // changes with every new one
+	Operator  bool      `json:"operator,omitempty"` // may switch to the operator view
+	// Unconfirmed is set if they chose to read what unconfirmed outposts send.
+	Unconfirmed bool     `json:"unconfirmed,omitempty"`
+	Picture     string   `json:"picture,omitempty"` // changes with every new one
+	Hidden      []string `json:"hidden,omitempty"`  // codes of outposts they do not want to hear from
 	Profile
 }
 
@@ -59,6 +64,8 @@ type session struct {
 	Expires int64  `json:"expires"`
 	Long    bool   `json:"long,omitempty"`
 	Proved  int64  `json:"proved,omitempty"` // when they last showed who they are
+	// Operating is until when this device shows the operator view.
+	Operating int64 `json:"operating,omitempty"`
 }
 
 // Owner says who may change one thing.
@@ -251,6 +258,7 @@ func (s *Store) copyOf(a *Account) *Account {
 	c := *a
 	c.Passkeys = slices.Clone(a.Passkeys)
 	c.Contacts = slices.Clone(a.Contacts)
+	c.Hidden = slices.Clone(a.Hidden)
 	return &c
 }
 
@@ -548,7 +556,7 @@ func (s *Store) Start(id string, long bool) (string, error) {
 				delete(s.p.Sessions, k)
 			}
 		}
-		s.p.Sessions[digest("session", t)] = session{id, time.Now().Add(d).Unix(), long, time.Now().Unix()}
+		s.p.Sessions[digest("session", t)] = session{Account: id, Expires: time.Now().Add(d).Unix(), Long: long, Proved: time.Now().Unix()}
 		a.Seen = today()
 		return nil
 	})
@@ -588,6 +596,72 @@ func (s *Store) End(token string) {
 		delete(s.p.Sessions, k)
 		s.savePeople()
 	}
+}
+
+// SetOperator gives someone the operator role, or takes it away at once.
+func (s *Store) SetOperator(id string, on bool) error {
+	return s.change(id, func(a *Account) error {
+		if on && a.Suspended {
+			return ErrSuspended
+		}
+		a.Operator = on
+		if !on {
+			for k, x := range s.p.Sessions {
+				if x.Account == id {
+					x.Operating = 0
+					s.p.Sessions[k] = x
+				}
+			}
+		}
+		return nil
+	})
+}
+
+// Operate switches one device to the operator view and back. It ends by
+// itself, so that a phone left lying around is not an operator for months.
+func (s *Store) Operate(token string, on bool) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	k := digest("session", token)
+	x, ok := s.p.Sessions[k]
+	a := s.p.Accounts[x.Account]
+	if !ok || a == nil || a.Suspended || x.Expires < time.Now().Unix() || on && !a.Operator {
+		return errors.New("this account is not an operator here")
+	}
+	x.Operating = 0
+	if on {
+		x.Operating = time.Now().Add(Short).Unix()
+	}
+	s.p.Sessions[k] = x
+	return s.savePeople()
+}
+
+// Operating reports whether a device shows the operator view.
+func (s *Store) Operating(token string) bool {
+	if len(token) != 64 {
+		return false
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	x, ok := s.p.Sessions[digest("session", token)]
+	a, now := s.p.Accounts[x.Account], time.Now().Unix()
+	return ok && a != nil && a.Operator && !a.Suspended && x.Expires >= now && x.Operating > now
+}
+
+// SetHidden chooses which outposts someone does not want to hear from.
+func (s *Store) SetHidden(id string, codes []string) error {
+	return s.change(id, func(a *Account) error { a.Hidden = codes; return nil })
+}
+
+// Lasts reports whether a session outlives the browser window.
+func (s *Store) Lasts(token string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.p.Sessions[digest("session", token)].Long
+}
+
+func (s *Store) SetUnconfirmed(id string, on bool) error {
+	return s.change(id, func(a *Account) error { a.Unconfirmed = on; return nil })
 }
 
 // EndOthers signs out every device except the one with this token.

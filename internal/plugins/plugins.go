@@ -21,6 +21,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -216,7 +217,7 @@ type SavedPage struct {
 	Time         int64 // in seconds
 }
 
-func (m *Manager) OfflinePages() []OfflinePage {
+func (m *Manager) OfflinePages(hide map[string]bool) []OfflinePage {
 	var out []OfflinePage
 	for _, p := range m.List() {
 		if p.run == nil {
@@ -226,7 +227,7 @@ func (m *Manager) OfflinePages() []OfflinePage {
 			if pg.Offline {
 				o := OfflinePage{Title: pg.Title, URL: "/x/" + p.ID + pg.Path, Plugin: p, Path: pg.Path}
 				if pg.also != nil {
-					for _, x := range p.objects(pg.also, "pages") {
+					for _, x := range p.objects(pg.also, "pages", hide) {
 						o.Also = append(o.Also, SavedPage{p.link(x["path"]), str(x["version"]), number(x["time"]) / 1000})
 					}
 				}
@@ -263,13 +264,15 @@ type Result struct {
 }
 
 // Search collects results from plugins that provide them.
-func (m *Manager) Search(q string) []Result {
+// Search leaves out what came from the outposts in hide, given by code. So do
+// News, Upcoming and Handle.
+func (m *Manager) Search(q string, hide map[string]bool) []Result {
 	var out []Result
 	for _, p := range m.List() {
 		if p.run == nil || p.run.search == nil {
 			continue
 		}
-		v, err := p.run.call(p.run.search, q)
+		v, err := p.run.callFor(p.run.search, q, hide)
 		if err != nil {
 			log.Printf("plugin %s: search: %v", p.ID, err)
 			continue
@@ -295,8 +298,8 @@ func (p *Plugin) results(v any, most int) (out []Result) {
 // link points into the plugin's own pages, whatever it was given.
 func (p *Plugin) link(path any) string { return "/x/" + p.ID + "/" + strings.TrimLeft(str(path), "/") }
 
-func (p *Plugin) objects(fn goja.Callable, what string) (out []map[string]any) {
-	v, err := p.run.call(fn, nil)
+func (p *Plugin) objects(fn goja.Callable, what string, hide map[string]bool) (out []map[string]any) {
+	v, err := p.run.callFor(fn, nil, hide)
 	if err != nil {
 		log.Printf("plugin %s: %s: %v", p.ID, what, err)
 	}
@@ -327,13 +330,13 @@ type News struct {
 	Trusted                           bool
 }
 
-func (m *Manager) News() []News {
+func (m *Manager) News(hide map[string]bool) []News {
 	var out []News
 	for _, p := range m.List() {
 		if p.run == nil || p.run.news == nil {
 			continue
 		}
-		for _, o := range p.objects(p.run.news, "news") {
+		for _, o := range p.objects(p.run.news, "news", hide) {
 			n := News{Key: "x:" + p.ID + ":" + str(o["id"]), Kind: str(o["kind"]), Title: str(o["title"]), URL: p.link(o["path"]), Text: str(o["text"]), HTML: str(o["html"]), Changed: number(o["changed"]) / 1000, From: str(o["from"])}
 			n.Trusted, _ = o["trusted"].(bool)
 			if n.Kind == "" {
@@ -348,11 +351,11 @@ func (m *Manager) News() []News {
 // Soon is something about to happen, such as an event.
 type Soon struct{ Title, URL, Day, Text string }
 
-func (m *Manager) Upcoming() []Soon {
+func (m *Manager) Upcoming(hide map[string]bool) []Soon {
 	var out []Soon
 	for _, p := range m.List() {
 		if p.run != nil && p.run.soon != nil {
-			for _, o := range p.objects(p.run.soon, "upcoming") {
+			for _, o := range p.objects(p.run.soon, "upcoming", hide) {
 				out = append(out, Soon{str(o["title"]), p.link(o["path"]), str(o["day"]), str(o["text"])})
 			}
 		}
@@ -443,6 +446,7 @@ type Request struct {
 	Download bool              `json:"download"` // the page is going into a file, so leave out forms
 	From     int64             `json:"from"`     // with download: only what was added between these
 	To       int64             `json:"to"`       // moments, in milliseconds. 0 means no limit
+	Hide     map[string]bool   `json:"-"`        // codes of outposts the visitor does not want to see
 }
 
 // User is an account as plugins see it.
@@ -471,7 +475,7 @@ func (p *Plugin) Handle(r Request) (Response, error) {
 	if !ok {
 		return Response{Status: 404}, nil
 	}
-	v, err := p.run.call(h.fn, r)
+	v, err := p.run.callFor(h.fn, r, r.Hide)
 	if err != nil {
 		return Response{}, err
 	}
@@ -542,6 +546,7 @@ type instance struct {
 	soon     goja.Callable
 	data     map[string]json.RawMessage
 	dataFile string
+	hide     map[string]bool // during a call: outposts to leave out
 }
 
 func (in *instance) limited(f func() (goja.Value, error)) (goja.Value, error) {
@@ -558,9 +563,13 @@ func (in *instance) limited(f func() (goja.Value, error)) (goja.Value, error) {
 	return v, err
 }
 
-func (in *instance) call(fn goja.Callable, arg any) (out any, err error) {
+func (in *instance) call(fn goja.Callable, arg any) (any, error) { return in.callFor(fn, arg, nil) }
+
+func (in *instance) callFor(fn goja.Callable, arg any, hide map[string]bool) (out any, err error) {
 	in.mu.Lock()
 	defer in.mu.Unlock()
+	in.hide = hide
+	defer func() { in.hide = nil }()
 	defer func() {
 		if r := recover(); r != nil {
 			err = fmt.Errorf("crashed: %v", r)
@@ -627,7 +636,8 @@ func (m *Manager) start(p *Plugin) (*instance, error) {
 	api.Set("version", APIVersion)
 	api.Set("log", func(s string) { log.Printf("plugin %s: %s", p.ID, s) })
 	api.Set("escape", clean.Escape)
-	api.Set("markdown", func(s string) string { return clean.HTML(library.Markdown(s), nil).HTML })
+	api.Set("markdown", func(s string) string { return clean.HTML(library.Posted(s), nil).HTML })
+	api.Set("markdownHelp", library.MarkdownHelp())
 	api.Set("url", func(path string, q map[string]string) string {
 		v := url.Values{}
 		for k, s := range q {
@@ -746,7 +756,11 @@ func (m *Manager) start(p *Plugin) (*instance, error) {
 	})
 	share.Set("others", func(c goja.FunctionCall) goja.Value {
 		need("share")
-		return in.js(m.host.PluginShared(p.ID))
+		l := m.host.PluginShared(p.ID)
+		if len(in.hide) > 0 {
+			l = slices.DeleteFunc(l, func(e map[string]any) bool { return in.hide[str(e["code"])] })
+		}
+		return in.js(l)
 	})
 	api.Set("share", share)
 

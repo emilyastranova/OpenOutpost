@@ -8,7 +8,7 @@ An offline knowledge hub for when the Internet is gone. Run it on almost any com
 - **Library.** Reads [Kiwix](https://kiwix.org) ZIM archives (Wikipedia, medical wikis, repair guides), Markdown, PDF, video and audio. Operators can download Wikipedia and other essentials from inside the site, with sizes shown before anything is fetched.
 - **Search inside everything.** Build an index to search every word at once, or save the space and let visitors run a slower deep search.
 - **Clear origins.** Every page says whether it is a backup, was added by the operator, or came from the community. Checksums catch changed files.
-- **Board and community pages.** Anyone can contribute, with or without an account. Posts can have pictures, which are made small unless someone needs the full detail. Operators can pin, endorse, hide and remove. PGP signatures are optional.
+- **Board and community pages.** Anyone can contribute, with or without an account. Text can be formatted with buttons or by typing Markdown, with a preview. Posts can have pictures, which are made small unless someone needs the full detail. Operators can pin, endorse, hide and remove. PGP signatures are optional.
 - **Accounts, if you want one.** A username and a passkey, or a password if you prefer, with no email or phone number. People can add a picture, a display name, pronouns and any way to reach them, from a Meshtastic node to a bench at noon on Sundays. Only you, the helpers you choose and the operator can change what you add. Guests get a code for each thing they add instead, and are marked as guests.
 - **News that travels by hand.** Runners carry signed parcels from outpost to outpost, in the app or as a file. Everything shows where it was written, and anything changed on the way is refused. New versions of OpenOutpost travel the same way. See [docs/CARRYING.md](docs/CARRYING.md).
 - **Maps.** Street and trail maps that work offline, with wells, clinics, shelters and hazards marked by the people nearby. Tap a trail for its name and length. Any area can be printed to scale, over several sheets if needed, with a grid, a key and scale bars. Operators cut out the area they need, and places can be exchanged with GPS units as .gpx.
@@ -80,6 +80,7 @@ Everything it saves goes in `data/`. Back up that folder and you have backed up 
 | `data/config.json` | Name, contacts, password hash, enabled plugins |
 | `data/accounts.json` | Accounts, with hashes of passwords and recovery codes, and passkeys. Keep it private, and back it up. |
 | `data/faces/` | Profile pictures, at most 512 pixels wide |
+| `data/faces-away/` | Pictures of people from other outposts whose posts were carried here |
 | `data/owners.json` | Who may change which post, page or place. Without it, only the operator can. |
 
 To use files on another drive, pass `-library /path/to/files`.
@@ -106,7 +107,28 @@ Browsers only allow passkeys on secure sites with a name, never at a number such
 
 To use other names, such as `library.lan`, add them under Operator, **Certificate**. Devices that already accepted the certificate keep working at the old addresses, and accept the new one only to use a new name. The same page can replace the certificate, for example if someone may have copied its key.
 
-An account belongs to one outpost. Accounts, passwords, profile pictures, contact methods and the list of who owns what never travel in parcels. The username and display name go along with what someone wrote.
+An account belongs to one outpost. Passwords, passkeys, contact methods and the list of who owns what never travel in parcels. What someone wrote does, and so do their username, display name, pronouns and picture. At other outposts they appear as `ana@longmont`: Ana, who was signed in at Longmont. The outpost signs this, so no other outpost can speak for its people. Anyone can keep their pronouns and picture at home, under **My account**.
+
+### Operators
+
+The operator password is for setting things up, and for getting back in. For everyday use, make accounts operators: sign in to your account, open **Operator**, enter the password once and tick **Make my account an operator**. After that, operators can name others under Operator, **Accounts**.
+
+An operator sees the outpost like everyone else until they switch to the operator view at the top of the page. The switch counts for one device and ends after 12 hours. Taking the role away works at once. An operator who stays signed in on a phone can switch without a password, so they should lock that phone.
+
+### Several outposts
+
+Give each outpost a name and a line about what it is for, under Operator, **Name and contacts**. Both are shown at other outposts too. Until you do, it is called something like “Outpost JNHRL”, after its code.
+
+Two outposts can easily have the same address. Each one answers to `outpost.local`, and many Wi-Fi boxes hand out the same numbers. A browser then takes them for one site, so OpenOutpost keeps them apart itself:
+
+- You can be signed in at both. Each has its own sign-in, and neither ends the other.
+- Saved pages, maps, reminders and what you have read are filed by outpost. Out of range, the Offline page lets you choose whose pages to open.
+- Something you wrote out of range waits for the outpost you wrote it for, and is never sent to another.
+- When you arrive at a different one, the app says so.
+
+Each outpost also has an address of its own, such as `https://longmont-jnhr.local:8443`, made from its name and code. It is the better one to use for passkeys and the app, because nothing is shared there. It is listed on the Offline page. Devices that accepted the certificate before outposts had these addresses have to accept it again to use them, and the old addresses keep working.
+
+Under **Outposts**, at the foot of every page, anyone can hide outposts they do not want to hear from. It changes only what they see.
 
 ## Security
 
@@ -120,7 +142,9 @@ An account belongs to one outpost. Accounts, passwords, profile pictures, contac
 ## Known limits
 
 - Things added before accounts existed, and pages from other outposts, can only be changed by the operator until they name an owner. A change made to a page at another outpost is shown as a suggestion until the operator endorses it.
-- Two outposts on the same network cannot both be `outpost.local`. The second one notices and stays quiet.
+- Two outposts on the same network cannot both be `outpost.local`. The second one notices and stays quiet, but still answers to its own address.
+- A browser sends its cookies to whatever has the address. So a dishonest outpost could use an address it shares with yours to pick up your sign-in there. At an outpost's own secure address this cannot happen.
+- Each outpost has its own certificate. If your device accepted only the first one, the second does not open at the same `https://` address. Use its own address or `http://`.
 - A deep search reads every article, so it is slow on large archives. An index avoids that, but building one needs about 300 MB of memory. On a small computer, build it elsewhere with `openoutpost index` and copy the `data/index/` folder over.
 - A PGP signature covers the words of a contribution, not its pictures.
 - Pictures can be JPEG, PNG or GIF. Browsers with scripts turned on convert other kinds first.

@@ -5,6 +5,7 @@
 {{if $d.Soon}}<details class="soon-box"><summary><h2>Coming up, {{count (len $d.Soon) "event" "events"}} this week</h2></summary>{{template "soon" $d.Soon}}</details>{{end}}
 <section data-reminders hidden><h2>My reminders</h2><ul class="list" data-reminder-list></ul></section>
 <p class="notice" data-waiting hidden></p>
+{{template "heldnote" .}}
 {{range $d.Groups}}<section class="news-group"><h2>{{.Day}}{{if .From}}<span class="hint">brought from {{.From}}{{if not .Trusted}}, which the operator has not confirmed{{end}}</span>{{end}}</h2>
 {{range .Items}}<details class="item news-item" data-key="{{.Key}}" data-version="{{.Version}}" data-kind="{{.Kind}}"><summary><span class="kind">{{.Kind}}</span> <strong>{{.Title}}</strong>{{with .Text}}<span class="snippet">{{.}}</span>{{end}}</summary>
 <div class="body">{{if .HTML}}{{.HTML}}{{end}}<p class="meta">{{with .Who}}{{.}}, {{end}}{{date .Written}}</p><p><a class="button" href="{{.URL}}">Open the page</a> <button type="button" class="plain" data-keep-unread hidden>Mark as unread</button></p></div></details>

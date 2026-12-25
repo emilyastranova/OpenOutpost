@@ -8,6 +8,7 @@ import (
 	"image"
 	"io"
 	"log"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
@@ -141,6 +142,7 @@ func (s *Server) pack(o order) (*packing, error) {
 		return nil, err
 	}
 	lines = append(lines, own...)
+	people, faces := s.peopleLines()
 	got := map[string]int64{}
 	s.net.mu.Lock()
 	for _, e := range s.net.Entries {
@@ -154,14 +156,16 @@ func (s *Server) pack(o order) (*packing, error) {
 		}
 	}
 	s.net.mu.Unlock()
+	count := len(lines)
+	lines = append(lines, people...)
 	if p.items, err = carry.EncodeLines(lines); err != nil {
 		return nil, err
 	}
 	if len(p.items) > carry.MaxItems {
 		return nil, errors.New("there is too much for one parcel")
 	}
-	p.Manifest = carry.Manifest{ID: randomHex(10), Outpost: s.config().Name, Version: s.opt.Version, Made: time.Now().Unix(), For: o.For,
-		Since: since, Through: cursor, Got: got, Have: s.lib.Sums(), Count: len(lines)}
+	p.Manifest = carry.Manifest{ID: randomHex(10), Outpost: s.config().Name, About: s.config().Branding.Tagline, Version: s.opt.Version, Made: time.Now().Unix(), For: o.For,
+		Since: since, Through: cursor, Got: got, Have: s.lib.Sums(), Count: count}
 	p.Files = []carry.File{{Path: "items.jsonl", Kind: carry.Items, Size: int64(len(p.items)), SHA256: sumOf(p.items)}}
 	if o.Pictures {
 		seen := map[string]bool{}
@@ -178,6 +182,13 @@ func (s *Server) pack(o order) (*packing, error) {
 				if err := p.add(carry.File{Path: "pictures/" + n, Kind: carry.Picture}, filepath.Join(s.imageDir(), n)); err != nil && !os.IsNotExist(err) {
 					return nil, err
 				}
+			}
+		}
+	}
+	if o.Pictures {
+		for _, id := range slices.Sorted(maps.Keys(faces)) {
+			if err := p.add(carry.File{Path: "faces/" + id + ".jpg", Kind: carry.Face}, faces[id]); err != nil && !os.IsNotExist(err) {
+				return nil, err
 			}
 		}
 	}
@@ -360,6 +371,8 @@ func (s *Server) receive(in io.Reader, runner string, approved bool) (rc receipt
 				rc.Skipped, err = append(rc.Skipped, path.Base(f.Path)+": no room for more pictures"), nil
 			}
 			pictures++
+		case carry.Face:
+			err = s.takeFace(f, r)
 		case carry.Library:
 			if !ok {
 				rc.Waiting++
@@ -407,6 +420,9 @@ func (s *Server) receive(in io.Reader, runner string, approved bool) (rc receipt
 	}
 	s.net.change(func() {
 		n := s.net.meet(p.Key, rc.Outpost)
+		if p.Made >= n.Seen {
+			n.About = clip(p.About, 140)
+		}
 		if rc.Waiting == 0 && p.Since <= n.Got {
 			n.Got = max(n.Got, p.Through)
 		}
@@ -439,7 +455,7 @@ func (s *Server) takeItems(b []byte, p *carry.Parcel, all bool, rc *receipt) err
 		l carry.Line
 		i carry.Item
 	}
-	var entries []arrival
+	var entries, who []arrival
 	var list []store.Arrival
 	var keys []string
 	for _, l := range lines {
@@ -455,11 +471,19 @@ func (s *Server) takeItems(b []byte, p *carry.Parcel, all bool, rc *receipt) err
 			rc.Refused++
 			continue
 		case t != trusted && !all:
-			rc.Waiting++
+			if i.Type != carry.Someone {
+				rc.Waiting++
+			}
 			continue
 		}
 		if l.Key != p.Key && len(l.Path) < 20 { // the packer passed it on
 			l.Path = append(l.Path[:len(l.Path):len(l.Path)], store.Hop{Key: p.Key, Outpost: clip(p.Outpost, 80), Time: p.Made})
+		}
+		if i.Type == carry.Someone {
+			if fitPerson(i) {
+				who = append(who, arrival{l, i})
+			}
+			continue
 		}
 		if i.Plugin != "" {
 			if i.Target == "" || len(i.Target) > 100 || len(i.Plugin) > 40 || len(i.Value) > 32<<10 {
@@ -489,6 +513,9 @@ func (s *Server) takeItems(b []byte, p *carry.Parcel, all bool, rc *receipt) err
 	s.net.change(func() {
 		for _, e := range entries {
 			did = append(did, s.net.takeEntry(e.l, e.i))
+		}
+		for _, a := range who {
+			s.net.takePerson(a.l, a.i)
 		}
 		for _, a := range list { // so that every outpost named on a page can be looked up
 			s.net.meet(a.From.Key, a.From.Outpost)
@@ -684,6 +711,7 @@ type waitingParcel struct {
 	Code     string
 	Trust    string
 	Made     int64
+	Arrived  int64
 	Count    int
 	Size     int64
 	Pictures int
@@ -702,6 +730,16 @@ func (s *Server) waitingSize() (n int64) {
 	return n
 }
 
+func (s *Server) waitingCount() (n int) {
+	l, _ := os.ReadDir(s.incomingDir())
+	for _, e := range l {
+		if !e.IsDir() && strings.HasSuffix(e.Name(), ".parcel") && e.Name()[0] != '.' {
+			n++
+		}
+	}
+	return n
+}
+
 // waiting lists parcels in the incoming folder: held ones, and any that an
 // operator copied there from a USB stick.
 func (s *Server) waiting() []waitingParcel {
@@ -712,6 +750,9 @@ func (s *Server) waiting() []waitingParcel {
 			continue
 		}
 		w := waitingParcel{File: e.Name()}
+		if i, err := e.Info(); err == nil {
+			w.Arrived = i.ModTime().Unix()
+		}
 		f, err := os.Open(filepath.Join(s.incomingDir(), e.Name()))
 		if err == nil {
 			var p *carry.Parcel

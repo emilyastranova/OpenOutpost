@@ -4,11 +4,19 @@ For apps on devices that need their own software, such as a reMarkable or a jail
 
 Errors have a matching HTTP status and look like `{"error": "add a title"}`.
 
+## Which outpost is this?
+
+Different outposts can have the same address. Every answer has an `X-Outpost` header with the short ID of the outpost that gave it. If you keep anything between visits, file it under that ID.
+
+Send the same header with a request to make sure it reaches the right outpost. Any other one answers 409 and does nothing. Do this for everything you send later.
+
+To leave out what came from certain outposts, send their codes in an `X-Hide` header, with dots between them.
+
 ## Reading
 
 | Address | Returns |
 | --- | --- |
-| `GET status` | `name`, `version`, `api`, `time`, `cursor` |
+| `GET status` | `name`, `about` (what it is for), `outpost` (a short ID), `address` (one that no other outpost has, or empty), `version`, `api`, `time`, `cursor` |
 | `GET library` | `documents` and `archives` |
 | `GET docs/PATH` | A library page, or details of a file |
 | `GET articles/ARCHIVE/NS/PATH` | An archive article |
@@ -18,12 +26,12 @@ Errors have a matching HTTP status and look like `{"error": "add a title"}`.
 | `GET pages` | Community pages |
 | `GET keys` | PGP public keys, and whether the operator has confirmed them |
 | `GET changes?since=CURSOR` | What is new. See below. |
-| `GET news` | What the What's new page lists, newest first: `key`, `version`, `kind`, `title`, `url`, `changed` (when it was added or arrived here) and `from`, if it came from another outpost. Something is unread if you have not seen that `key` with that `version`. Send `If-None-Match` to ask again cheaply. |
+| `GET news` | What the What's new page lists, newest first: `key`, `version`, `kind`, `title`, `url`, `changed` (when it was added or arrived here) and `from`, if it came from another outpost. Something is unread if you have not seen that `key` with that `version`. Send `If-None-Match` to ask again cheaply. With an operator's cookie it also lists parcels that wait, and for people who chose to see unconfirmed news, that too. |
 | `GET packs` | Sets of page addresses for offline copies. In `pages`, each address has a `version` that changes with the page, and `time`, `category` and `keep` for deciding what to store. |
 | `GET bulletins` | Official notices, from here and from trusted outposts |
 | `GET places` | Places on the map, as GeoJSON |
 | `GET apps` | Installers on the app shelf |
-| `GET outposts` | This outpost's `key` and `code`, and the others it knows |
+| `GET outposts` | This outpost's `name`, `about`, `key` and `code`, and the others it knows |
 | `GET parcel` | A [parcel](#parcels) |
 
 Files are at `/files/PATH`, and support range requests for resuming and seeking.
@@ -55,6 +63,7 @@ Everything readable has a `provenance` object. **Show it to the reader.**
 | `integrity` | `verified`, `changed` or `checking`. Missing if no checksum was recorded. |
 | `author`, `endorsed` | For community items |
 | `user`, `pronouns` | The username and pronouns of an author with an account. `author` is the name to show. |
+| `handle` | `username@outpost`, if that account is at another outpost. Show it next to the name. |
 | `guest` | `true` if the author was not signed in, so the name could be anyone's. Say so next to the name. |
 | `signature` | `signed` (valid, but the key's owner is unconfirmed) or `vouched` (the operator confirmed the owner) |
 | `fingerprint` | The signing key |
@@ -86,6 +95,8 @@ curl http://OUTPOST:8080/api/v1/posts -H 'Content-Type: application/json' \
 | `images` | Up to 6 pictures, as `[{"id": "...", "caption": "..."}]` |
 
 The answer is the new item, with status 201. If it has a `code`, show it to the person and ask them to write it down. It is the only way for a guest to change the item later, and it is not given again. If the status is 429, wait and try again.
+
+`POST preview` with `{"body": "…"}` answers with the `html` that text would have, and keeps nothing. In posts a new line stays a new line, `#` becomes a second-level heading, and pictures from other sites become links.
 
 Requests with an account's cookie post under that account, and get no code. An operator can turn guests away. `status` then has `"guests": false`, and posting needs an account.
 

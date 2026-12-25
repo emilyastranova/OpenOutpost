@@ -41,7 +41,8 @@ func (s *Server) shelves() []shelf {
 
 func (s *Server) home(w http.ResponseWriter, r *http.Request) {
 	var pinned, recent []post
-	for _, p := range s.posts(false) {
+	h := s.hides(r)
+	for _, p := range h.posts(s.posts(false)) {
 		if p.Pinned {
 			pinned = append(pinned, p)
 		} else if len(recent) < 5 {
@@ -50,17 +51,18 @@ func (s *Server) home(w http.ResponseWriter, r *http.Request) {
 	}
 	contacts := s.config().Branding.Contacts
 	official, _ := s.bulletins()
+	official = h.posts(official)
 	s.render(w, r, 200, "home", "", "home", map[string]any{
 		"Contacts":  contacts[:min(len(contacts), 4)],
 		"Bulletins": official[:min(len(official), 4)],
 		"Pinned":    pinned, "Recent": recent, "Shelves": s.shelves(),
-		"Archives": s.lib.Archives(), "Community": s.communityPages(), "Soon": s.soon(6),
+		"Archives": s.lib.Archives(), "Community": h.posts(s.communityPages()), "Soon": s.soon(6, h),
 	})
 }
 
 func (s *Server) libraryIndex(w http.ResponseWriter, r *http.Request) {
 	s.render(w, r, 200, "library", "Library", "library", map[string]any{
-		"Shelves": s.shelves(), "Archives": s.lib.Archives(), "Community": s.communityPages(),
+		"Shelves": s.shelves(), "Archives": s.lib.Archives(), "Community": s.hides(r).posts(s.communityPages()),
 	})
 }
 
@@ -434,18 +436,18 @@ type hit struct {
 	Prov    library.Provenance `json:"provenance"`
 }
 
-func (s *Server) find(q string, limit int) []hit {
+func (s *Server) find(q string, limit int, h hiding) []hit {
 	hits := []hit{}
 	until := time.Now().Add(700 * time.Millisecond)
 	if strings.TrimSpace(q) == "" {
 		return hits
 	}
 	for _, d := range s.lib.Search(q, limit) {
-		h := hit{Title: d.Title, URL: "/library/" + escapePath(d.Path), In: d.Shelf, Prov: d.Prov}
+		x := hit{Title: d.Title, URL: "/library/" + escapePath(d.Path), In: d.Shelf, Prov: d.Prov}
 		if d.Kind == "page" {
-			h.Snippet = library.Snippet(clean.HTML(library.Markdown(d.Body), nil).Text, q)
+			x.Snippet = library.Snippet(clean.HTML(library.Markdown(d.Body), nil).Text, q)
 		}
-		hits = append(hits, h)
+		hits = append(hits, x)
 	}
 	for _, z := range s.lib.Archives() {
 		hits = append(hits, s.inArchive(z, q, min(limit, 15), until)...)
@@ -463,9 +465,9 @@ func (s *Server) find(q string, limit int) []hit {
 			}
 		}
 	}
-	add(s.communityPages(), "Community pages")
-	add(s.posts(false), "Board")
-	add(s.places(), "Map")
+	add(h.posts(s.communityPages()), "Community pages")
+	add(h.posts(s.posts(false)), "Board")
+	add(h.posts(s.places()), "Map")
 	return hits
 }
 
@@ -474,15 +476,16 @@ func (s *Server) search(w http.ResponseWriter, r *http.Request) {
 	if len(q) > 200 {
 		q = q[:200]
 	}
+	h := s.hides(r)
 	var extra []plugins.Result
 	if q != "" {
-		extra = s.plug.Search(q)
+		extra = s.plug.Search(q, h)
 	}
 	title := "Search"
 	if q != "" {
 		title = "Search: " + q
 	}
-	d := map[string]any{"Q": q, "Hits": s.find(q, 20), "Plugins": extra, "Here": r.URL.RequestURI()}
+	d := map[string]any{"Q": q, "Hits": s.find(q, 20, h), "Plugins": extra, "Here": r.URL.RequestURI()}
 	if left := s.unindexed(); len(left) > 0 {
 		d["Unindexed"] = left
 		if q != "" && r.FormValue("deep") != "" {
@@ -496,7 +499,7 @@ func (s *Server) search(w http.ResponseWriter, r *http.Request) {
 // PluginSearch, PluginPosts and PluginCreatePost implement plugins.Host.
 func (s *Server) PluginSearch(q string, limit int) []map[string]any {
 	out := []map[string]any{}
-	for _, h := range s.find(q, limit) {
+	for _, h := range s.find(q, limit, nil) {
 		if len(out) == limit {
 			break
 		}
@@ -536,7 +539,7 @@ func (s *Server) pluginPage(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	req := plugins.Request{Method: r.Method, Path: "/" + strings.Trim(file, "/"), Query: map[string]string{}, Form: map[string]string{}, Operator: s.isOperator(r)}
+	req := plugins.Request{Method: r.Method, Path: "/" + strings.Trim(file, "/"), Query: map[string]string{}, Form: map[string]string{}, Operator: s.isOperator(r), Hide: s.hides(r)}
 	if u := s.user(r); u != nil && p.Can("accounts") {
 		req.User = pluginUser(u)
 	}

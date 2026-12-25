@@ -39,12 +39,14 @@ func (s *Server) apiRoutes(m *http.ServeMux) {
 	get("parcel", s.carryParcel)
 	get("bulletins", func(w http.ResponseWriter, r *http.Request) {
 		a, b := s.bulletins()
+		a, b = s.hides(r).posts(a), s.hides(r).posts(b)
 		reply(w, r, 200, map[string]any{"bulletins": apiList(a), "unconfirmed": apiList(b)})
 	})
 	get("places", s.placesGeoJSON)
 	get("apps", s.apiApps)
 	m.HandleFunc("POST /api/v1/parcels", s.apiParcelDrop)
 	m.HandleFunc("POST /api/v1/posts", s.apiCreate)
+	m.HandleFunc("POST /api/v1/preview", s.apiPreview)
 	m.HandleFunc("POST /api/v1/keys", s.apiAddKey)
 	m.HandleFunc("POST /api/v1/images", s.apiImage)
 	m.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) { apiError(w, r, 404, "no such API address") })
@@ -66,7 +68,7 @@ func apiError(w http.ResponseWriter, r *http.Request, status int, msg string) {
 
 func (s *Server) apiStatus(w http.ResponseWriter, r *http.Request) {
 	_, cursor := s.db.Changes(1 << 62)
-	reply(w, r, 200, map[string]any{"name": s.config().Name, "software": "openoutpost", "version": s.opt.Version, "api": 1, "guests": !s.config().AccountsOnly, "key": s.net.id.Key, "code": s.ownCode(), "time": time.Now().Unix(), "cursor": cursor})
+	reply(w, r, 200, map[string]any{"name": s.config().Name, "software": "openoutpost", "version": s.opt.Version, "api": 1, "guests": !s.config().AccountsOnly, "about": s.config().Branding.Tagline, "outpost": s.sid(), "address": s.ownURL(), "key": s.net.id.Key, "code": s.ownCode(), "time": time.Now().Unix(), "cursor": cursor})
 }
 
 func (s *Server) apiLibrary(w http.ResponseWriter, r *http.Request) {
@@ -141,7 +143,7 @@ func intParam(r *http.Request, name string, def, most int) int {
 func (s *Server) apiSearch(w http.ResponseWriter, r *http.Request) {
 	q := strings.TrimSpace(r.URL.Query().Get("q"))
 	q = q[:min(len(q), 200)]
-	hits := s.find(q, intParam(r, "limit", 20, 100))
+	hits := s.find(q, intParam(r, "limit", 20, 100), s.hides(r))
 	answer := map[string]any{}
 	if r.URL.Query().Get("deep") != "" {
 		seen := map[string]bool{}
@@ -218,12 +220,12 @@ func apiList(list []post) []map[string]any {
 }
 
 func (s *Server) apiPosts(w http.ResponseWriter, r *http.Request) {
-	l := s.posts(false)
+	l := s.hides(r).posts(s.posts(false))
 	reply(w, r, 200, map[string]any{"posts": apiList(l[:min(len(l), intParam(r, "limit", 50, 500))])})
 }
 
 func (s *Server) apiPages(w http.ResponseWriter, r *http.Request) {
-	reply(w, r, 200, map[string]any{"pages": apiList(s.communityPages())})
+	reply(w, r, 200, map[string]any{"pages": apiList(s.hides(r).posts(s.communityPages()))})
 }
 
 func (s *Server) apiPost(w http.ResponseWriter, r *http.Request) {
@@ -294,7 +296,7 @@ func (p *pack) add(bytes int64, x packPage) {
 }
 
 // packs are sets of pages the web app can save for offline use.
-func (s *Server) packs() []pack {
+func (s *Server) packs(h hiding) []pack {
 	board := pack{ID: "board", Title: "Board"}
 	board.add(0, packPage{URL: "/board", Keep: true})
 	touched := map[string]int64{} // the newest change to a post or its replies
@@ -302,14 +304,14 @@ func (s *Server) packs() []pack {
 		touched[r.Parent] = max(touched[r.Parent], r.Touched)
 	}
 	version := func(n int64) string { return strconv.FormatInt(n, 36) }
-	for i, p := range s.posts(false) {
+	for i, p := range h.posts(s.posts(false)) {
 		if i == 2000 {
 			break
 		}
 		board.add(int64(len(p.Body)), packPage{p.URL, p.Time, version(max(p.Touched, touched[p.ID])), p.Category, p.Pinned || p.Endorsed})
 	}
 	out := []pack{board}
-	if a, _ := s.bulletins(); len(a) > 0 {
+	if a, _ := s.bulletins(); len(h.posts(a)) > 0 {
 		b := pack{ID: "bulletins", Title: "Bulletins"}
 		b.add(0, packPage{URL: "/bulletins", Keep: true})
 		out = append([]pack{b}, out...)
@@ -326,13 +328,13 @@ func (s *Server) packs() []pack {
 		}
 	}
 	com := pack{ID: "community", Title: "Community pages"}
-	for _, p := range s.communityPages() {
+	for _, p := range h.posts(s.communityPages()) {
 		com.add(int64(len(p.Body)), packPage{p.URL, p.Time, version(p.Touched), "", p.Endorsed})
 	}
 	if len(com.URLs) > 0 {
 		out = append(out, com)
 	}
-	if l := s.places(); len(l) > 0 {
+	if l := h.posts(s.places()); len(l) > 0 {
 		x := pack{ID: "places", Title: "Places on the map"}
 		for _, p := range l {
 			x.add(int64(len(p.Body)), packPage{p.URL, p.Time, version(p.Touched), "", p.Endorsed})
@@ -344,7 +346,7 @@ func (s *Server) packs() []pack {
 		c.add(0, packPage{URL: "/contacts", Keep: true})
 		out = append(out, c)
 	}
-	for _, p := range s.plug.OfflinePages() {
+	for _, p := range s.plug.OfflinePages(h) {
 		x := pack{ID: "x:" + strings.TrimPrefix(p.URL, "/x/"), Title: p.Title}
 		x.add(0, packPage{URL: p.URL, Keep: true})
 		for _, a := range p.Also {
@@ -359,7 +361,7 @@ func (s *Server) packs() []pack {
 }
 
 func (s *Server) apiPacks(w http.ResponseWriter, r *http.Request) {
-	reply(w, r, 200, map[string]any{"packs": s.packs(), "layout": s.assetHash + s.config().Branding.version() + s.config().Name})
+	reply(w, r, 200, map[string]any{"packs": s.packs(s.hides(r)), "layout": s.assetHash + s.config().Branding.version() + s.config().Name + strings.Join(s.hides(r).list(), "")})
 }
 
 func (s *Server) apiCreate(w http.ResponseWriter, r *http.Request) {
@@ -406,6 +408,16 @@ func (s *Server) apiCreate(w http.ResponseWriter, r *http.Request) {
 		out["code"] = code // needed to change it later, and given only once
 	}
 	reply(w, r, 201, out)
+}
+
+// apiPreview shows how a text would look, without keeping it.
+func (s *Server) apiPreview(w http.ResponseWriter, r *http.Request) {
+	var in struct{ Body string }
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&in); err != nil {
+		apiError(w, r, 400, "send a JSON object")
+		return
+	}
+	reply(w, r, 200, map[string]any{"html": clean.HTML(library.Posted(in.Body), nil).HTML})
 }
 
 func (s *Server) apiAddKey(w http.ResponseWriter, r *http.Request) {

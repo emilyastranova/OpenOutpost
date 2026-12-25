@@ -40,6 +40,7 @@ type Options struct {
 	Name       string // overrides the saved name when set
 	Version    string
 	HTTPSPort  string               // "" when HTTPS is off
+	Unlisted   bool                 // nothing on the network looks up its names
 	Named      func(names []string) // called when the operator changes the added names
 	Idle       bool                 // do not continue downloads
 	Restart    func()               // starts the program again after an update, or nil
@@ -48,6 +49,7 @@ type Options struct {
 // Config is saved as config.json in the data folder.
 type Config struct {
 	Name       string          `json:"name"`
+	Address    string          `json:"address,omitempty"` // a name on the network that no other outpost has
 	Password   string          `json:"operator_password"` // salted hash
 	SessionKey string          `json:"session_key"`
 	Plugins    map[string]bool `json:"plugins"`
@@ -70,14 +72,18 @@ type Server struct {
 	limit     limiter
 	idx       *indexes
 	net       *network
-	acc       *accounts.Store
-	tiles     openMaps
-	cut       mapCut
-	shelf     appQueue
-	deeps     deepSearches
-	down      *content.Manager
-	packing   sync.Mutex // large downloads are put together one at a time
-	quit      chan struct{}
+	held      struct {
+		sync.Mutex
+		m map[string]heldParcel
+	}
+	acc     *accounts.Store
+	tiles   openMaps
+	cut     mapCut
+	shelf   appQueue
+	deeps   deepSearches
+	down    *content.Manager
+	packing sync.Mutex // large downloads are put together one at a time
+	quit    chan struct{}
 
 	mu  sync.RWMutex
 	cfg Config
@@ -109,6 +115,9 @@ func New(opt Options) (*Server, error) {
 	if s.net, err = openNetwork(opt.DataDir); err != nil {
 		return nil, err
 	}
+	if err := s.settle(); err != nil {
+		return nil, err
+	}
 	if s.acc, err = accounts.Open(opt.DataDir); err != nil {
 		return nil, err
 	}
@@ -134,6 +143,7 @@ func New(opt Options) (*Server, error) {
 	go func() {
 		for {
 			s.sweepImages(24 * time.Hour)
+			s.sweepFaces()
 			select {
 			case <-time.After(12 * time.Hour):
 			case <-s.quit:
@@ -156,8 +166,11 @@ func (s *Server) Close() error {
 // Authority returns the certificate authority, creating it on first use.
 func (s *Server) Authority() (*certs.Authority, error) {
 	a, err := certs.Load(filepath.Join(s.opt.DataDir, "certs"), s.config().Name, []string{"outpost.local", "outpost.internal", "localhost"})
+	if err != nil {
+		return nil, err
+	}
 	s.auth = a
-	return a, err
+	return a, s.certify()
 }
 
 func (s *Server) config() Config {
@@ -183,7 +196,7 @@ func (s *Server) loadConfig() error {
 }
 
 func ReadConfig(dir string) (Config, error) {
-	c := Config{Name: "OpenOutpost", SessionKey: randomHex(32)}
+	c := Config{Name: defaultName, SessionKey: randomHex(32)}
 	b, err := os.ReadFile(filepath.Join(dir, "config.json"))
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return c, err
@@ -272,6 +285,7 @@ func gz(b []byte) []byte {
 }
 
 var funcs = template.FuncMap{
+	"mdhelp": func() template.HTML { return template.HTML(library.MarkdownHelp()) },
 	"date": func(t int64) string {
 		if t == 0 {
 			return ""
@@ -321,10 +335,14 @@ type view struct {
 	Site, Title, Section string
 	Here                 string // current address, for returning after a form
 	Eink, Operator       bool
+	CanOperate           bool   // has the role, whichever view this is
+	Waiting, Held        int    // parcels for the operator to look at; things in them that people may choose to read
 	Theme                string // "light", "dark" or "" if nothing was chosen
 	User                 *accounts.Account
 	Face                 string // address of their picture
 	Fresh                string // a code to show once
+	Outpost, Code, Hide  string // which outpost this is, and the codes of those not shown
+	Unnamed              bool
 	Saved                bool
 	AccountsOnly         bool
 	Nav                  []plugins.NavLink
@@ -338,13 +356,22 @@ type view struct {
 
 func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, page, title, section string, data any) {
 	c := s.config()
+	s.keepCookies(w, r)
 	v := view{
+		Outpost: s.sid(), Code: s.ownCode(), Hide: strings.Join(s.hides(r).list(), "."), Unnamed: s.unnamed(),
 		Brand: c.Branding, BrandV: c.Branding.version(),
 		Site: c.Name, Title: title, Section: section, Here: r.URL.RequestURI(),
-		Eink: wantsEink(r), Theme: theme(r), Operator: s.isOperator(r), User: s.user(r), Fresh: takeFresh(w, r), Saved: r.URL.Query().Get("saved") != "", AccountsOnly: c.AccountsOnly, Nav: s.plug.Nav(), HasMap: s.hasMap(), HasApps: s.hasKind("app"), V: s.assetHash,
+		Eink: wantsEink(r), Theme: theme(r), Operator: s.isOperator(r), User: s.user(r), Fresh: s.takeFresh(w, r), Saved: r.URL.Query().Get("saved") != "", AccountsOnly: c.AccountsOnly, Nav: s.plug.Nav(), HasMap: s.hasMap(), HasApps: s.hasKind("app"), V: s.assetHash,
 		Rendered: time.Now().Unix(), Data: data,
 	}
 	v.Face = faceURL(v.User)
+	v.CanOperate = v.User != nil && v.User.Operator
+	if v.CanOperate || v.Operator {
+		v.Waiting = s.waitingCount()
+	}
+	if section == "new" || (section == "board" || section == "bulletins") && s.seesUnconfirmed(r) {
+		v.Held = len(s.unconfirmedFor(r))
+	}
 	if r.Method != http.MethodGet {
 		v.Here = "/"
 	}
@@ -476,6 +503,11 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("GET /images/{name}", s.image)
 
 	m.HandleFunc("GET /new", s.newsPage)
+	m.HandleFunc("GET /unconfirmed", s.unconfirmedPage)
+	m.HandleFunc("POST /unconfirmed", s.unconfirmedSave)
+	m.HandleFunc("GET /outposts", s.knownOutposts)
+	m.HandleFunc("POST /outposts", s.hideOutpost)
+	m.HandleFunc("GET /faces/{name}", s.awayPicture)
 	m.HandleFunc("GET /search", s.search)
 	m.HandleFunc("GET /library", s.libraryIndex)
 	m.HandleFunc("GET /library/{path...}", s.libraryDoc)
@@ -547,6 +579,7 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("GET /operator", s.operator)
 	m.HandleFunc("POST /operator/login", s.login)
 	m.HandleFunc("POST /operator/logout", s.logout)
+	m.HandleFunc("POST /operator/view", s.operatorView)
 	m.HandleFunc("POST /operator/moderate", s.requireOperator(s.moderate))
 	m.HandleFunc("POST /operator/rescan", s.requireOperator(s.rescan))
 	m.HandleFunc("POST /operator/plugin", s.requireOperator(s.pluginToggle))
@@ -570,6 +603,9 @@ func (s *Server) Handler() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Referrer-Policy", "same-origin")
+		if !s.rightOutpost(w, r) {
+			return
+		}
 		if r.Method == http.MethodPost {
 			limit := int64(256 << 10)
 			if takesPictures(r) {

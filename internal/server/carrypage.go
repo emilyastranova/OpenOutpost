@@ -192,10 +192,10 @@ func (s *Server) apiOutposts(w http.ResponseWriter, r *http.Request) {
 	out := []map[string]any{}
 	for _, n := range s.net.list() {
 		if n.Trust != blocked {
-			out = append(out, map[string]any{"name": n.Name, "code": n.Code, "key": n.Key, "trusted": n.Trust == trusted, "last_parcel": n.Seen})
+			out = append(out, map[string]any{"name": n.Name, "code": n.Code, "key": n.Key, "about": n.About, "trusted": n.Trust == trusted, "last_parcel": n.Seen})
 		}
 	}
-	reply(w, r, 200, map[string]any{"name": s.config().Name, "code": s.ownCode(), "key": s.net.id.Key, "outposts": out})
+	reply(w, r, 200, map[string]any{"name": s.config().Name, "about": s.config().Branding.Tagline, "address": s.ownURL(), "code": s.ownCode(), "key": s.net.id.Key, "outposts": out})
 }
 
 // --- For the operator ---------------------------------------------------
@@ -354,6 +354,8 @@ func (s *Server) showBulletins(w http.ResponseWriter, r *http.Request, status in
 		}
 	}
 	a, b := s.bulletins()
+	h := s.hides(r)
+	a, b = h.posts(a), h.posts(b)
 	s.render(w, r, status, "bulletins", "Bulletins", "bulletins", map[string]any{"Official": a, "Unconfirmed": b, "Draft": d})
 }
 

@@ -5,8 +5,7 @@
   var doc = document, box = doc.querySelector("[data-map]");
   if (!box || !window.fetch || !window.Path2D || !window.Promise) return;
   function $(s) { return doc.querySelector(s); }
-  function load(k, d) { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } }
-  function keep(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  var load = window.outpost.load, keep = window.outpost.keep;
   function el(tag, text, props) { var e = doc.createElement(tag); if (text) e.textContent = text; for (var k in props || {}) e[k] = props[k]; return e; }
   box.hidden = false;
   var canvas = box.querySelector("canvas"), ctx = canvas.getContext("2d"), marks = $("[data-map-marks]"), picked = $("[data-map-picked]");
@@ -162,7 +161,7 @@
   // A saved map is one large blob. Its parts are read as they are needed.
   function openHeld(m) {
     if (!("caches" in window)) return Promise.resolve(null);
-    return caches.open("maps").then(function (c) { return c.match(heldKey(m)); }).then(function (r) { return r ? r.blob() : null; }).then(function (b) {
+    return window.outpost.cache("maps").then(function (c) { return c.match(heldKey(m)); }).then(function (r) { return r ? r.blob() : null; }).then(function (b) {
       if (!b) return null;
       return b.slice(0, 4).arrayBuffer().then(function (n) {
         var len = new DataView(n).getUint32(0, true);
@@ -524,12 +523,12 @@
   if (save) save.onclick = function () {
     var m = map, l = load("maps", {});
     if (held && held.version === m.version) {
-      caches.open("maps").then(function (c) { return c["delete"](heldKey(m)); }).then(function () { delete l[m.path]; keep("maps", l); held = null; status.textContent = ""; saveState(); });
+      window.outpost.cache("maps").then(function (c) { return c["delete"](heldKey(m)); }).then(function () { delete l[m.path]; keep("maps", l); held = null; status.textContent = ""; saveState(); });
       return;
     }
     save.disabled = true; status.textContent = "Saving…";
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
-    fetch("/maps/pack/" + m.path.split("/").map(encodeURIComponent).join("/")).then(function (r) { if (!r.ok) throw 0; return caches.open("maps").then(function (c) { return c.put(heldKey(m), r); }); })
+    fetch("/maps/pack/" + m.path.split("/").map(encodeURIComponent).join("/")).then(function (r) { if (!r.ok) throw 0; return window.outpost.cache("maps").then(function (c) { return c.put(heldKey(m), r); }); })
       .then(function () { l[m.path] = m.version; keep("maps", l); return openHeld(m); })
       .then(function (h) { if (!h) throw 0; held = h; status.textContent = "Saved. It opens here without the outpost."; })
       .catch(function () { status.textContent = "The map could not be saved. This browser may be short of space, or the outpost is out of range."; })

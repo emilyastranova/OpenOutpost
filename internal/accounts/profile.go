@@ -25,6 +25,7 @@ type Profile struct {
 	Pronouns string    `json:"pronouns,omitempty"`
 	Contacts []Contact `json:"contacts,omitempty"`
 	Members  bool      `json:"members_only,omitempty"` // contacts are for people signed in here
+	StayHome bool      `json:"stay_home,omitempty"`    // pronouns and picture do not travel with what they write
 }
 
 const MaxContacts = 12
@@ -95,7 +96,8 @@ func plain(s string, most int, lines bool) (string, bool) {
 	return s, utf8.ValidString(s) && utf8.RuneCountInString(s) <= most
 }
 
-func (p Profile) tidy() (Profile, error) {
+// Tidy checks a profile and evens out its spaces.
+func (p Profile) Tidy() (Profile, error) {
 	var ok bool
 	if p.Name, ok = plain(p.Name, 40, false); !ok {
 		return p, errors.New("use a display name of up to 40 characters")
@@ -140,7 +142,7 @@ func (s *Store) SetPicture(id, version string) error {
 }
 
 func (s *Store) SetProfile(id string, p Profile) error {
-	p, err := p.tidy()
+	p, err := p.Tidy()
 	if err != nil {
 		return err
 	}

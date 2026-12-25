@@ -80,10 +80,24 @@ func (s *Server) sign(expiry string) string {
 	return hex.EncodeToString(h.Sum(nil))
 }
 
+// isOperator reports whether a visitor acts as the operator right now: with
+// the operator password, or an account that has the role and is switched to it.
 func (s *Server) isOperator(r *http.Request) bool {
-	c, err := r.Cookie(sessionCookie)
+	return s.hasPassword(r) || s.acc.Operating(s.token(r))
+}
+
+// mayOperate also counts operators who are in their normal view.
+func (s *Server) mayOperate(r *http.Request) bool {
+	u := s.user(r)
+	return u != nil && u.Operator || s.isOperator(r)
+}
+
+func (s *Server) hasPassword(r *http.Request) bool {
+	c, err := r.Cookie(s.cookie(sessionCookie))
 	if err != nil {
-		return false
+		if c, err = r.Cookie(sessionCookie); err != nil { // from before outposts had their own
+			return false
+		}
 	}
 	expiry, mac, ok := strings.Cut(c.Value, ".")
 	if !ok || !hmac.Equal([]byte(mac), []byte(s.sign(expiry))) {
@@ -96,6 +110,10 @@ func (s *Server) isOperator(r *http.Request) bool {
 func (s *Server) requireOperator(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if !s.isOperator(r) {
+			if s.mayOperate(r) {
+				s.message(w, r, http.StatusForbidden, "Switch to the operator view", "You are in your normal view. Switch to Operator at the top of the page to open this.")
+				return
+			}
 			s.message(w, r, http.StatusForbidden, "Operators only", "Sign in as an operator to do that.")
 			return
 		}
@@ -112,13 +130,52 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		s.showOperator(w, r, http.StatusForbidden, "That password is not right.")
 		return
 	}
+	if u := s.user(r); u != nil && r.FormValue("mine") != "" {
+		err := s.acc.SetOperator(u.ID, true)
+		if err == nil {
+			err = s.acc.Operate(s.token(r), true)
+		}
+		if err != nil {
+			s.showOperator(w, r, 400, sentence(err)+".")
+			return
+		}
+		http.Redirect(w, r, "/operator", http.StatusSeeOther)
+		return
+	}
 	exp := strconv.FormatInt(time.Now().Add(sessionLength).Unix(), 10)
-	http.SetCookie(w, &http.Cookie{Name: sessionCookie, Value: exp + "." + s.sign(exp), Path: "/", HttpOnly: true, Secure: r.TLS != nil, SameSite: http.SameSiteStrictMode, MaxAge: int(sessionLength.Seconds())})
+	http.SetCookie(w, &http.Cookie{Name: s.cookie(sessionCookie), Value: exp + "." + s.sign(exp), Path: "/", HttpOnly: true, Secure: r.TLS != nil, SameSite: http.SameSiteStrictMode, MaxAge: int(sessionLength.Seconds())})
 	http.Redirect(w, r, "/operator", http.StatusSeeOther)
 }
 
+// operatorView switches someone who has the role between the two views.
+func (s *Server) operatorView(w http.ResponseWriter, r *http.Request) {
+	on := r.FormValue("as") == "operator"
+	if err := s.acc.Operate(s.token(r), on); err != nil {
+		s.message(w, r, http.StatusForbidden, "Operators only", sentence(err)+".")
+		return
+	}
+	if !on { // or a password typed earlier would keep it going
+		s.dropPassword(w, r)
+	}
+	if !on && strings.HasPrefix(r.FormValue("back"), "/operator") {
+		http.Redirect(w, r, "/", http.StatusSeeOther)
+		return
+	}
+	back(w, r)
+}
+
+func (s *Server) dropPassword(w http.ResponseWriter, r *http.Request) {
+	setCookie(w, r, s.cookie(sessionCookie), "", -1, true)
+	if _, err := r.Cookie(sessionCookie); err == nil {
+		setCookie(w, r, sessionCookie, "", -1, true)
+	}
+}
+
 func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
-	http.SetCookie(w, &http.Cookie{Name: sessionCookie, Path: "/", HttpOnly: true, MaxAge: -1})
+	s.dropPassword(w, r)
+	if s.acc.Operating(s.token(r)) {
+		s.acc.Operate(s.token(r), false)
+	}
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 

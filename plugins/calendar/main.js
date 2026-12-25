@@ -308,7 +308,7 @@ function fields(req, v) {
     '<div class="pair">' + input("Starts", "start", v, "empty means all day", ' type="time"') + input("Ends", "end", v, "optional", ' type="time"') + "</div>" +
     '<details' + (v.endDate ? " open" : "") + "><summary>It lasts more than one day</summary>" + input("Last day", "endDate", v, "", ' type="date"') + "</details>" +
     input("Where", "place", v, places.length ? "pick a place from the map, or describe it" : "optional", places.length ? ' list="places"' : "") + (places.length ? '<datalist id="places">' + places.slice(0, 300).map(function (p) { return '<option value="' + e(p.name) + '">'; }).join("") + "</datalist>" : "") +
-    '<label>Details<textarea name="details" rows="5" maxlength="' + FIELDS.details + '">' + e(v.details || "") + "</textarea></label>" +
+    '<label>Details<textarea name="details" data-md rows="5" maxlength="' + FIELDS.details + '">' + e(v.details || "") + "</textarea></label>" + outpost.markdownHelp +
     '<div class="pair">' + input("Who is hosting", "host", v, "a person or group") + input("How to reach them", "contact", v, "optional") + "</div>" +
     '<div class="pair">' + input("Cost", "cost", v, "optional") + input("What to bring", "bring", v, "optional") + "</div>" +
     '<fieldset><legend>Repeats</legend><label class="sr" for="repeat">How often</label><select name="repeat" id="repeat" data-shows="repeat">' + REPEATS.map(function (r) { return option(r[0], r[1], v.repeat || ""); }).join("") + "</select>" +

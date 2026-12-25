@@ -26,7 +26,10 @@ type actor struct {
 
 // Browsers do not let a page without encryption replace a cookie set with it,
 // so each kind of address has its own.
-func accountCookie(r *http.Request) string {
+func (s *Server) accountCookie(r *http.Request) string { return s.cookie(oldAccountCookie(r)) }
+
+// oldAccountCookie had the same name at every outpost.
+func oldAccountCookie(r *http.Request) string {
 	if r.TLS != nil {
 		return "__Host-account"
 	}
@@ -34,19 +37,19 @@ func accountCookie(r *http.Request) string {
 }
 
 func (s *Server) user(r *http.Request) *accounts.Account {
-	c, err := r.Cookie(accountCookie(r))
-	if err != nil {
-		return nil
-	}
-	return s.acc.Session(c.Value)
+	return s.acc.Session(s.token(r))
 }
 
 func (s *Server) actor(r *http.Request, code string) actor {
 	return actor{user: s.user(r), operator: s.isOperator(r), code: code}
 }
 
-func token(r *http.Request) string {
-	if c, err := r.Cookie(accountCookie(r)); err == nil {
+func (s *Server) token(r *http.Request) string {
+	if c, err := r.Cookie(s.accountCookie(r)); err == nil {
+		return c.Value
+	}
+	// It may be another outpost's, so it only counts if it fits here.
+	if c, err := r.Cookie(oldAccountCookie(r)); err == nil && s.acc.Session(c.Value) != nil {
 		return c.Value
 	}
 	return ""
@@ -65,14 +68,14 @@ func (s *Server) enter(w http.ResponseWriter, r *http.Request, a *accounts.Accou
 	if err != nil {
 		return err
 	}
-	if old, err := r.Cookie(accountCookie(r)); err == nil {
-		s.acc.End(old.Value)
+	if old := s.token(r); old != "" {
+		s.acc.End(old)
 	}
 	age := 0 // until the browser closes
 	if long {
 		age = int(accounts.Long.Seconds())
 	}
-	setCookie(w, r, accountCookie(r), t, age, false)
+	setCookie(w, r, s.accountCookie(r), t, age, false)
 	return nil
 }
 
@@ -189,14 +192,14 @@ func (s *Server) claim(id string, by actor) string {
 // The code reaches the visitor on the next page, and only once.
 const freshCookie = "fresh"
 
-func keepFresh(w http.ResponseWriter, r *http.Request, thing, code string) {
+func (s *Server) keepFresh(w http.ResponseWriter, r *http.Request, thing, code string) {
 	if code != "" {
-		setCookie(w, r, freshCookie, thing+"."+code, 600, true)
+		setCookie(w, r, s.cookie(freshCookie), thing+"."+code, 600, true)
 	}
 }
 
-func takeFresh(w http.ResponseWriter, r *http.Request) string {
-	c, err := r.Cookie(freshCookie)
+func (s *Server) takeFresh(w http.ResponseWriter, r *http.Request) string {
+	c, err := r.Cookie(s.cookie(freshCookie))
 	if err != nil || r.Method != http.MethodGet {
 		return ""
 	}
@@ -204,7 +207,7 @@ func takeFresh(w http.ResponseWriter, r *http.Request) string {
 	if !imageID.MatchString(thing) || !strings.HasSuffix(r.URL.Path, "/"+thing) || len(code) > 40 {
 		return ""
 	}
-	setCookie(w, r, freshCookie, "", -1, true)
+	setCookie(w, r, s.cookie(freshCookie), "", -1, true)
 	return code
 }
 
@@ -304,6 +307,8 @@ type accountPage struct {
 	Secure, Keys                bool   // encrypted; passkeys work at this address
 	KeyAddress                  string // where they do work
 	NoSignUp                    bool
+	Own                         string // an address only this outpost has, if this is not it
+	Home                        string // the outpost as it appears after the @
 	Devices                     int
 	Proved, KeyHere             bool // confirmed a short while ago; has a passkey for this address
 	Posts                       []post
@@ -322,7 +327,12 @@ func (s *Server) showAccount(w http.ResponseWriter, r *http.Request, status int,
 	d.Keys = keys
 	d.Secure, d.NoSignUp = r.TLS != nil || strings.HasPrefix(r.Host, "localhost"), s.config().NoSignUp
 	if s.opt.HTTPSPort != "" {
-		d.KeyAddress = "https://outpost.local:" + s.opt.HTTPSPort
+		if d.KeyAddress = s.ownURL(); d.KeyAddress == "" {
+			d.KeyAddress = "https://outpost.local:" + s.opt.HTTPSPort
+		}
+	}
+	if d.Home = slug(s.config().Name); s.sharedAddress(r) {
+		d.Own = s.ownURL()
 	}
 	if d.User != nil && d.Code == "" {
 		if d.Profile.Contacts == nil {
@@ -331,7 +341,7 @@ func (s *Server) showAccount(w http.ResponseWriter, r *http.Request, status int,
 		for more := 0; more < 2 && len(d.Profile.Contacts) < accounts.MaxContacts; more++ {
 			d.Profile.Contacts = append(d.Profile.Contacts, accounts.Contact{})
 		}
-		d.Devices, d.Proved = s.acc.Devices(d.User.ID), s.acc.Proved(token(r))
+		d.Devices, d.Proved = s.acc.Devices(d.User.ID), s.acc.Proved(s.token(r))
 		d.KeyHere = keys && slices.ContainsFunc(d.User.Passkeys, func(k accounts.Passkey) bool { return k.Site == site })
 		mine := s.acc.Owned(d.User.ID)
 		d.Posts = s.presentAll(s.db.List(func(i store.Item) bool { return i.Replaces == "" && !i.Hidden && slices.Contains(mine, i.ID) }))
@@ -446,10 +456,10 @@ func (s *Server) accountSignIn(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) accountSignOut(w http.ResponseWriter, r *http.Request) {
-	if c, err := r.Cookie(accountCookie(r)); err == nil {
-		s.acc.End(c.Value)
+	if t := s.token(r); t != "" {
+		s.acc.End(t)
 	}
-	setCookie(w, r, accountCookie(r), "", -1, false)
+	setCookie(w, r, s.accountCookie(r), "", -1, false)
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 
@@ -491,7 +501,7 @@ func (s *Server) accountChange(w http.ResponseWriter, r *http.Request) {
 	if do != "devices" && s.slow(w, r, u.Username) {
 		return
 	}
-	token, pass := token(r), r.FormValue("password")
+	token, pass := s.token(r), r.FormValue("password")
 	var err error
 	to := "/account"
 	switch {
@@ -546,7 +556,7 @@ func (s *Server) saveProfile(w http.ResponseWriter, r *http.Request, u *accounts
 		s.message(w, r, http.StatusTooManyRequests, "Slow down a little", tooFast)
 		return
 	}
-	p := accounts.Profile{Name: r.FormValue("display"), Pronouns: r.FormValue("pronouns"), Members: r.FormValue("seen") == "members"}
+	p := accounts.Profile{Name: r.FormValue("display"), Pronouns: r.FormValue("pronouns"), Members: r.FormValue("seen") == "members", StayHome: r.FormValue("travel") == "" && r.Form.Has("travels")}
 	how, detail := r.Form["how"], r.Form["detail"]
 	for i := range min(len(how), len(detail), accounts.MaxContacts+2) {
 		p.Contacts = append(p.Contacts, accounts.Contact{How: how[i], Detail: detail[i]})
@@ -578,13 +588,17 @@ func (w way) Link() template.URL {
 
 // person is the page about someone who has an account.
 func (s *Server) person(w http.ResponseWriter, r *http.Request) {
+	if u, code, ok := strings.Cut(r.PathValue("username"), "@"); ok {
+		s.awayPerson(w, r, u, code)
+		return
+	}
 	a := s.acc.ByName(r.PathValue("username"))
 	if a == nil || a.Username != r.PathValue("username") || a.Suspended && !s.isOperator(r) {
 		s.notFound(w, r)
 		return
 	}
 	u := s.user(r)
-	d := map[string]any{"Name": a.Shown(), "Username": a.Username, "Pronouns": a.Pronouns, "Face": faceURL(a), "Self": u != nil && u.ID == a.ID, "Has": len(a.Contacts) > 0}
+	d := map[string]any{"Name": a.Shown(), "Username": a.Username, "Pronouns": a.Pronouns, "Face": faceURL(a), "Self": u != nil && u.ID == a.ID, "Has": len(a.Contacts) > 0, "Operator": a.Operator}
 	if !a.Members || u != nil || s.isOperator(r) {
 		var l []way
 		for _, c := range a.Contacts {
@@ -616,7 +630,7 @@ func (s *Server) passkey(w http.ResponseWriter, r *http.Request) {
 		apiError(w, r, 403, "sign in first")
 		return
 	}
-	if (step == "new" || step == "add") && !s.acc.Proved(token(r)) {
+	if (step == "new" || step == "add") && !s.acc.Proved(s.token(r)) {
 		apiError(w, r, 403, "that took too long. Reload this page and confirm it is you")
 		return
 	}
@@ -677,7 +691,7 @@ func (s *Server) passkey(w http.ResponseWriter, r *http.Request) {
 			if a.ID != u.ID {
 				err = errors.New("that passkey belongs to another account")
 			} else {
-				s.acc.Prove(token(r))
+				s.acc.Prove(s.token(r))
 			}
 		}
 	case "start":
@@ -715,8 +729,15 @@ func (s *Server) showAccounts(w http.ResponseWriter, r *http.Request, status int
 
 func (s *Server) accountsSave(w http.ResponseWriter, r *http.Request) {
 	id := r.FormValue("id")
+	do := r.FormValue("do")
+	if u := s.user(r); u != nil && u.ID == id && (do == "suspend" || do == "delete") {
+		s.showAccounts(w, r, 400, map[string]any{"Error": "That is your own account. Delete it under My account, or ask another operator."})
+		return
+	}
 	var err error
-	switch r.FormValue("do") {
+	switch do {
+	case "operator", "member":
+		err = s.acc.SetOperator(id, do == "operator")
 	case "settings":
 		s.mu.Lock()
 		c := s.cfg
@@ -737,7 +758,7 @@ func (s *Server) accountsSave(w http.ResponseWriter, r *http.Request) {
 			s.dropFace(id)
 		}
 	case "suspend", "allow":
-		err = s.acc.Suspend(id, r.FormValue("do") == "suspend")
+		err = s.acc.Suspend(id, do == "suspend")
 	case "delete":
 		if r.FormValue("sure") == "" {
 			err = errors.New("tick the box to confirm")

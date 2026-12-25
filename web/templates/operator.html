@@ -1,9 +1,13 @@
 {{define "content"}}{{$d := .Data}}{{$v := .}}<div class="wrap read"><h1>Operator</h1>{{if .Operator}}{{template "tabs" "overview"}}{{end}}
-{{if not .Operator}}<p>Operators pin notices, endorse or hide contributions, and look after the library.</p>
+{{if and .CanOperate (not .Operator)}}<p>Your account is an operator here. You are in your normal view, and see what everyone else sees.</p>
+<form method="post" action="/operator/view"><input type="hidden" name="back" value="/operator"><button name="as" value="operator" class="main">Switch to the operator view</button></form><p class="hint">It switches back by itself after 12 hours.</p>
+{{else if not .Operator}}<p>Operators pin notices, endorse or hide contributions, and look after the library.</p>
 {{if $d.Error}}<p class="error" role="alert">{{$d.Error}}</p>{{end}}
 {{if not $d.Secure}}<p class="notice">This connection is not encrypted, so others on the network could read your password. Sign in on the outpost itself or use the secure address if you can.</p>{{end}}
-<form method="post" action="/operator/login" class="form"><label>Password<input type="password" name="password" required autocomplete="current-password"></label><button>Sign in</button></form>
+<form method="post" action="/operator/login" class="form"><label>Password<input type="password" name="password" required autocomplete="current-password"></label>{{if .User}}<label class="radio"><input type="checkbox" name="mine" value="1"> <span>Make my account, {{.User.Username}}, an operator<span class="hint">From then on you switch views at the top of the page, without this password.</span></span></label>{{end}}<button>Sign in</button></form>
 {{else}}
+{{if .Unnamed}}<p class="notice">This outpost has no name yet, so people cannot tell it from others. <a href="/operator/branding">Name it and say what it is for</a></p>{{end}}
+{{if .Waiting}}<p class="notice">{{count .Waiting "parcel is" "parcels are"}} waiting for you to decide. <a href="/operator/outposts#waiting">See what arrived</a></p>{{end}}
 {{if $d.BadClock}}<p class="error">This machine's clock says {{date $d.Now}}, which is wrong. Set it, or dates on posts and certificates will be wrong too.</p>{{end}}
 {{if $d.Changed}}<div class="error"><p>These files no longer match the checksum recorded for them:</p><ul>{{range $d.Changed}}<li>{{.}}</li>{{end}}</ul></div>{{end}}
 {{if $d.Problems}}<div class="error"><p>These files could not be added to the library:</p><ul>{{range $d.Problems}}<li>{{.}}</li>{{end}}</ul></div>{{end}}
@@ -15,5 +19,5 @@
 {{if .Description}}<p>{{.Description}}</p>{{end}}{{if .Error}}<p class="error">{{.Error}}</p>{{end}}
 {{if .PermissionText}}<p>It can:</p><ul>{{range .PermissionText}}<li>{{.}}</li>{{end}}</ul>{{end}}
 <form method="post" action="/operator/plugin"><input type="hidden" name="id" value="{{.ID}}">{{if .Enabled}}<button name="enable" value="0">Turn off</button>{{else}}<button name="enable" value="1">Turn on</button>{{end}}</form></li>{{end}}</ul>{{else}}<p>None installed. Put plugin folders in the plugins folder, then restart.</p>{{end}}</section>
-<form method="post" action="/operator/logout"><button>Sign out</button></form>{{end}}
+<form method="post" action="/operator/logout"><button>{{if .CanOperate}}Back to my normal view{{else}}Sign out{{end}}</button></form>{{end}}
 </div>{{end}}

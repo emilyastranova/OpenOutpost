@@ -1,11 +1,11 @@
 {{define "content"}}{{$d := .Data}}{{$v := .}}<div class="wrap read"><h1>Bulletins</h1>
 <p>Official notices from the operator of this outpost, and from outposts the operator trusts.</p>
-{{range $d.Official}}{{template "bulletin" .}}{{if $v.Operator}}<div class="moderate">{{if not .From}}<a class="button" href="/bulletins?replaces={{.ID}}#write">Update</a>{{end}}{{template "act" args .ID "remove" "Remove for good" "/bulletins"}}</div>{{end}}{{else}}<p>There are none right now.</p>{{end}}
+{{template "heldnote" .}}{{range $d.Official}}{{template "bulletin" .}}{{if $v.Operator}}<div class="moderate">{{if not .From}}<a class="button" href="/bulletins?replaces={{.ID}}#write">Update</a>{{end}}{{template "act" args .ID "remove" "Remove for good" "/bulletins"}}</div>{{end}}{{else}}<p>There are none right now.</p>{{end}}
 {{if $d.Unconfirmed}}<h2>Not confirmed</h2><p>These came from outposts that nobody here has vouched for. Check them before you act on them.</p>{{range $d.Unconfirmed}}{{template "bulletin" .}}{{end}}{{end}}
 {{if .Operator}}<section id="write"><h2>{{if $d.Draft.Replaces}}Update a bulletin{{else}}Write a bulletin{{end}}</h2>
 {{if $d.Draft.Error}}<p class="error" role="alert">Not published: {{$d.Draft.Error}}.</p>{{end}}
 <form method="post" action="/bulletins" class="form"><input type="hidden" name="replaces" value="{{$d.Draft.Replaces}}">
-<label>Title<input name="title" maxlength="140" required value="{{$d.Draft.Title}}"></label><label>Details<textarea name="body" rows="6">{{$d.Draft.Body}}</textarea></label>
+<label>Title<input name="title" maxlength="140" required value="{{$d.Draft.Title}}"></label><label>Details<textarea name="body" data-md rows="6">{{$d.Draft.Body}}</textarea></label>{{mdhelp}}
 <label class="radio"><input type="checkbox" name="category" value="urgent"{{if eq $d.Draft.Category "urgent"}} checked{{end}}> Urgent, show it first and in red</label>
 <label>Show it for<select name="days"><option value="1">1 day</option><option value="3">3 days</option><option value="7" selected>1 week</option><option value="30">1 month</option><option value="0">Until it is removed</option></select></label>
 <p class="hint">It appears at the top of this outpost, signed with this outpost's key. Runners carry it to others, where updates replace the earlier version.</p><button>Publish</button></form></section>{{end}}

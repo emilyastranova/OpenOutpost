@@ -59,7 +59,7 @@ function who(req, v) { return v.owner ? "" : req.user && !v.id ? '<p class="as">
 function fields(req, v) {
   var help = v.kind !== "work";
   return '<input type="hidden" name="kind" value="' + (help ? "help" : "work") + '">' + input(help ? "What needs doing" : "What you can do", "title", v) +
-    '<label>Details<textarea name="details" rows="5" maxlength="' + FIELDS.details + '">' + e(v.details || "") + "</textarea></label>" +
+    '<label>Details<textarea name="details" data-md rows="5" maxlength="' + FIELDS.details + '">' + e(v.details || "") + "</textarea></label>" + outpost.markdownHelp +
     input("Pay or trade", "pay", v, "optional") + input("Where", "place", v, "optional") + input("How to reach you", "contact", v) + who(req, v);
 }
 function read(form) {

@@ -393,6 +393,14 @@ func (s *Store) Import(list []Arrival) ([]string, error) {
 	return out, s.append(write...)
 }
 
+// Erased reports whether an operator removed a contribution for good.
+func (s *Store) Erased(id string) bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	_, gone := s.gone[id]
+	return gone
+}
+
 // GoneSince lists contributions erased after a cursor.
 func (s *Store) GoneSince(since int64) []Gone {
 	s.mu.RLock()

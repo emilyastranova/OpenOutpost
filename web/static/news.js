@@ -4,11 +4,10 @@
 (function () {
   "use strict";
   var doc = document, root = doc.documentElement;
-  if (!window.fetch || !window.Promise || !window.localStorage) return;
+  if (!window.fetch || !window.Promise || !window.localStorage || !window.outpost) return;
   function $(s) { return doc.querySelector(s); }
   function all(s, on) { return Array.prototype.slice.call((on || doc).querySelectorAll(s)); }
-  function load(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v === null ? d : v; } catch (e) { return d; } }
-  function keep(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
+  var outpost = window.outpost, load = outpost.load, keep = outpost.keep;
   function el(tag, text, cls) { var e = doc.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; }
   function many(n, one, more) { return n + " " + (n === 1 ? one : more); }
   var secure = window.isSecureContext && "serviceWorker" in navigator && "caches" in window;
@@ -43,7 +42,7 @@
   function saveRead() {
     keep("read", read);
     // The service worker cannot see localStorage.
-    if (secure) caches.open("state").then(function (c) { return c.put("/local/state", new Response(JSON.stringify({ read: read, reminders: load("reminders", []) }))); }).catch(function () {});
+    if (secure) outpost.cache("state").then(function (c) { return c.put("/local/state", new Response(JSON.stringify({ read: read, hide: doc.body.getAttribute("data-hide") || "", reminders: load("reminders", []) }))); }).catch(function () {});
   }
   function learn(list) {
     items = list; keep("news", list);
@@ -150,7 +149,7 @@
   var checking = null;
   function check() {
     if (checking) return checking;
-    checking = fetch("/api/v1/news").then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (a) {
+    checking = outpost.ask("/api/v1/news").then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (a) {
       var had = {}; items.forEach(function (n) { had[n.key] = n.version; });
       var first = !read, more = a.items.filter(function (n) { return had[n.key] !== n.version; });
       learn(a.items); keep("newsAt", Date.now());
@@ -241,7 +240,7 @@
     return out;
   }
   function post(p) {
-    return fetch(p.url, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: p.body }).then(function (r) {
+    return outpost.ask(p.url, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: p.body }).then(function (r) {
       if (r.status === 429 || r.status >= 500) return { wait: true };
       return r.json().catch(function () { return { error: r.status === 403 ? "sign in first, because this outpost only takes contributions from people with an account" : "the outpost did not understand it" }; });
     });
@@ -316,7 +315,7 @@
   // Links to pages that are not saved here are greyed out, and so are buttons
   // that need the outpost.
   var WAITS = (secure ? "form[action='/search'],[data-find]," : "") + "[data-later],[data-outbox],[data-theme-form],[data-rules],[data-carried] form";
-  function saved(u) { return secure ? caches.match(u, { ignoreVary: true }).then(function (x) { return !!x; }, function () { return false; }) : Promise.resolve(false); }
+  function saved(u) { return secure ? outpost.match(u, { ignoreVary: true }).then(function (x) { return !!x; }, function () { return false; }) : Promise.resolve(false); }
   function leave() {
     var known = {};
     frames(false); all(".inside").forEach(function (e) { e.parentNode.removeChild(e); }); insideArchives();
@@ -391,7 +390,7 @@
   }
   window.addEventListener("outpost-range", function () { if (root.getAttribute("data-range") === "out") ranged = true; range(); });
   function look() {
-    return fetch("/api/v1/status", { cache: "no-store" }).then(function (r) { return r.ok; }, function () { return false; }).then(function (ok) {
+    return outpost.ask("/api/v1/status", { cache: "no-store" }).then(function (r) { return r.ok; }, function () { return false; }).then(function (ok) {
       var is = ok ? "in" : "out";
       if (is === root.getAttribute("data-range")) return;
       root.setAttribute("data-range", is); range();

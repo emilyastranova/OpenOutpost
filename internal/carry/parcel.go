@@ -22,6 +22,7 @@ const (
 	Contribution = "contribution" // a post, page, place or bulletin
 	Withdraw     = "withdraw"     // its outpost took a contribution back
 	Entry        = "entry"        // something a plugin shares, such as a market listing
+	Someone      = "person"       // who wrote some of it, as they want to be shown
 )
 
 // Item is what an outpost signs: one contribution, or news about one.
@@ -35,6 +36,17 @@ type Item struct {
 	Plugin   string          `json:"plugin,omitempty"`
 	Time     int64           `json:"time,omitempty"`
 	Value    json.RawMessage `json:"value,omitempty"`
+	Person   *Person         `json:"person,omitempty"`
+}
+
+// Person is what an outpost says about someone with an account there.
+type Person struct {
+	Username string `json:"username"`
+	Name     string `json:"name,omitempty"`
+	Pronouns string `json:"pronouns,omitempty"`
+	Picture  string `json:"picture,omitempty"` // file in faces/, named after its contents
+	Since    int64  `json:"since,omitempty"`   // things written before this are by someone else
+	Gone     bool   `json:"gone,omitempty"`
 }
 
 // Line is an item as it travels: signed, with the outposts it passed through.
@@ -49,6 +61,7 @@ const (
 	Picture = "picture"
 	Library = "library"
 	Program = "program" // a copy of OpenOutpost itself
+	Face    = "face"    // a profile picture
 )
 
 type File struct {
@@ -84,6 +97,7 @@ type Manifest struct {
 	Format  int    `json:"format"`
 	ID      string `json:"id"`
 	Outpost string `json:"outpost"`
+	About   string `json:"about,omitempty"` // what the outpost is for
 	Version string `json:"version"`
 	Made    int64  `json:"made"`
 	For     string `json:"for,omitempty"` // key of the outpost it was packed for

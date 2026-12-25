@@ -14,7 +14,7 @@
 <h3 id="reply">Reply</h3>
 {{if $d.Draft.Error}}<p class="error" role="alert">Not posted: {{$d.Draft.Error}}.</p>{{end}}
 <form method="post" action="/board/{{$p.ID}}" enctype="multipart/form-data" class="form" data-outbox="reply" data-parent="{{$p.ID}}">
-<label>Your reply<textarea name="body" rows="4">{{$d.Draft.Body}}</textarea></label>
+<label>Your reply<textarea name="body" data-md rows="4">{{$d.Draft.Body}}</textarea></label>{{mdhelp}}
 {{template "pictures" $d.Draft.Images}}
 {{template "author" args $d.Draft.Author $v}}
 <button>Post reply</button> <span data-outbox-status role="status"></span></form></section>

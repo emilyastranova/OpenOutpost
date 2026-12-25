@@ -3,6 +3,7 @@ package server
 import (
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 )
 
@@ -12,9 +13,9 @@ func (s *Server) certificate(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) showCertificate(w http.ResponseWriter, r *http.Request, status int, d map[string]any) {
 	if s.auth != nil {
-		d["On"], d["Base"], d["Extra"], d["Fingerprint"], d["Port"] = true, s.auth.Base(), s.auth.Extra(), s.auth.Fingerprint(), s.opt.HTTPSPort
+		d["On"], d["Base"], d["Extra"], d["Own"], d["Fingerprint"], d["Port"] = true, s.auth.Base(), s.addedNames(), s.config().Address, s.auth.Fingerprint(), s.opt.HTTPSPort
 		if d["Text"] == nil {
-			d["Text"] = strings.Join(s.auth.Extra(), "\n")
+			d["Text"] = strings.Join(s.addedNames(), "\n")
 		}
 	}
 	s.render(w, r, status, "certificate", "Certificate", "operator", d)
@@ -32,7 +33,7 @@ func (s *Server) certificateSave(w http.ResponseWriter, r *http.Request) {
 		text := r.FormValue("names")
 		d["Text"] = text
 		done = "names"
-		if err = s.auth.SetExtra(strings.FieldsFunc(text, func(c rune) bool { return strings.ContainsRune(" ,;\r\n\t", c) })); err == nil && s.opt.Named != nil {
+		if err = s.auth.SetExtra(append([]string{s.config().Address}, strings.FieldsFunc(text, func(c rune) bool { return strings.ContainsRune(" ,;\r\n\t", c) })...)); err == nil && s.opt.Named != nil {
 			s.opt.Named(s.auth.Extra())
 		}
 	case "renew":
@@ -51,4 +52,9 @@ func (s *Server) certificateSave(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	http.Redirect(w, r, "/operator/certificate?done="+done, http.StatusSeeOther)
+}
+
+// addedNames lists the names in the certificate that the operator added.
+func (s *Server) addedNames() []string {
+	return slices.DeleteFunc(s.auth.Extra(), func(n string) bool { return n == s.config().Address })
 }

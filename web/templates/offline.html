@@ -6,6 +6,9 @@
 <div data-found-box hidden><p data-found-status role="status"></p><ul class="list" data-found></ul></div>
 <div data-saved></div>
 <p class="hint" data-saved-total></p><p><button type="button" class="quiet" data-edit hidden>Delete some</button></p></section>
+<section data-others hidden><h2>Other outposts at this address</h2>
+<p>These outposts have the same address as this one, so this browser keeps their pages apart.</p><ul class="list" data-other-list></ul></section>
+<p class="hint" data-out-of-range hidden>Standing next to an outpost, but nothing loads? It may be a different one with the same address, whose certificate this device has not accepted. Open it with http:// instead of https://, or by its own address.</p>
 <section data-app hidden data-in-range><h2>Choose what to keep</h2>
 <p>Pick collections to keep on this device. They are brought up to date whenever you open the site in range, and open when you are not. The Library, the Board and the other pages in the menu are always kept, so you can look around. Only what changed is fetched.</p>
 <form data-rules class="rules"><div data-packs></div>
@@ -35,5 +38,6 @@
 {{if $d.Secure}}<ol><li><a href="/outpost-ca.crt">Download the certificate</a>.</li>
 <li><strong>Android:</strong> open Settings, search for “CA certificate”, then choose the file.<br><strong>iPhone or iPad:</strong> open Settings, tap Profile Downloaded and install it. Then go to General, About, Certificate Trust Settings and turn it on.<br><strong>Computer:</strong> import it as an authority in your browser's certificate settings.</li>
 <li>Open <a href="{{$d.Secure}}">{{$d.Secure}}</a>.</li></ol>
+{{with $d.Own}}<p>Even better, open <a href="{{.}}/offline">{{.}}</a>. No other outpost has that address, so nothing you save there gets mixed up with another one.</p>{{end}}
 <p class="hint">The certificate is limited to private network addresses and these names: {{range $i, $n := $d.Names}}{{if $i}}, {{end}}{{$n}}{{end}}. It cannot vouch for any other site. If a name was added since you accepted it, accept it again to use that name. Your device may still show a general warning. If you would rather not, use the downloads above.</p>{{else}}<p>The secure address is turned off on this outpost, so use the downloads above.</p>{{end}}</section>
 </div>{{end}}

@@ -162,7 +162,7 @@ func (s *Server) showMaps(w http.ResponseWriter, r *http.Request, status int, d 
 	if d.Lat == "" {
 		d.Lat, d.Lon = r.URL.Query().Get("lat"), r.URL.Query().Get("lon")
 	}
-	s.render(w, r, status, "maps", "Map", "maps", map[string]any{"Maps": list, "JSON": string(b), "Places": s.places(), "Kinds": PlaceKinds, "Draft": d})
+	s.render(w, r, status, "maps", "Map", "maps", map[string]any{"Maps": list, "JSON": string(b), "Places": s.hides(r).posts(s.places()), "Kinds": PlaceKinds, "Draft": d})
 }
 
 func (s *Server) mapFile(w http.ResponseWriter, r *http.Request) (library.Doc, *tiles.Map, bool) {
@@ -311,7 +311,7 @@ func (s *Server) placePage(w http.ResponseWriter, r *http.Request) {
 func (s *Server) placesGPX(w http.ResponseWriter, r *http.Request) {
 	var b strings.Builder
 	b.WriteString(`<?xml version="1.0" encoding="UTF-8"?>` + "\n" + `<gpx version="1.1" creator="OpenOutpost" xmlns="http://www.topografix.com/GPX/1/1">` + "\n<metadata><name>" + clean.Escape(s.config().Name) + "</name><time>" + time.Now().UTC().Format(time.RFC3339) + "</time></metadata>\n")
-	for _, p := range s.places() {
+	for _, p := range s.hides(r).posts(s.places()) {
 		fmt.Fprintf(&b, "<wpt lat=\"%s\" lon=\"%s\"><time>%s</time><name>%s</name><desc>%s</desc><type>%s</type></wpt>\n", p.Lat(), p.Lon(),
 			time.Unix(p.Time, 0).UTC().Format(time.RFC3339), clean.Escape(p.Title), clean.Escape(strings.TrimSpace(p.Text()+"\n["+provenanceLine(p.Prov)+"]")), clean.Escape(p.Label))
 	}
@@ -323,7 +323,7 @@ func (s *Server) placesGPX(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) placesGeoJSON(w http.ResponseWriter, r *http.Request) {
 	list := []map[string]any{}
-	for _, p := range s.places() {
+	for _, p := range s.hides(r).posts(s.places()) {
 		m := p.api()
 		delete(m, "html")
 		list = append(list, map[string]any{"type": "Feature", "id": p.ID, "geometry": map[string]any{"type": "Point", "coordinates": []float64{p.Geo.Lon, p.Geo.Lat}}, "properties": m})

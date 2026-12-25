@@ -13,7 +13,7 @@
 <script src="/static/app.js?v={{.V}}" defer></script>
 <script src="/static/news.js?v={{.V}}" defer></script>
 {{block "scripts" .}}{{end}}</head>
-<body data-rendered="{{.Rendered}}">
+<body data-rendered="{{.Rendered}}" data-outpost="{{.Outpost}}" data-name="{{.Site}}"{{if .Hide}} data-hide="{{.Hide}}"{{end}}>
 <a class="skip" href="#main">Skip to content</a>
 <header class="top"><div class="wrap">
 <a class="brand" href="/">{{if .Brand.Logo}}<img class="seal" src="/branding/{{.Brand.Logo}}" alt="" height="44">{{else}}<span class="mark" aria-hidden="true"></span>{{end}}{{.Site}}</a>
@@ -34,7 +34,9 @@
 {{if .Eink}}<a href="/account"{{if eq .Section "account"}} class="on"{{end}}>{{if .User}}My account{{else}}Sign in{{end}}</a>{{end}}
 </nav>
 </div></header>
-<p class="saved-copy" data-saved-copy hidden></p>
+{{if or .CanOperate (and .Operator .Waiting)}}<div class="viewas{{if .Operator}} operating{{end}}"><div class="wrap">{{if .CanOperate}}<form method="post" action="/operator/view"><input type="hidden" name="back" value="{{.Here}}"><span>View as</span> <button name="as" value="normal" aria-pressed="{{not .Operator}}">Normal user</button> <button name="as" value="operator" aria-pressed="{{.Operator}}">Operator</button></form>{{end}}
+{{if .Waiting}}<a href="/operator/outposts#waiting">{{count .Waiting "parcel is" "parcels are"}} waiting for you</a>{{end}}</div></div>
+{{end}}<p class="saved-copy" data-elsewhere role="status" hidden></p><p class="saved-copy" data-saved-copy hidden></p>
 <main id="main">
 {{if .Fresh}}<div class="wrap"><div class="receipt" role="status"><p>Write down this code. You need it to change or take down what you added, and it is shown only once.</p><p class="code">{{.Fresh}}</p><p class="hint">With an <a href="/account?new=1">account</a> you do not need codes.</p></div></div>{{end}}
 {{template "content" .}}
@@ -42,7 +44,7 @@
 <footer><div class="wrap">
 <form method="post" action="/view"><input type="hidden" name="back" value="{{.Here}}">
 {{if .Eink}}<button name="view" value="standard">Switch to the standard view</button>{{else}}<button name="view" value="eink">Switch to the e-ink view</button>{{end}}</form>
-<nav aria-label="More pages"><a href="/bulletins">Bulletins</a> <a href="/carry">Carry updates</a> {{if .Brand.HasContacts}}<a href="/contacts">Official contacts</a> {{end}}<a href="/keys">Signing keys</a> <a href="/kit">Start another outpost</a> <a href="/operator">Operator</a></nav>
+<nav aria-label="More pages"><a href="/bulletins">Bulletins</a> <a href="/carry">Carry updates</a> <a href="/outposts">Outposts</a> {{if .Brand.HasContacts}}<a href="/contacts">Official contacts</a> {{end}}<a href="/keys">Signing keys</a> <a href="/kit">Start another outpost</a> <a href="/operator">Operator</a></nav>
 </div></footer>
 {{if .Eink}}<div class="pager" data-pager hidden><button type="button" data-turn="-1">Previous screen</button><button type="button" data-turn="1">Next screen</button></div>{{end}}
 </body>
@@ -50,21 +52,25 @@
 
 {{define "soon"}}<ul class="list soon">{{range .}}<li class="item"><a href="{{.URL}}"><strong>{{.Title}}</strong></a><p class="meta"><span data-day="{{.Day}}">{{.Long}}</span>{{with .Text}}, {{.}}{{end}}</p></li>{{end}}</ul>{{end}}
 
+{{define "heldnote"}}{{if .Held}}<p class="notice">{{count .Held "thing" "things"}} came from outposts that the operator has not confirmed. <a href="/unconfirmed">See what you can do</a></p>{{end}}{{end}}
+
 {{define "tag"}}{{if eq .Kind "source"}}<span class="tag source">Backup</span>{{else if eq .Kind "outpost"}}<span class="tag outpost">Outpost</span>{{else}}<span class="tag community">{{if .Guest}}Guest{{else}}Community{{end}}</span>{{if .Endorsed}} <span class="tag endorsed">Endorsed</span>{{end}}{{if .Signature}} <span class="tag signed">{{if eq .Signature "vouched"}}Signed, verified{{else}}Signed{{end}}</span>{{end}}{{end}}{{with .From}} <span class="from">{{if .Trusted}}from {{.Outpost}}{{else}}says it is from {{.Outpost}}{{end}}</span>{{end}}{{if eq .Integrity "changed"}} <span class="tag bad">Changed</span>{{end}}{{end}}
 
 {{define "prov"}}<aside class="prov {{.Kind}}" aria-label="Where this came from">
 {{if eq .Kind "source"}}<p><strong>Backup copy</strong>{{if .Origin}} of {{if isURL .Origin}}<a href="{{.Origin}}">{{origin .Origin}}</a>{{else}}{{.Origin}}{{end}}{{end}}{{if .Retrieved}}, saved {{.Retrieved}}{{end}}.
 {{if eq .Integrity "verified"}}Matches the checksum recorded when it was saved.{{else if eq .Integrity "checking"}}Checking it against its recorded checksum.{{else if eq .Integrity "changed"}}<strong class="warn">This file has changed since it was saved. Do not rely on it until an operator has checked it.</strong>{{else}}No checksum was recorded for it.{{end}}</p>
 {{else if eq .Kind "outpost"}}<p><strong>Added by the operator.</strong> No outside source is recorded.{{if eq .Integrity "changed"}} <strong class="warn">This file has changed since its checksum was recorded.</strong>{{end}}</p>
-{{else}}<p><strong>Community contribution</strong> by {{.Author}}{{if and .User (ne .User .Author)}} (@{{.User}}){{end}}{{if .Guest}}, a guest{{end}}. {{if .Endorsed}}The operator has endorsed it.{{else}}The operator has not checked it.{{end}}
+{{else}}<p><strong>Community contribution</strong> by {{.Author}}{{if .Handle}} ({{.Handle}}){{else if and .User (ne .User .Author)}} (@{{.User}}){{end}}{{if .Guest}}, a guest{{end}}. {{if .Endorsed}}The operator has endorsed it.{{else}}The operator has not checked it.{{end}}
 {{if eq .Signature "vouched"}}It is signed, and the operator has confirmed who holds the key.{{else if eq .Signature "signed"}}It is signed, but nobody here has confirmed who holds the key.{{end}}</p>{{if .Fingerprint}}<p class="fp">Key {{.Fingerprint}}</p>{{end}}{{end}}
-{{with .From}}<p>{{if .Trusted}}Sent by <strong>{{.Outpost}}</strong>, an outpost the operator has confirmed.{{else}}<span class="warn">Says it is from {{.Outpost}}. Nobody here has confirmed that outpost.</span>{{end}}{{if .Via}} Passed on by {{.Via}}.{{end}}{{if .Endorsed}} The operator there endorses it.{{end}}</p><p class="fp">Outpost {{.Code}}</p>{{end}}
+{{with .From}}<p>{{if .Trusted}}Sent by <strong>{{.Outpost}}</strong>, an outpost the operator has confirmed.{{else}}<span class="warn">Says it is from {{.Outpost}}. Nobody here has confirmed that outpost.</span>{{end}}{{if .Via}} Passed on by {{.Via}}.{{end}}{{if .Endorsed}} The operator there endorses it.{{end}}</p><p class="fp">Outpost {{.Code}}. <a href="/outposts#{{.Code}}">About it</a></p>{{end}}
 {{if .License}}<p>License: {{.License}}</p>{{end}}</aside>{{end}}
 
-{{define "by"}}{{if .Face}}<img class="face" src="{{.Face}}" alt="" width="24" height="24" loading="lazy"> {{end}}{{if .Person}}<a href="/people/{{.Person}}">{{.Author}}</a>{{else}}{{.Author}}{{end}}{{if .Prov.Pronouns}} ({{.Prov.Pronouns}}){{end}}{{end}}
+{{define "handle"}}{{with .Prov.Handle}} <span class="handle">{{.}}</span>{{end}}{{end}}
+
+{{define "by"}}{{if .Face}}<img class="face" src="{{.Face}}" alt="" width="24" height="24" loading="lazy"> {{end}}{{if .Person}}<a href="/people/{{.Person}}">{{.Author}}</a>{{else}}{{.Author}}{{end}}{{if .Prov.Pronouns}} ({{.Prov.Pronouns}}){{end}}{{template "handle" .}}{{end}}
 
 {{define "row"}}<li class="item{{if .Hidden}} hidden-item{{end}}"><a href="{{.URL}}"><strong>{{.Title}}</strong></a>
-<p class="meta"><span class="cat">{{.Label}}</span> {{.Author}}, {{date .Time}}{{if .Replies}}, {{count .Replies "reply" "replies"}}{{end}}{{if .Images}}, {{count .ImageCount "picture" "pictures"}}{{end}} {{template "tag" .Prov}}{{if .Hidden}} <span class="tag bad">Hidden</span>{{end}}</p></li>{{end}}
+<p class="meta"><span class="cat">{{.Label}}</span> {{.Author}}{{template "handle" .}}, {{date .Time}}{{if .Replies}}, {{count .Replies "reply" "replies"}}{{end}}{{if .Images}}, {{count .ImageCount "picture" "pictures"}}{{end}} {{template "tag" .Prov}}{{if .Hidden}} <span class="tag bad">Hidden</span>{{end}}</p></li>{{end}}
 
 {{define "docs"}}<ul class="list">{{range .}}<li class="item"><a href="/library/{{path .Path}}"><strong>{{.Title}}</strong></a>
 <p class="meta">{{if ne .Kind "page"}}<span class="cat">{{.Kind}}</span> {{size .Size}} {{end}}{{template "tag" .Prov}}</p></li>{{end}}</ul>{{end}}
@@ -121,7 +127,7 @@
 <label>Kind<select name="category">{{$c := .Category}}{{range $d.Kinds}}<option value="{{.ID}}"{{if eq .ID $c}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>
 <div class="pair"><label>Latitude<input name="lat" required inputmode="text" maxlength="40" value="{{.Lat}}" placeholder="38.57331"></label><label>Longitude<input name="lon" inputmode="text" maxlength="40" value="{{.Lon}}" placeholder="-109.54984"></label></div>
 <p class="hint" data-place-hint>You can paste both numbers into the first box.</p>
-<label>Details <span class="hint">optional, such as opening times or what to bring</span><textarea name="body" rows="4">{{.Body}}</textarea></label>
+<label>Details <span class="hint">optional, such as opening times or what to bring</span><textarea name="body" data-md rows="4">{{.Body}}</textarea></label>{{mdhelp}}
 <label>Show it for<select name="days"><option value="0">Until someone changes it</option><option value="1">1 day</option><option value="7">1 week</option><option value="30">1 month</option></select></label>
 {{template "pictures" .Images}}{{template "codefield" .Access}}{{template "author" args .Author $v}}
 <button>Save place</button> <span data-outbox-status role="status"></span></form>{{end}}{{end}}

@@ -26,6 +26,10 @@ Every outpost has a **code**, such as `R7A99-Z7AAA-3852Q-C2NNE`. It is on the Ca
 | From one you have not confirmed | Waits until you accept it, up to 64 MB | Marked as not confirmed |
 | From one you blocked | Refused | Hidden |
 
+When a parcel has to wait, operators see it at the top of every page and in What's new, also in their normal view. If they turned on notifications, their device tells them.
+
+Everyone else can choose to read waiting news before it is accepted, under **What's new** or in their account. This is off until they turn it on. The news stays on a page of its own, marked as not confirmed, and is not passed on, searched or put on the front page. Pictures and files still wait for the operator, and nothing from a blocked outpost is shown.
+
 Every item keeps the signature of the outpost where it was written, and lists the outposts it passed through. So if Birch hands you something from Cedar, you can see that Cedar wrote it and that Birch did not change it.
 
 ### Official news
@@ -41,7 +45,13 @@ Under **Bulletins**, an operator can publish notices that appear at the top of t
 - Library files, maps and apps that you choose
 - New versions of OpenOutpost, if ticked
 
-When you hide or remove something, that travels too. Pins, accounts, profile pictures, contact methods, passwords, codes, settings and sample content never do. Contributions carry the name and username of whoever wrote them.
+When you hide or remove something, that travels too. Pins, passwords, passkeys, contact methods, codes, settings and sample content never do.
+
+People who wrote something that travels are described along with it: username, display name, pronouns and, if pictures are ticked, their picture. They are shown as `ana@longmont`. If two outposts have the same name, part of the code is added, as in `ana@longmont-jnhrl`. Changes follow with the next parcel. Anyone can keep their pronouns and picture at home, under **My account**. Listings from plugins show only the name they were given.
+
+### Hiding an outpost
+
+Blocking is for operators, and applies to everyone. Anyone can also hide an outpost for themselves, under **Outposts** at the foot of every page. Its news still arrives, and others still see it.
 
 What someone wrote can only be changed at the outpost where they wrote it. If a page is changed at another outpost, that arrives as a suggestion, and the operator can endorse it.
 
@@ -87,12 +97,13 @@ An outpost's code is the first 100 bits of the SHA-256 of `openoutpost code`, a 
 | --- | --- |
 | `format` | 1 |
 | `id`, `outpost`, `version`, `made` | A random ID, the packing outpost's name and version, and the time in seconds |
+| `about` | What the packing outpost is for, in one line, if it says |
 | `for` | The key of the outpost it was packed for, if any |
 | `since`, `through` | Which of the packing outpost's changes are inside |
 | `got` | How far the packing outpost has received from each other key. This works as a receipt. |
 | `have` | Checksums of library files it already has |
 | `count` | The number of contributions |
-| `files` | Each with `path`, `kind` (`items`, `picture`, `library` or `program`), `size`, `sha256`, and for library files and programs a `proof` signed by the outpost that first added it |
+| `files` | Each with `path`, `kind` (`items`, `picture`, `face`, `library` or `program`), `size`, `sha256`, and for library files and programs a `proof` signed by the outpost that first added it |
 
 ### Contributions
 
@@ -101,5 +112,8 @@ An outpost's code is the first 100 bits of the SHA-256 of `openoutpost code`, a 
 - `contribution` carries a `record`, in the same form as in `data/community/log.jsonl`
 - `withdraw` takes back the contribution named in `target`
 - `entry` is something a plugin shares, with `plugin`, `target`, `time` and `value`
+- `person` describes the account named in `target` at the outpost that signed it. `person` holds `username`, `name`, `pronouns`, `picture` and `since`, or `gone` if the account no longer has anything that travels. It applies to contributions by that `user` with the same key, written after `since`. Older versions of OpenOutpost ignore it and count it as refused.
+
+`picture` is the first 40 hexadecimal digits of the SHA-256 of a JPEG, which is in the parcel as `faces/PICTURE.jpg`.
 
 `stamp` rises with every change to the same thing. The highest wins, and only the key that wrote something can change it.

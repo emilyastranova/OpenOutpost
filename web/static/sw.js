@@ -1,7 +1,34 @@
 /* Serves saved pages when the outpost is out of range. Pages are only stored
    when someone asks for them, so nothing private is kept by accident. */
 var SHELL = "shell-__VERSION__", V = "?v=__VERSION__";
-var FILES = ["/static/style.css" + V, "/static/eink.css" + V, "/static/app.js" + V, "/static/news.js" + V, "/static/carry.js" + V, "/static/map.js" + V, "/static/mapprint.js" + V, "/static/icon.svg", "/static/icon-192.png", "/manifest.webmanifest"];
+var FILES = ["/static/style.css" + V, "/static/eink.css" + V, "/static/app.js" + V, "/static/news.js" + V, "/static/carry.js" + V, "/static/map.js" + V, "/static/mapprint.js" + V, "/static/icon.svg", "/static/icon-192.png"];
+
+// Several outposts can have this address. What is saved from each is kept
+// apart, and "here" is the one that answered last, or that someone chose.
+var known = null;
+function who() {
+  return known || (known = caches.open("outposts").then(function (c) {
+    return Promise.all(["/local/here", "/local/first"].map(function (k) { return c.match(k).then(function (r) { return r ? r.text() : ""; }); }));
+  }).then(function (x) { return { here: x[0], first: x[1] }; }));
+}
+function name(kind, id, w) { return !id || id === w.first ? kind : kind + "-" + id; }
+function shelf(kind) { return who().then(function (w) { return caches.open(name(kind, w.here, w)); }); }
+function kept(r) {
+  return shelf("saved").then(function (c) { return c.match(r, { ignoreVary: true }); }).then(function (hit) {
+    return hit || caches.open(SHELL).then(function (c) { return c.match(r, { ignoreVary: true }); });
+  });
+}
+// A page says which outpost it is from.
+function note(r) {
+  var id = r.headers.get("X-Outpost");
+  if (!id) return Promise.resolve(r);
+  return who().then(function (w) {
+    if (w.here === id) return r;
+    known = Promise.resolve({ here: id, first: w.first });
+    return caches.open("outposts").then(function (c) { return c.put("/local/here", new Response(id)); }).then(function () { return r; }, function () { return r; });
+  });
+}
+self.addEventListener("message", function () { known = null; });
 
 self.addEventListener("install", function (e) {
   e.waitUntil(caches.open(SHELL).then(function (c) {
@@ -9,7 +36,9 @@ self.addEventListener("install", function (e) {
       // The page may use the outpost's own colours and seal.
       return r.clone().text().then(function (t) {
         var extra = t.match(/\/static\/brand\.css\?v=\w+|\/branding\/[\w.-]+/g) || [];
-        return Promise.all([c.put("/offline", r)].concat(extra.map(function (u) { return c.add(u).catch(function () {}); })));
+        return who().then(function (w) { return caches.open(name("saved", r.headers.get("X-Outpost"), w)); }).then(function (s) {
+          return Promise.all([s.put("/offline", r)].concat(extra.concat("/manifest.webmanifest").map(function (u) { return s.add(u).catch(function () {}); })));
+        });
       });
     })]);
   }).then(function () { return self.skipWaiting(); }));
@@ -17,7 +46,7 @@ self.addEventListener("install", function (e) {
 
 self.addEventListener("activate", function (e) {
   e.waitUntil(caches.keys().then(function (ks) {
-    return Promise.all(ks.map(function (k) { if (k !== SHELL && k !== "saved" && k !== "carry" && k !== "maps" && k !== "state") return caches.delete(k); }));
+    return Promise.all(ks.map(function (k) { if (k !== SHELL && !/^(carry|outposts|(saved|maps|state)(-\w+)?)$/.test(k)) return caches.delete(k); }));
   }).then(function () { return self.clients.claim(); }));
 });
 
@@ -25,7 +54,7 @@ self.addEventListener("fetch", function (e) {
   var r = e.request, u = new URL(r.url);
   if (r.method !== "GET" || u.pathname === "/carry/parcel" || u.pathname.indexOf("/maps/tiles/") === 0 || u.pathname.indexOf("/maps/pack/") === 0 || u.origin !== location.origin || u.pathname.indexOf("/api/") === 0) return;
   if (r.headers.has("range")) { // video and sound, asked for piece by piece
-    e.respondWith(caches.match(u.pathname + u.search, { ignoreVary: true }).then(function (hit) { return hit ? piece(hit, r.headers.get("range")) : fetch(r); }));
+    e.respondWith(kept(u.pathname + u.search).then(function (hit) { return hit ? piece(hit, r.headers.get("range")) : fetch(r); }));
     return;
   }
   if (u.pathname.indexOf("/static/") === 0) {
@@ -35,11 +64,11 @@ self.addEventListener("fetch", function (e) {
     }));
     return;
   }
-  e.respondWith(caches.match(r, { ignoreVary: true }).then(function (hit) {
-    var net = fetch(r);
+  e.respondWith(kept(r).then(function (hit) {
+    var net = r.mode === "navigate" ? fetch(r).then(note) : fetch(r);
     if (!hit) {
       return net.catch(function () {
-        return r.mode === "navigate" ? caches.match("/offline").then(function (x) { return x || Response.error(); }) : Response.error();
+        return r.mode === "navigate" ? kept("/offline").then(function (x) { return x || Response.error(); }) : Response.error();
       });
     }
     // At the edge of range requests hang, so do not wait long for a page we have.
@@ -63,27 +92,44 @@ function piece(whole, range) {
 // Some browsers wake an installed app now and then while there is a network.
 self.addEventListener("periodicsync", function (e) { if (e.tag === "news") e.waitUntil(lookForNews()); });
 function lookForNews() {
-  return caches.open("state").then(function (c) {
-    function get(k) { return c.match(k).then(function (r) { return r ? r.json() : null; }); }
-    return Promise.all([get("/local/state"), get("/local/told")]).then(function (x) {
-      var state = x[0], told = x[1] || {}, now = Date.now();
-      if (!state || !state.read) return;
-      // The next look may be half a day away, so reminders come early.
-      var jobs = (state.reminders || []).filter(function (r) { return !r.told && !told[r.url + r.at] && r.at > now && r.at - Math.max(r.lead * 60000, 14 * 3600000) < now; }).map(function (r) {
-        told[r.url + r.at] = 1;
-        return self.registration.showNotification(r.title, { body: new Date(r.at).toLocaleString() + (r.place ? ", " + r.place : ""), tag: r.url, icon: "/static/icon-192.png", data: { url: r.url } });
-      });
-      jobs.push(fetch("/api/v1/news").then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (a) {
-        var fresh = a.items.filter(function (n) { return state.read[n.key] !== n.version && told[n.key] !== n.version; });
-        if (!fresh.length) return;
-        fresh.forEach(function (n) { told[n.key] = n.version; });
-        return Promise.all([
-          fetch("/new", { credentials: "omit" }).then(function (r) { if (r.ok) return caches.open("saved").then(function (s) { return s.put("/new", r); }); }),
-          self.registration.showNotification(fresh.length + (fresh.length === 1 ? " new thing" : " new things"), { body: fresh.slice(0, 3).map(function (n) { return n.title; }).join("\n"), tag: "news", icon: "/static/icon-192.png", data: { url: "/new" } })
-        ]);
-      }).catch(function () {}));
-      return Promise.all(jobs).then(function () { return c.put("/local/told", new Response(JSON.stringify(told))); });
+  // Reminders count wherever they were set. News is only from the outpost here.
+  return caches.keys().then(function (ks) {
+    return Promise.all(ks.filter(function (k) { return /^state(-|$)/.test(k); }).map(function (k) {
+      return caches.open(k).then(function (c) { return remind(c); });
+    }));
+  }).then(function () { return fetch("/api/v1/news"); }).then(function (r) {
+    if (!r.ok) throw 0;
+    return Promise.all([r.json(), note(r).then(function () { return shelf("state"); })]);
+  }).then(function (x) {
+    var c = x[1];
+    return read(c).then(function (s) {
+      if (!s.state.read) return;
+      var fresh = x[0].items.filter(function (n) { return s.state.read[n.key] !== n.version && s.told[n.key] !== n.version; }), h = {};
+      if (s.state.hide) h["X-Hide"] = s.state.hide;
+      if (!fresh.length) return;
+      fresh.forEach(function (n) { s.told[n.key] = n.version; });
+      return Promise.all([
+        fetch("/new", { credentials: "omit", headers: h }).then(function (r) { if (r.ok) return shelf("saved").then(function (a) { return a.put("/new", r); }); }),
+        self.registration.showNotification(fresh.length + (fresh.length === 1 ? " new thing" : " new things"), { body: fresh.slice(0, 3).map(function (n) { return n.title; }).join("\n"), tag: "news", icon: "/static/icon-192.png", data: { url: "/new" } }),
+        c.put("/local/told", new Response(JSON.stringify(s.told)))
+      ]);
     });
+  }).catch(function () {});
+}
+function read(c) {
+  function get(k) { return c.match(k).then(function (r) { return r ? r.json() : null; }); }
+  return Promise.all([get("/local/state"), get("/local/told")]).then(function (x) { return { state: x[0] || {}, told: x[1] || {} }; });
+}
+function remind(c) {
+  return read(c).then(function (s) {
+    var now = Date.now();
+    // The next look may be half a day away, so reminders come early.
+    var due = (s.state.reminders || []).filter(function (r) { return !r.told && !s.told[r.url + r.at] && r.at > now && r.at - Math.max(r.lead * 60000, 14 * 3600000) < now; });
+    if (!due.length) return;
+    return Promise.all(due.map(function (r) {
+      s.told[r.url + r.at] = 1;
+      return self.registration.showNotification(r.title, { body: new Date(r.at).toLocaleString() + (r.place ? ", " + r.place : ""), tag: r.url, icon: "/static/icon-192.png", data: { url: r.url } });
+    })).then(function () { return c.put("/local/told", new Response(JSON.stringify(s.told))); });
   });
 }
 self.addEventListener("notificationclick", function (e) {

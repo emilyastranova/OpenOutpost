@@ -63,7 +63,7 @@ function fields(req, v, keep) {
   var want = v.kind === "want";
   return '<label>Listing<select name="kind">' + KINDS.map(function (k) { return option(k[0], k[2], v.kind); }).join("") + "</select></label>" + input(want ? "What you are looking for" : "What it is", "title", v) +
     '<label>Category<select name="cat">' + CATS.map(function (c) { return option(c, c, v.cat || "Other"); }).join("") + "</select></label>" +
-    '<label>Details <span class="hint">optional, such as its condition</span><textarea name="details" rows="4" maxlength="' + FIELDS.details + '">' + e(v.details || "") + "</textarea></label>" +
+    '<label>Details <span class="hint">optional, such as its condition</span><textarea name="details" data-md rows="4" maxlength="' + FIELDS.details + '">' + e(v.details || "") + "</textarea></label>" + outpost.markdownHelp +
     input(want ? "What you can pay or give" : "Price", "price", v, "optional") + (want ? "" : input("What you would swap it for", "swap", v, "optional. People offering that are shown to you.")) + input("How much or how many", "amount", v, "optional") + input("Where", "place", v, "optional") + input("How to reach you", "contact", v) + who(req, v) +
     '<label>Show it for<select name="days">' + (keep ? option("keep", "Until " + day(keep) + ", as now", "keep") : "") + DAYS.map(function (d) { return option(d[0], d[1], keep ? "" : "30"); }).join("") + "</select></label>";
 }

@@ -197,7 +197,7 @@ func TestDeepSearchAndIndex(t *testing.T) {
 		e, _ := z.Zim.Entry(r.Index)
 		c, _ := loadArticle(z, e)
 		for _, w := range regexp.MustCompile(`[a-z]{5,}`).FindAllString(c.Text, -1) {
-			if word == "" && len(x.s.find(w, 20)) == 0 {
+			if word == "" && len(x.s.find(w, 20, nil)) == 0 {
 				word = w
 			}
 		}
@@ -224,7 +224,7 @@ func TestDeepSearchAndIndex(t *testing.T) {
 	}
 	has(t, x.get("/operator/content"), "Every word is searchable")
 	x.form("/operator/content/index", "archive", z.Name, "do", "delete")
-	if len(x.s.find(word, 20)) != 0 {
+	if len(x.s.find(word, 20, nil)) != 0 {
 		t.Error("index still used after deletion")
 	}
 }
@@ -325,7 +325,7 @@ func TestDemo(t *testing.T) {
 		t.Error("left behind:", n, x.s.imageUse())
 	}
 	c := x.s.config()
-	if c.Name != "OpenOutpost" || !c.Plugins["supplies"] || c.Plugins["jobs"] || c.Branding.Logo != "" {
+	if !x.s.unnamed() || !c.Plugins["supplies"] || c.Plugins["jobs"] || c.Branding.Logo != "" {
 		t.Errorf("%+v", c)
 	}
 	page := x.get("/x/supplies")

@@ -1,13 +1,13 @@
 {{define "content"}}{{$d := .Data}}<div class="wrap">
 <h1>Board</h1>
 <p class="filter"><a href="/board"{{if not $d.Category}} class="on"{{end}}>All</a>{{range $d.Categories}} <a href="/board?category={{.ID}}"{{if eq .ID $d.Category}} class="on"{{end}}>{{.Name}}</a>{{end}}</p>
-{{if $d.Pinned}}<section class="pinned"><h2>Pinned by the operator</h2><ul class="list">{{range $d.Pinned}}{{template "row" .}}{{end}}</ul></section>{{end}}
+{{template "heldnote" .}}{{if $d.Pinned}}<section class="pinned"><h2>Pinned by the operator</h2><ul class="list">{{range $d.Pinned}}{{template "row" .}}{{end}}</ul></section>{{end}}
 {{if $d.Posts}}<ul class="list">{{range $d.Posts}}{{template "row" .}}{{end}}</ul>{{else if not $d.Pinned}}<p>No posts here yet.</p>{{end}}
 <section id="write"><h2>Write a post</h2>
 {{if $d.Draft.Error}}<p class="error" role="alert">Not posted: {{$d.Draft.Error}}.</p>{{end}}
 <form method="post" action="/board" enctype="multipart/form-data" class="form" data-outbox="post">
 <label>Title<input name="title" maxlength="140" value="{{$d.Draft.Title}}"></label>
-<label>Details<textarea name="body" rows="6">{{$d.Draft.Body}}</textarea></label>
+<label>Details<textarea name="body" data-md rows="6">{{$d.Draft.Body}}</textarea></label>{{mdhelp}}
 <fieldset><legend>Type</legend>{{range $d.Categories}}<label class="radio"><input type="radio" name="category" value="{{.ID}}"{{if eq .ID $d.Draft.Category}} checked{{end}}> {{.Name}}</label>{{end}}</fieldset>
 {{template "pictures" $d.Draft.Images}}
 {{template "author" args $d.Draft.Author $}}

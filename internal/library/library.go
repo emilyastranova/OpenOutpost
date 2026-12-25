@@ -3,7 +3,6 @@
 package library
 
 import (
-	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -22,9 +21,6 @@ import (
 
 	"openoutpost/internal/store"
 	"openoutpost/internal/zim"
-
-	"github.com/yuin/goldmark"
-	"github.com/yuin/goldmark/extension"
 )
 
 // Provenance kinds. Everything a reader sees carries exactly one.
@@ -49,7 +45,8 @@ type Provenance struct {
 	License   string `json:"license,omitempty"`
 	Integrity string `json:"integrity,omitempty"`
 	Author    string `json:"author,omitempty"`
-	User      string `json:"user,omitempty"` // their username, if they had an account
+	User      string `json:"user,omitempty"`   // their username, if they had an account
+	Handle    string `json:"handle,omitempty"` // username@outpost, if that account is elsewhere
 	Pronouns  string `json:"pronouns,omitempty"`
 	Guest     bool   `json:"guest,omitempty"` // the author typed any name they liked
 	Endorsed  bool   `json:"endorsed,omitempty"`
@@ -514,17 +511,6 @@ func Snippet(text, q string) string {
 		s += "…"
 	}
 	return s
-}
-
-// Markdown converts Markdown to HTML. Raw HTML in the input is dropped.
-var md = goldmark.New(goldmark.WithExtensions(extension.GFM))
-
-func Markdown(s string) string {
-	var b bytes.Buffer
-	if err := md.Convert([]byte(s), &b); err != nil {
-		return ""
-	}
-	return b.String()
 }
 
 // FrontMatter splits simple "key: value" lines between --- marks from a page.

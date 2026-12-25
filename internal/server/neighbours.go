@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"openoutpost/internal/accounts"
 	"openoutpost/internal/carry"
 	"openoutpost/internal/store"
 )
@@ -30,6 +31,7 @@ type neighbour struct {
 	Key      string   `json:"key,omitempty"` // empty until its first parcel arrives
 	Code     string   `json:"code"`
 	Name     string   `json:"name"`
+	About    string   `json:"about,omitempty"` // what it is for, in its own words
 	Trust    string   `json:"trust,omitempty"`
 	Software bool     `json:"software,omitempty"` // may offer new versions of OpenOutpost
 	Seen     int64    `json:"seen,omitempty"`     // when its last parcel was packed
@@ -72,6 +74,10 @@ type network struct {
 	Log      []delivery        `json:"log"`
 	Entries  map[string]shared `json:"entries"` // by key/plugin/id
 	Mine     map[string]mine   `json:"mine"`    // by plugin/id
+	People   map[string]away   `json:"people"`  // by key/username
+	Sent     map[string]mine   `json:"sent"`    // descriptions of people here, by username
+
+	names map[string]int // how many outposts go by each name
 }
 
 func openNetwork(dir string) (*network, error) {
@@ -93,6 +99,13 @@ func openNetwork(dir string) (*network, error) {
 	if n.Mine == nil {
 		n.Mine = map[string]mine{}
 	}
+	if n.People == nil {
+		n.People = map[string]away{}
+	}
+	if n.Sent == nil {
+		n.Sent = map[string]mine{}
+	}
+	n.count()
 	return n, nil
 }
 
@@ -101,6 +114,7 @@ func (n *network) change(f func()) {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	f()
+	n.count()
 	if len(n.Log) > 300 {
 		n.Log = n.Log[len(n.Log)-300:]
 	}
@@ -110,6 +124,13 @@ func (n *network) change(f func()) {
 	}
 	if err != nil {
 		log.Print("outposts: ", err)
+	}
+}
+
+func (n *network) count() {
+	n.names = map[string]int{}
+	for _, x := range n.Outposts {
+		n.names[accounts.Key(x.Name)]++
 	}
 }
 

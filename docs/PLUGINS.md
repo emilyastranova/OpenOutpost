@@ -112,7 +112,8 @@ if (!own.may(req, entry)) error = own.refusal(entry);    // when changing
 | `outpost.asset(name)` | The text of a file in `assets/` |
 | `outpost.token()` | A random code that is easy to write down, such as `k7m2p-x9wtd` |
 | `outpost.hash(text)` | A fingerprint of a code. Store this instead of the code itself. |
-| `outpost.markdown(text)` | Safe HTML from Markdown |
+| `outpost.markdown(text)` | Safe HTML from Markdown. A new line stays a new line, `#` becomes a second-level heading, and pictures from other sites become links. |
+| `outpost.markdownHelp` | A folded list of what can be typed. Put it after the label of a text box, and add `data-md` to the `textarea` to give it formatting buttons and a preview. |
 | `outpost.escape(text)`, `outpost.url(path, query)`, `outpost.log(text)` | |
 
 ## Forms that work out of range

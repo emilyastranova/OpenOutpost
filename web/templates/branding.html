@@ -1,12 +1,13 @@
 {{define "content"}}{{$d := .Data}}<div class="wrap read"><h1>Name and contacts</h1>{{template "tabs" "branding"}}
 {{if $d.Error}}<p class="error" role="alert">{{$d.Error}}</p>{{end}}{{if $d.Saved}}<p class="notice" role="status">Saved.</p>{{end}}
 <form method="post" action="/operator/branding" enctype="multipart/form-data" class="form">
-<label>Name of this outpost<input name="name" maxlength="80" required value="{{$d.Name}}"></label>
-<label>Line under the name <span class="hint">optional, such as “Emergency information for residents”</span><input name="tagline" maxlength="140" value="{{$d.B.Tagline}}"></label>
+<label>Name of this outpost <span class="hint">such as the place or the group it serves, like “Longmont Library”. People from here appear as name@{{if $d.New}}your-outpost{{else}}{{$d.Handle}}{{end}} elsewhere.</span><input name="name" maxlength="80" required value="{{$d.Name}}"></label>
+<label>What it is for <span class="hint">one line, such as “Emergency information for residents”. It is shown under the name, and at other outposts.</span><input name="tagline" maxlength="140" value="{{$d.B.Tagline}}"></label>
+{{if and $d.Port $d.Address}}<p>Its own address is <strong>https://{{$d.Address}}:{{$d.Port}}</strong>. No other outpost has it.{{if and (not $d.New) (ne $d.Address $d.Next)}}</p><label class="radio"><input type="checkbox" name="move" value="1"> <span>Change it to {{$d.Next}}<span class="hint">Passkeys and apps set up at the old address stop working there, and devices have to accept the certificate again.</span></span></label>{{else}}</p>{{end}}{{end}}
 <fieldset><legend>Seal or logo</legend>{{if $d.B.Logo}}<p><img class="seal" src="/branding/{{$d.B.Logo}}" alt="Current seal" height="96"></p><label class="radio"><input type="checkbox" name="remove_logo" value="1"> Remove it</label>{{end}}
 <label>{{if $d.B.Logo}}Replace it{{else}}Choose a picture{{end}} <span class="hint">PNG or JPEG. A square one of at least 192 pixels also becomes the app icon.</span><input type="file" name="logo" accept="image/png,image/jpeg"></label></fieldset>
 <label>Header colour <span class="hint">the text on it turns light or dark to stay readable</span><input type="color" name="colour" value="{{$d.B.Theme}}"></label>
 <label>Official contacts <span class="hint">one per line: who | phone, radio channel or place | note</span><textarea name="contacts" rows="8" placeholder="Town clinic | 555-0100 | Open day and night">{{$d.B.ContactLines}}</textarea></label>
-<label>About <span class="hint">optional, shown with the contacts. Formatting: # heading, **bold**, - list item</span><textarea name="about" rows="6">{{$d.B.About}}</textarea></label>
+<label>About <span class="hint">optional, shown with the contacts</span><textarea name="about" data-md rows="6">{{$d.B.About}}</textarea></label>{{mdhelp}}
 <label>Space for contributed pictures, in MB <span class="hint">{{size $d.ImageUse}} used so far</span><input type="number" name="image_limit" min="1" value="{{$d.ImageLimit}}"></label>
 <button>Save</button></form></div>{{end}}

@@ -7,7 +7,7 @@
 {{else if $d.User}}<h1>{{$d.User.Shown}}</h1>
 {{if .Saved}}<p class="notice" role="status">Saved.</p>{{end}}
 {{if $d.Error}}<p class="error" role="alert">{{$d.Error}}</p>{{end}}
-<p>Your username is <strong>{{$d.User.Username}}</strong>. You are signed in on {{count $d.Devices "device" "devices"}}. This account works only at {{.Site}}, and never leaves it.</p>
+<p>Your username is <strong>{{$d.User.Username}}</strong>. You are signed in on {{count $d.Devices "device" "devices"}}. You sign in with it only at {{.Site}}. At other outposts, what you wrote is shown as from <strong>{{$d.User.Username}}@{{$d.Home}}</strong>.</p>
 <form method="post" action="/account/sign-out" class="row"><button>Sign out</button></form>
 <section id="profile"><h2>About me</h2><p>All of this is optional. <a href="/people/{{$d.User.Username}}">See what others see</a></p>
 <form method="post" action="/account" class="form"><label>Display name <span class="hint">shown instead of your username</span><input name="display" maxlength="40" value="{{$d.Profile.Name}}" autocomplete="nickname"></label>
@@ -16,8 +16,9 @@
 {{range $i, $c := $d.Profile.Contacts}}<div class="way-row"><label>Method<input name="how" maxlength="60" value="{{$c.How}}" list="ways"></label><label>Details<textarea name="detail" rows="2" maxlength="500">{{$c.Detail}}</textarea></label></div>{{end}}
 <datalist id="ways"><option value="Phone"><option value="Radio"><option value="Meshtastic"><option value="MeshCore"><option value="Letter"><option value="Meeting point"><option value="Leave a message with"><option value="Signal"><option value="Email"></datalist>
 <label class="radio"><input type="radio" name="seen" value="everyone"{{if not $d.Profile.Members}} checked{{end}}> <span>Everyone on this network can see these</span></label><label class="radio"><input type="radio" name="seen" value="members"{{if $d.Profile.Members}} checked{{end}}> <span>Only people signed in here can see these</span></label></fieldset>
+<fieldset><legend>When a post of mine is carried to another outpost</legend><input type="hidden" name="travels" value="1"><label class="radio"><input type="checkbox" name="travel" value="1"{{if not $d.Profile.StayHome}} checked{{end}}> <span>Show my pronouns and picture with it<span class="hint">Your display name and username always go along. Ways to reach you never leave this outpost. What was already carried can take a while to change, because it waits for the next parcel.</span></span></label></fieldset>
 <button name="do" value="profile">Save</button></form></section>
-<section id="picture"><h2>Picture</h2>{{if .Face}}<div class="face-row"><img class="face big" src="{{.Face}}" alt="Your picture" width="160" height="160"><form method="post" action="/account/picture"><button name="do" value="remove">Remove it</button></form></div>{{else}}<p>Optional. Everyone on this network can see it.</p>{{end}}
+<section id="picture"><h2>Picture</h2>{{if .Face}}<div class="face-row"><img class="face big" src="{{.Face}}" alt="Your picture" width="160" height="160"><form method="post" action="/account/picture"><button name="do" value="remove">Remove it</button></form></div>{{else}}<p>Optional. Everyone on this network can see it, and it goes along with your posts to other outposts unless you turn that off above.</p>{{end}}
 <form method="post" action="/account/picture" enctype="multipart/form-data" class="form" data-crop><label>{{if .Face}}Choose another{{else}}Choose a picture{{end}}<input type="file" name="picture" accept="image/*" required></label>
 <div data-crop-box hidden><p class="hint">Drag to move it. The part in the circle is shown.</p><div class="crop"><canvas width="512" height="512" tabindex="0" role="img" aria-label="Your picture. Arrow keys move it, plus and minus zoom."></canvas></div>
 <p class="crop-turn"><button type="button" data-turn-by="-1">Turn left</button> <button type="button" data-turn-by="1">Turn right</button></p>
@@ -26,6 +27,8 @@
 <div data-plain><button>Save picture</button></div><p data-crop-status role="status"></p></form></section>
 <section><h2>What I added</h2>{{if or $d.Posts $d.Listed}}<ul class="list">{{range $d.Posts}}<li class="item"><a href="{{.URL}}"><strong>{{if .Title}}{{.Title}}{{else}}Reply{{end}}</strong></a><p class="meta">{{date .Time}}</p></li>{{end}}
 {{range $d.Listed}}<li class="item"><a href="{{.URL}}"><strong>{{.Title}}</strong></a><p class="meta">{{.Plugin}}{{if .Snippet}}, {{.Snippet}}{{end}}</p></li>{{end}}</ul>{{else}}<p>Nothing yet. If you added something as a guest, open it and use its code to move it here.</p>{{end}}</section>
+<section id="unconfirmed"><h2>Unconfirmed news</h2><p>{{if $d.User.Unconfirmed}}You see what outposts send before the operator here has confirmed them.{{else}}You do not see what outposts send until the operator here has confirmed them.{{end}} <a href="/unconfirmed">Change this</a></p></section>
+<section id="outposts"><h2>Other outposts</h2><p>{{if $d.User.Hidden}}You hide {{count (len $d.User.Hidden) "outpost" "outposts"}}.{{else}}You see news from every outpost.{{end}} <a href="/outposts">Choose which ones you see</a></p></section>
 <section id="security"><h2>Passkeys and password</h2><p>With a passkey you sign in with your fingerprint, face or screen lock.{{if not $d.User.Password}} Your account has no password, so nobody can guess or steal one.{{end}}</p>
 {{if $d.User.Passkeys}}<ul class="list">{{range $d.User.Passkeys}}<li class="item"><strong>{{.Name}}</strong><p class="meta">Works at {{.Site}}, added {{date .Added}}</p>{{if $d.Proved}}<form method="post" action="/account"><input type="hidden" name="key" value="{{.ID}}"><button name="do" value="passkey">Remove</button></form>{{end}}</li>{{end}}</ul>{{end}}
 {{template "keyhelp" $d}}
@@ -44,13 +47,14 @@
 {{if $d.Error}}<p class="error" role="alert">{{$d.Error}}</p>{{end}}{{template "plain" $d}}
 <form method="post" action="/account/recover" class="form"><label>Username<input name="username" required maxlength="60" value="{{$d.Name}}" autocapitalize="none" spellcheck="false" autocomplete="username"></label><label>Recovery code<input name="recovery" required maxlength="40" autocomplete="off"></label><label>New password <span class="hint">{{if $d.Keys}}optional. Leave it empty to add a passkey next. {{end}}At least 8 characters.</span><input type="password" name="password"{{if not $d.Keys}} required{{end}} minlength="8" autocomplete="new-password"></label><p class="hint">Your old password stops working, and every device is signed out.</p><button>Let me in</button></form>
 <p>No recovery code either? The operator can give you a new one.</p>
-{{else}}<div data-receipt hidden>{{template "receipt" $d}}</div><div data-entry><h1>Sign in</h1>
+{{else}}<div data-receipt hidden>{{template "receipt" $d}}</div><div data-entry><h1>Sign in to {{.Site}}</h1>
+<p>{{with .Brand.Tagline}}{{.}}. {{end}}Each outpost has its own accounts. This one's code starts with <strong>{{slice .Code 0 5}}</strong>.</p>
 {{if $d.Error}}<p class="error" role="alert">{{$d.Error}}</p>{{end}}{{template "plain" $d}}
 <form method="post" action="/account/sign-in" class="form"{{if $d.Keys}} data-choice="sign-in"{{if $d.Name}} data-password-first{{end}}{{end}} data-back="{{$d.Back}}"><input type="hidden" name="back" value="{{$d.Back}}">
 <div class="key-first" data-with-key hidden><button type="button" class="main">Sign in with a passkey</button></div>
 <div data-with-password><label>Username<input name="username" required maxlength="60" value="{{if not $d.New}}{{$d.Name}}{{end}}" autocapitalize="none" spellcheck="false" autocomplete="username"></label><label>Password<input type="password" name="password" required autocomplete="current-password"></label><button>Sign in</button></div>
 {{template "long"}}<p data-status role="status" hidden></p><button type="button" class="plain" data-switch hidden></button></form>
-<p><a href="/account?recover=1">I can't sign in</a></p>
+{{if $d.Keys}}{{template "own" $d}}{{end}}<p><a href="/account?recover=1">I can't sign in</a></p>
 <section id="new"><h2>Make an account</h2>
 {{if $d.NewError}}<p class="error" role="alert">{{$d.NewError}}</p>{{end}}
 {{if and $d.NoSignUp (not .Operator)}}<p>The operator has turned off new accounts. Ask them for one.</p>{{else}}
@@ -64,5 +68,6 @@
 <div class="receipt" role="status"><p>Username</p><p class="code" data-name>{{.CodeFor}}</p><p>Recovery code. It lets you back in if you lose your passkey or forget your password. It is shown only once, and any older one no longer works.</p><p class="code" data-code>{{.Code}}</p>
 <p class="hint">Keep it on paper, somewhere safe. If you lose it too, the operator can give you a new one.</p></div>
 <p><a class="button" href="/account">I have written it down</a> <span class="hint">{{if and .Code .User (not .User.Password) (not .User.Passkeys)}}Next, <strong>add a passkey or a password</strong> to your account. Until you do, this code is the only way in.{{else}}Next, you can add a display name, pronouns and ways to reach you.{{end}}</span></p>{{end}}
+{{define "own"}}{{if and .Own .Secure (ne .KeyAddress "")}}<p class="hint">Another outpost could have the address you are using. <a href="{{.Own}}/account">{{.Own}}</a> belongs only to this one, so a passkey you make there never mixes with others.</p>{{end}}{{end}}
 {{define "plain"}}{{if not .Secure}}<p class="notice">This connection is not encrypted, so others on the network could read your password.{{if .KeyAddress}} For a passkey instead of a password, <a href="/offline#secure">accept this outpost's certificate</a>, then open <a href="{{.KeyAddress}}/account">{{.KeyAddress}}</a>.{{end}} If you go on here, do not reuse a password from anywhere else.</p>{{else}}{{template "keyhelp" .}}{{end}}{{end}}
 {{define "keyhelp"}}{{if not .Keys}}<p class="notice">Passkeys do not work at this address, because browsers only allow them at a secure address with a name.{{if .KeyAddress}} <a href="/offline#secure">Accept this outpost's certificate</a>, then open <a href="{{.KeyAddress}}/account">{{.KeyAddress}}</a>.{{end}}</p>{{end}}{{end}}

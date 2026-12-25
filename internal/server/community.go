@@ -46,7 +46,7 @@ type post struct {
 }
 
 func (p post) content() clean.Result {
-	c := clean.HTML(library.Markdown(p.Body), nil)
+	c := clean.HTML(library.Posted(p.Body), nil)
 	c.HTML += gallery(p.Images, !p.slim)
 	for _, im := range p.Images {
 		c.Text = strings.TrimSpace(c.Text + "\n\n[Picture] " + im.Caption)
@@ -86,6 +86,7 @@ func (s *Server) present(it store.Item) post {
 	}
 	p.Prov.Guest = !it.Member && it.Kind != store.Bulletin && it.Fingerprint == ""
 	if f := it.From; f != nil {
+		s.dress(&p)
 		p.Prov.From = &library.From{Outpost: f.Outpost, Code: carry.Code(f.Key), Trusted: s.net.trusts(f.Key), Endorsed: f.Endorsed, Via: via(f.Path)}
 	}
 	if it.Fingerprint != "" {
@@ -375,7 +376,7 @@ func (s *Server) draftFrom(r *http.Request) (draft, error) {
 func (s *Server) save(w http.ResponseWriter, r *http.Request, rec store.Record) (store.Record, error) {
 	out, code, err := s.contributeAs(rec, s.actor(r, r.FormValue("code")))
 	if err == nil {
-		keepFresh(w, r, out.ID, code)
+		s.keepFresh(w, r, out.ID, code)
 	}
 	return out, err
 }
@@ -404,7 +405,7 @@ func (s *Server) submit(w http.ResponseWriter, r *http.Request, kind, parent str
 }
 
 func (s *Server) boardData(r *http.Request, d draft) map[string]any {
-	all := s.posts(s.isOperator(r))
+	all := s.hides(r).posts(s.posts(s.isOperator(r)))
 	cat := r.URL.Query().Get("category")
 	var pinned, rest []post
 	for _, p := range all {
@@ -443,9 +444,9 @@ func (s *Server) showPost(w http.ResponseWriter, r *http.Request, status int, d 
 		s.notFound(w, r)
 		return
 	}
-	replies := s.presentAll(s.db.List(func(i store.Item) bool {
+	replies := s.hides(r).posts(s.presentAll(s.db.List(func(i store.Item) bool {
 		return i.Kind == store.Reply && i.Parent == it.ID && (op || !i.Hidden)
-	}))
+	})))
 	for i, j := 0, len(replies)-1; i < j; i, j = i+1, j-1 {
 		replies[i], replies[j] = replies[j], replies[i]
 	}

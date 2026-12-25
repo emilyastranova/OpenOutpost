@@ -6,8 +6,7 @@
   "use strict";
   var doc = document;
   function $(s) { return doc.querySelector(s); }
-  function load(k, d) { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } }
-  function keep(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  var load = window.outpost.load, keep = window.outpost.keep;
   function el(tag, text, props) { var e = doc.createElement(tag); if (text) e.textContent = text; for (var k in props || {}) e[k] = props[k]; return e; }
   function size(n) { return n < 1e6 ? Math.max(1, Math.round(n / 1000)) + " KB" : n < 1e9 ? (n / 1e6).toFixed(1) + " MB" : (n / 1e9).toFixed(1) + " GB"; }
   if (!window.fetch || !window.Promise) return;

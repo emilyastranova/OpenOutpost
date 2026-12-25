@@ -26,6 +26,7 @@ type newsItem struct {
 	URL     string        `json:"url"`
 	Changed int64         `json:"changed"` // when it was added here, or arrived
 	From    string        `json:"from,omitempty"`
+	Code    string        `json:"code,omitempty"`
 	Trusted bool          `json:"-"`
 	Text    string        `json:"-"`
 	Who     string        `json:"-"`
@@ -52,7 +53,7 @@ func shorten(s string, n int) string {
 }
 
 // news lists what was added, changed or brought here, newest first.
-func (s *Server) news() []newsItem {
+func (s *Server) news(h hiding) []newsItem {
 	var out []newsItem
 	since := time.Now().AddDate(0, 0, -newsDays).Unix()
 	kinds := map[string]string{store.Post: "Board", store.Reply: "Reply", store.Bulletin: "Bulletin", store.Page: "Page", store.Place: "Place"}
@@ -76,6 +77,9 @@ func (s *Server) news() []newsItem {
 			n.Title = "Reply to " + on.Title
 		}
 		p := s.present(it)
+		if h.from(p.Prov) {
+			continue
+		}
 		n.URL, n.Who = p.URL, p.Author
 		if it.Kind == store.Bulletin {
 			n.Who = "Official"
@@ -83,9 +87,9 @@ func (s *Server) news() []newsItem {
 			n.Who = strings.TrimSpace(n.Who + " (guest)")
 		}
 		if it.From != nil {
-			n.From, n.Trusted = p.Prov.From.Outpost, p.Prov.From.Trusted
+			n.From, n.Code, n.Trusted = p.Prov.From.Outpost, p.Prov.From.Code, p.Prov.From.Trusted
 		}
-		c := clean.HTML(library.Markdown(it.Body), nil)
+		c := clean.HTML(library.Posted(it.Body), nil)
 		n.Text = shorten(c.Text, 140)
 		if len(it.Body) <= newsBody {
 			n.HTML = template.HTML(c.HTML)
@@ -100,7 +104,7 @@ func (s *Server) news() []newsItem {
 		out = append(out, n)
 	}
 	out = append(out, s.libraryNews(since)...)
-	for _, x := range s.plug.News() {
+	for _, x := range s.plug.News(h) {
 		if x.Changed < since {
 			continue
 		}
@@ -150,7 +154,7 @@ func (s *Server) libraryNews(since int64) (out []newsItem) {
 }
 
 func (s *Server) apiNews(w http.ResponseWriter, r *http.Request) {
-	l := s.news()
+	l := s.newsFor(r)
 	if l == nil {
 		l = []newsItem{}
 	}
@@ -178,7 +182,7 @@ type newsGroup struct {
 func (s *Server) newsPage(w http.ResponseWriter, r *http.Request) {
 	var groups []*newsGroup
 	at := map[string]*newsGroup{}
-	for _, n := range s.news() {
+	for _, n := range s.newsFor(r) {
 		day := time.Unix(n.Changed, 0).Format("Monday 2 January")
 		k := day + "\x00" + n.From + fmt.Sprint(n.Trusted)
 		if at[k] == nil {
@@ -187,7 +191,7 @@ func (s *Server) newsPage(w http.ResponseWriter, r *http.Request) {
 		}
 		at[k].Items = append(at[k].Items, n)
 	}
-	s.render(w, r, 200, "new", "What's new", "new", map[string]any{"Groups": groups, "Soon": s.soon(12)})
+	s.render(w, r, 200, "new", "What's new", "new", map[string]any{"Groups": groups, "Soon": s.soon(12, s.hides(r))})
 }
 
 type soonItem struct {
@@ -196,9 +200,9 @@ type soonItem struct {
 }
 
 // soon lists what is about to happen, by day.
-func (s *Server) soon(most int) []soonItem {
+func (s *Server) soon(most int, h hiding) []soonItem {
 	var out []soonItem
-	for _, x := range s.plug.Upcoming() {
+	for _, x := range s.plug.Upcoming(h) {
 		if t, err := time.Parse("2006-01-02", x.Day); err == nil {
 			out = append(out, soonItem{x, t.Format("Monday 2 January")})
 		}

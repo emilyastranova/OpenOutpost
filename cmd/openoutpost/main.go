@@ -203,7 +203,7 @@ func serve(data, libDir, httpAddr, httpsAddr, name string, tell bool) (err error
 	restart := make(chan bool, 1)
 	names := &answering{on: map[string]*announce.Responder{}}
 	defer names.set(nil)
-	s, err := server.New(server.Options{DataDir: data, LibraryDir: libDir, PluginDirs: pluginDirs(data), Name: name, Version: version, HTTPSPort: port,
+	s, err := server.New(server.Options{DataDir: data, LibraryDir: libDir, PluginDirs: pluginDirs(data), Name: name, Version: version, HTTPSPort: port, Unlisted: !tell,
 		Restart: func() { restart <- true }, Named: names.also})
 	if err != nil {
 		return err
@@ -264,6 +264,7 @@ func serve(data, libDir, httpAddr, httpsAddr, name string, tell bool) (err error
 		names.start(ip)
 		names.also(extra)
 		fmt.Printf("  https://%s:%s (accept the certificate first, see the Offline page)\n", announceName, port)
+		fmt.Printf("  https://%s:%s (only this outpost has this name)\n", s.Address(), port)
 	}
 	if s.FirstPassword != "" {
 		fmt.Printf("\nOperator password (shown only once, write it down): %s\nChange it any time with: openoutpost password\n", s.FirstPassword)

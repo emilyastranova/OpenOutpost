@@ -5,6 +5,7 @@
 {{if eq $d.Done "renew"}}<p class="notice" role="status">The outpost has a new certificate. Every device has to <a href="/outpost-ca.crt">accept it</a>, including this one.</p>{{end}}
 <p>The certificate lets browsers open this outpost securely, which the offline app and passkeys need. It only works for the names below, anything under them, and private network addresses.</p>
 <section><h2>Names</h2><p>These always work:</p><ul>{{range $d.Base}}<li>https://{{.}}:{{$d.Port}}</li>{{end}}</ul>
+{{with $d.Own}}<p>This one belongs only to this outpost, and follows its name:</p><ul><li><a href="https://{{.}}:{{$d.Port}}/">https://{{.}}:{{$d.Port}}</a></li></ul>{{end}}
 {{if $d.Extra}}<p>You added:</p><ul>{{range $d.Extra}}<li><a href="https://{{.}}:{{$d.Port}}/">https://{{.}}:{{$d.Port}}</a></li>{{end}}</ul>{{end}}
 <form method="post" action="/operator/certificate" class="form"><label>Other names for this outpost <span class="hint">one per line, such as library.lan</span><textarea name="names" rows="5" maxlength="6000" spellcheck="false" autocapitalize="none">{{$d.Text}}</textarea></label>
 <p class="hint">The outpost answers to names ending in .local by itself. For any other name, set your router or DNS server to point it here. Only add names that belong to this outpost, because everyone who accepts the certificate trusts it for them.</p>
