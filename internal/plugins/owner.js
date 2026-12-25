@@ -46,7 +46,7 @@
     person: function (x, name, plain) {
       var p = x.owner && host.person(x.owner);
       if (!p) return e(own.label(x, name));
-      return (plain ? e(p.name) : '<a href="/people/' + e(p.username) + '">' + e(p.name) + "</a>") + (p.pronouns ? " (" + e(p.pronouns) + ")" : "");
+      return (plain ? e(p.name) : (p.picture ? '<img class="face" src="' + e(p.picture) + '" alt="" width="24" height="24" loading="lazy"> ' : "") + '<a href="/people/' + e(p.username) + '">' + e(p.name) + "</a>") + (p.pronouns ? " (" + e(p.pronouns) + ")" : "");
     },
     nameError: function (req, name) { return host.nameFree(String(name || ""), !!req.user, !!req.operator); },
     settings: function (req, x) {

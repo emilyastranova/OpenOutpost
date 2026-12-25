@@ -40,7 +40,7 @@ Under **Bulletins**, an operator can publish notices that appear at the top of t
 - Library files, maps and apps that you choose
 - New versions of OpenOutpost, if ticked
 
-When you hide or remove something, that travels too. Pins, accounts, contact methods, passwords, codes, settings and sample content never do. Contributions carry the name and username of whoever wrote them.
+When you hide or remove something, that travels too. Pins, accounts, profile pictures, contact methods, passwords, codes, settings and sample content never do. Contributions carry the name and username of whoever wrote them.
 
 What someone wrote can only be changed at the outpost where they wrote it. If a page is changed at another outpost, that arrives as a suggestion, and the operator can endorse it.
 

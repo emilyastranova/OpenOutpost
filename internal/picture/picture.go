@@ -85,7 +85,7 @@ func Process(data []byte, keepFull bool) (Result, error) {
 	if err != nil {
 		return Result{}, errors.New("that picture is damaged")
 	}
-	small := rotate(shrink(src), turn)
+	small := rotate(shrink(src, maxSide), turn)
 	var buf bytes.Buffer
 	if err := jpeg.Encode(&buf, small, &jpeg.Options{Quality: quality}); err != nil {
 		return Result{}, err
@@ -94,13 +94,66 @@ func Process(data []byte, keepFull bool) (Result, error) {
 	return res, nil
 }
 
-// shrink averages blocks of pixels down to at most maxSide, on white.
-func shrink(src image.Image) *image.RGBA {
+// Limits for a profile picture.
+const (
+	faceSide  = 512
+	faceBytes = 80_000
+)
+
+// Face makes a profile picture: the middle of a picture as a square of at most
+// 512 pixels. It is always compressed again, so the limits hold for anything.
+func Face(data []byte) ([]byte, error) {
+	cfg, kind, err := image.DecodeConfig(bytes.NewReader(data))
+	if err != nil {
+		return nil, ErrType
+	}
+	limit := maxOther
+	if kind == "jpeg" {
+		limit = maxJPEG
+	}
+	if cfg.Width < 1 || cfg.Height < 1 || cfg.Width > limit/cfg.Height {
+		return nil, errors.New("that picture has too many pixels for this outpost to handle. Make it smaller and try again")
+	}
+	one.Lock()
+	defer one.Unlock()
+	turn := 1
+	if kind == "jpeg" {
+		if _, turn, err = stripJPEG(data); err != nil {
+			return nil, errors.New("that picture is damaged")
+		}
+	}
+	src, _, err := image.Decode(bytes.NewReader(data))
+	if err != nil {
+		return nil, errors.New("that picture is damaged")
+	}
+	b := src.Bounds()
+	n := min(b.Dx(), b.Dy())
+	at := image.Pt(b.Min.X+(b.Dx()-n)/2, b.Min.Y+(b.Dy()-n)/2)
+	if c, ok := src.(interface {
+		SubImage(image.Rectangle) image.Image
+	}); ok {
+		src = c.SubImage(image.Rectangle{Min: at, Max: at.Add(image.Pt(n, n))})
+	}
+	small := rotate(shrink(src, faceSide), turn)
+	var buf bytes.Buffer
+	for q := 82; ; q -= 12 {
+		buf.Reset()
+		if err := jpeg.Encode(&buf, small, &jpeg.Options{Quality: q}); err != nil {
+			return nil, err
+		}
+		if buf.Len() <= faceBytes || q <= 34 {
+			return buf.Bytes(), nil
+		}
+	}
+}
+
+// shrink averages blocks of pixels down to at most side, on white.
+func shrink(src image.Image, side int) *image.RGBA {
 	b := src.Bounds()
 	w, h := b.Dx(), b.Dy()
 	dw, dh := w, h
-	if m := max(w, h); m > maxSide {
-		dw, dh = max(1, w*maxSide/m), max(1, h*maxSide/m)
+	if m := max(w, h); m > side {
+		dw, dh = max(1, w*side/m), max(1, h*side/m)
 	}
 	out := image.NewRGBA(image.Rect(0, 0, dw, dh))
 	white := image.NewUniform(color.White)

@@ -40,6 +40,7 @@ type post struct {
 	Label   string // category name
 	Prov    library.Provenance
 	Person  string // username, if they have a page here
+	Face    string // address of their picture
 	Replies int
 	slim    bool // without links to full-size pictures
 }
@@ -77,7 +78,7 @@ func (s *Server) present(it store.Item) post {
 	p.Prov.User = it.User
 	if a := s.acc.Author(it.User, it.Time); a != nil && it.From == nil {
 		if !a.Suspended {
-			p.Person, p.Prov.Pronouns = a.Username, a.Pronouns
+			p.Person, p.Face, p.Prov.Pronouns = a.Username, faceURL(a), a.Pronouns
 		}
 		if it.Fingerprint == "" { // people can change the name they go by
 			p.Author, p.Prov.Author = a.Shown(), a.Shown()

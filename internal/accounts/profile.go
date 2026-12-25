@@ -135,6 +135,10 @@ func (p Profile) tidy() (Profile, error) {
 	return p, nil
 }
 
+func (s *Store) SetPicture(id, version string) error {
+	return s.change(id, func(a *Account) error { a.Picture = version; return nil })
+}
+
 func (s *Store) SetProfile(id string, p Profile) error {
 	p, err := p.tidy()
 	if err != nil {

@@ -1,4 +1,4 @@
-{{define "content"}}{{$d := .Data}}<div class="wrap read"><h1>{{$d.Name}}</h1>
+{{define "content"}}{{$d := .Data}}<div class="wrap read">{{if $d.Face}}<img class="face big" src="{{$d.Face}}" alt="Picture of {{$d.Name}}" width="160" height="160">{{end}}<h1>{{$d.Name}}</h1>
 <p class="meta">@{{$d.Username}}{{if $d.Pronouns}}, {{$d.Pronouns}}{{end}}</p>
 {{if $d.Self}}<p><a class="button" href="/account">Change this page</a></p>{{end}}
 {{if $d.Contacts}}<section><h2>How to reach {{$d.Name}}</h2><ul class="list">{{range $d.Contacts}}<li class="item"><strong>{{.Name}}</strong><p class="detail way">{{if .Link}}<a href="{{.Link}}">{{.Detail}}</a>{{else}}{{.Detail}}{{end}}</p></li>{{end}}</ul></section>

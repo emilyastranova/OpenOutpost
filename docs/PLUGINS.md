@@ -47,7 +47,7 @@ outpost.page("/", { title: "Hello", nav: true }, function (req) {
 
 The address is `/x/<id>` plus the path. `nav: true` adds it to the site menu. `offline: true` lists it on the Offline page, so people can save and download it. Paths match exactly.
 
-`req` has `method` ("GET" or "POST"), `path`, `query`, `form`, `body` (for JSON posts), `operator` (true if an operator is signed in), `user` (with `accounts`: the account signed in, or null, with `id`, `username`, the `name` to show, `pronouns` and `contact`, the first way to reach them), `download` (true if the page is going into a file, so forms are no use), and `from` and `to` (with `download`, the dates to include, in milliseconds, or 0 for no limit).
+`req` has `method` ("GET" or "POST"), `path`, `query`, `form`, `body` (for JSON posts), `operator` (true if an operator is signed in), `user` (with `accounts`: the account signed in, or null, with `id`, `username`, the `name` to show, `pronouns`, `picture` (an address, or "") and `contact`, the first way to reach them), `download` (true if the page is going into a file, so forms are no use), and `from` and `to` (with `download`, the dates to include, in milliseconds, or 0 for no limit).
 
 Return a string of HTML, shown inside the site layout, or an object:
 

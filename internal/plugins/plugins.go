@@ -366,6 +366,7 @@ type User struct {
 	Name     string `json:"name"` // the one to show
 	Username string `json:"username"`
 	Pronouns string `json:"pronouns"`
+	Picture  string `json:"picture"` // its address, or ""
 	Contact  string `json:"contact"` // the first way to reach them, for filling in forms
 }
 

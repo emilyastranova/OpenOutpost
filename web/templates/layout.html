@@ -16,7 +16,7 @@
 <a class="skip" href="#main">Skip to content</a>
 <header class="top"><div class="wrap">
 <a class="brand" href="/">{{if .Brand.Logo}}<img class="seal" src="/branding/{{.Brand.Logo}}" alt="" height="44">{{else}}<span class="mark" aria-hidden="true"></span>{{end}}{{.Site}}</a>
-{{if not .Eink}}<a class="who" href="/account{{if and (not .User) (ne .Here "/")}}?back={{.Here}}{{end}}" aria-label="{{if .User}}My account, {{.User.Shown}}{{else}}Sign in{{end}}" title="{{if .User}}{{.User.Shown}}{{else}}Sign in{{end}}"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"{{if .User}} class="in"{{end}}><circle cx="12" cy="8" r="4"/><path d="M4 21c.6-4.4 3.8-7 8-7s7.4 2.6 8 7"/></svg></a>
+{{if not .Eink}}<a class="who" href="/account{{if and (not .User) (ne .Here "/")}}?back={{.Here}}{{end}}" aria-label="{{if .User}}My account, {{.User.Shown}}{{else}}Sign in{{end}}" title="{{if .User}}{{.User.Shown}}{{else}}Sign in{{end}}">{{if .Face}}<img class="face" src="{{.Face}}" alt="" width="28" height="28">{{else}}<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"{{if .User}} class="in"{{end}}><circle cx="12" cy="8" r="4"/><path d="M4 21c.6-4.4 3.8-7 8-7s7.4 2.6 8 7"/></svg>{{end}}</a>
 <form method="post" action="/view" class="theme" data-theme-form><input type="hidden" name="back" value="{{.Here}}">
 <button name="theme" value="dark" class="to-dark" aria-label="Switch to dark colours" title="Dark colours"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z"/></svg></button>
 <button name="theme" value="light" class="to-light" aria-label="Switch to light colours" title="Light colours"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1"/></svg></button></form>
@@ -40,7 +40,7 @@
 <footer><div class="wrap">
 <form method="post" action="/view"><input type="hidden" name="back" value="{{.Here}}">
 {{if .Eink}}<button name="view" value="standard">Switch to the standard view</button>{{else}}<button name="view" value="eink">Switch to the e-ink view</button>{{end}}</form>
-<p><a href="/bulletins">Bulletins</a> <a href="/carry">Carry updates</a> {{if .Brand.HasContacts}}<a href="/contacts">Official contacts</a> {{end}}<a href="/keys">Signing keys</a> <a href="/kit">Start another outpost</a> <a href="/operator">Operator</a></p>
+<nav aria-label="More pages"><a href="/bulletins">Bulletins</a> <a href="/carry">Carry updates</a> {{if .Brand.HasContacts}}<a href="/contacts">Official contacts</a> {{end}}<a href="/keys">Signing keys</a> <a href="/kit">Start another outpost</a> <a href="/operator">Operator</a></nav>
 </div></footer>
 {{if .Eink}}<div class="pager" data-pager hidden><button type="button" data-turn="-1">Previous screen</button><button type="button" data-turn="1">Next screen</button></div>{{end}}
 </body>
@@ -57,7 +57,7 @@
 {{with .From}}<p>{{if .Trusted}}Sent by <strong>{{.Outpost}}</strong>, an outpost the operator has confirmed.{{else}}<span class="warn">Says it is from {{.Outpost}}. Nobody here has confirmed that outpost.</span>{{end}}{{if .Via}} Passed on by {{.Via}}.{{end}}{{if .Endorsed}} The operator there endorses it.{{end}}</p><p class="fp">Outpost {{.Code}}</p>{{end}}
 {{if .License}}<p>License: {{.License}}</p>{{end}}</aside>{{end}}
 
-{{define "by"}}{{if .Person}}<a href="/people/{{.Person}}">{{.Author}}</a>{{else}}{{.Author}}{{end}}{{if .Prov.Pronouns}} ({{.Prov.Pronouns}}){{end}}{{end}}
+{{define "by"}}{{if .Face}}<img class="face" src="{{.Face}}" alt="" width="24" height="24" loading="lazy"> {{end}}{{if .Person}}<a href="/people/{{.Person}}">{{.Author}}</a>{{else}}{{.Author}}{{end}}{{if .Prov.Pronouns}} ({{.Prov.Pronouns}}){{end}}{{end}}
 
 {{define "row"}}<li class="item{{if .Hidden}} hidden-item{{end}}"><a href="{{.URL}}"><strong>{{.Title}}</strong></a>
 <p class="meta"><span class="cat">{{.Label}}</span> {{.Author}}, {{date .Time}}{{if .Replies}}, {{count .Replies "reply" "replies"}}{{end}}{{if .Images}}, {{count .ImageCount "picture" "pictures"}}{{end}} {{template "tag" .Prov}}{{if .Hidden}} <span class="tag bad">Hidden</span>{{end}}</p></li>{{end}}

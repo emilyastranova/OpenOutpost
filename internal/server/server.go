@@ -282,6 +282,7 @@ var funcs = template.FuncMap{
 	"path":   escapePath,
 	"origin": originText,
 	"isURL":  func(s string) bool { return strings.HasPrefix(s, "http://") || strings.HasPrefix(s, "https://") },
+	"face":   faceURL,
 	"count": func(v any, one, many string) string {
 		n := fmt.Sprint(v)
 		if n == "1" {
@@ -321,6 +322,7 @@ type view struct {
 	Eink, Operator       bool
 	Theme                string // "light", "dark" or "" if nothing was chosen
 	User                 *accounts.Account
+	Face                 string // address of their picture
 	Fresh                string // a code to show once
 	Saved                bool
 	AccountsOnly         bool
@@ -341,6 +343,7 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, page
 		Eink: wantsEink(r), Theme: theme(r), Operator: s.isOperator(r), User: s.user(r), Fresh: takeFresh(w, r), Saved: r.URL.Query().Get("saved") != "", AccountsOnly: c.AccountsOnly, Nav: s.plug.Nav(), HasMap: s.hasMap(), HasApps: s.hasKind("app"), V: s.assetHash,
 		Rendered: time.Now().Unix(), Data: data,
 	}
+	v.Face = faceURL(v.User)
 	if r.Method != http.MethodGet {
 		v.Here = "/"
 	}
@@ -494,6 +497,8 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("POST /own", s.own)
 	m.HandleFunc("GET /account", s.account)
 	m.HandleFunc("GET /people/{username}", s.person)
+	m.HandleFunc("GET /people/{username}/picture", s.face)
+	m.HandleFunc("POST /account/picture", s.faceSave)
 	m.HandleFunc("POST /account", s.accountChange)
 	m.HandleFunc("POST /account/new", s.accountNew)
 	m.HandleFunc("POST /account/sign-in", s.accountSignIn)

@@ -1,7 +1,12 @@
 package server
 
 import (
+	"bytes"
 	"encoding/json"
+	"image"
+	"image/jpeg"
+	"image/png"
+	"mime/multipart"
 	"net/http"
 	"net/http/cookiejar"
 	"os"
@@ -421,4 +426,50 @@ func TestProfiles(t *testing.T) {
 	// A later account with the same username did not write the old posts.
 	x.s.acc.Delete(x.s.acc.ByName("ann-lee").ID)
 	hasNot(t, guest.get("/board/"+id), "/people/")
+}
+
+func TestProfilePictures(t *testing.T) {
+	x := start(t)
+	ann, guest := x.join("Ann"), x.visitor()
+	send := func(v *site, file []byte) (int, string) {
+		var b bytes.Buffer
+		w := multipart.NewWriter(&b)
+		f, _ := w.CreateFormFile("picture", "me.png")
+		f.Write(file)
+		w.Close()
+		r, page := v.do("POST", "/account/picture", w.FormDataContentType(), b.String())
+		return r.StatusCode, page
+	}
+	var p bytes.Buffer
+	png.Encode(&p, image.NewRGBA(image.Rect(0, 0, 900, 700)))
+	if st, _ := send(guest, p.Bytes()); st != 403 {
+		t.Error("a guest sent a picture:", st)
+	}
+	if st, _ := send(ann, []byte("not a picture")); st != 400 {
+		t.Error(st)
+	}
+	if st, page := send(ann, p.Bytes()); st != 200 {
+		t.Fatal(st, page)
+	}
+	a := x.s.acc.ByName("ann")
+	at := faceURL(a)
+	has(t, guest.get("/people/ann"), at)
+	r, b := guest.do("GET", at, "", "")
+	m, err := jpeg.Decode(strings.NewReader(b))
+	if err != nil || r.Header.Get("Content-Type") != "image/jpeg" || m.Bounds().Dx() != 512 || m.Bounds().Dy() != 512 {
+		t.Error(r.Header, err)
+	}
+	_, post := ann.post(map[string]string{"title": "Hello", "body": "x"})
+	has(t, guest.get("/board/"+post["id"].(string)), at)
+
+	x.login()
+	x.form("/operator/accounts", "do", "suspend", "id", a.ID)
+	if r, _ := guest.do("GET", at, "", ""); r.StatusCode != 404 {
+		t.Error("a suspended account still shows its picture:", r.StatusCode)
+	}
+	x.form("/operator/accounts", "do", "allow", "id", a.ID)
+	x.form("/operator/accounts", "do", "clear", "id", a.ID)
+	if _, err := os.Stat(x.s.faceFile(a.ID)); !os.IsNotExist(err) {
+		t.Error("the file is still there", err)
+	}
 }

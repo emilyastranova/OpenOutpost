@@ -47,6 +47,7 @@ type Account struct {
 	Created   int64     `json:"created"`
 	Seen      int64     `json:"seen,omitempty"` // the day of the last visit
 	Suspended bool      `json:"suspended,omitempty"`
+	Picture   string    `json:"picture,omitempty"` // changes with every new one
 	Profile
 }
 

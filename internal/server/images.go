@@ -163,7 +163,7 @@ func gallery(images []store.Image, full bool) string {
 // takesPictures reports whether a request may be as large as a few photos.
 func takesPictures(r *http.Request) bool {
 	p := r.URL.Path
-	if p == "/api/v1/images" {
+	if p == "/api/v1/images" || p == "/account/picture" {
 		return true
 	}
 	return strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/form-data") &&

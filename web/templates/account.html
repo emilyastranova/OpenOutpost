@@ -1,4 +1,5 @@
 {{define "scripts"}}<script src="/static/account.js?v={{.V}}" defer></script>
+<script src="/static/crop.js?v={{.V}}" defer></script>
 {{end}}
 {{define "long"}}<label class="radio"><input type="checkbox" name="long" value="1" checked> <span>Keep me signed in on this device. Untick it on a shared computer.</span></label>{{end}}
 {{define "content"}}{{$d := .Data}}<div class="wrap read">
@@ -19,6 +20,13 @@
 <datalist id="ways"><option value="Phone"><option value="Radio"><option value="Meshtastic"><option value="MeshCore"><option value="Letter"><option value="Meeting point"><option value="Leave a message with"><option value="Signal"><option value="Email"></datalist>
 <label class="radio"><input type="radio" name="seen" value="everyone"{{if not $d.Profile.Members}} checked{{end}}> <span>Everyone on this network can see these</span></label><label class="radio"><input type="radio" name="seen" value="members"{{if $d.Profile.Members}} checked{{end}}> <span>Only people signed in here can see these</span></label></fieldset>
 <button name="do" value="profile">Save</button></form></section>
+<section id="picture"><h2>Picture</h2>{{if .Face}}<div class="face-row"><img class="face big" src="{{.Face}}" alt="Your picture" width="160" height="160"><form method="post" action="/account/picture"><button name="do" value="remove">Remove it</button></form></div>{{else}}<p>Optional. Everyone on this network can see it.</p>{{end}}
+<form method="post" action="/account/picture" enctype="multipart/form-data" class="form" data-crop><label>{{if .Face}}Choose another{{else}}Choose a picture{{end}}<input type="file" name="picture" accept="image/*" required></label>
+<div data-crop-box hidden><p class="hint">Drag to move it. The part in the circle is shown.</p><div class="crop"><canvas width="512" height="512" tabindex="0" role="img" aria-label="Your picture. Arrow keys move it, plus and minus zoom."></canvas></div>
+<p class="crop-turn"><button type="button" data-turn-by="-1">Turn left</button> <button type="button" data-turn-by="1">Turn right</button></p>
+<label>Zoom<input type="range" min="1" max="6" step="0.01" value="1" data-zoom></label><label>Straighten<input type="range" min="-45" max="45" step="0.5" value="0" data-tilt></label>
+<p class="crop-turn"><button class="main">Save picture</button> <button type="button" data-crop-cancel>Cancel</button></p></div>
+<div data-plain><button>Save picture</button></div><p data-crop-status role="status"></p></form></section>
 <section><h2>What I added</h2>{{if or $d.Posts $d.Listed}}<ul class="list">{{range $d.Posts}}<li class="item"><a href="{{.URL}}"><strong>{{if .Title}}{{.Title}}{{else}}Reply{{end}}</strong></a><p class="meta">{{date .Time}}</p></li>{{end}}
 {{range $d.Listed}}<li class="item"><a href="{{.URL}}"><strong>{{.Title}}</strong></a><p class="meta">{{.Plugin}}{{if .Snippet}}, {{.Snippet}}{{end}}</p></li>{{end}}</ul>{{else}}<p>Nothing yet. If you added something as a guest, open it and use its code to move it here.</p>{{end}}</section>
 <section><h2>Passkeys</h2><p>Sign in with your fingerprint, face or screen lock instead of a password.</p>

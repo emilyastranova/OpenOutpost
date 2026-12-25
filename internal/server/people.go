@@ -488,6 +488,7 @@ func (s *Server) accountChange(w http.ResponseWriter, r *http.Request) {
 			if r.FormValue("sure") == "" {
 				err = errors.New("tick the box to confirm")
 			} else if err = s.acc.Delete(u.ID); err == nil {
+				s.dropFace(u.ID)
 				s.accountSignOut(w, r)
 				return
 			}
@@ -543,7 +544,7 @@ func (s *Server) person(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	u := s.user(r)
-	d := map[string]any{"Name": a.Shown(), "Username": a.Username, "Pronouns": a.Pronouns, "Self": u != nil && u.ID == a.ID, "Has": len(a.Contacts) > 0}
+	d := map[string]any{"Name": a.Shown(), "Username": a.Username, "Pronouns": a.Pronouns, "Face": faceURL(a), "Self": u != nil && u.ID == a.ID, "Has": len(a.Contacts) > 0}
 	if !a.Members || u != nil || s.isOperator(r) {
 		var l []way
 		for _, c := range a.Contacts {
@@ -646,14 +647,18 @@ func (s *Server) accountsSave(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	case "clear":
-		err = s.acc.SetProfile(id, accounts.Profile{})
+		if err = s.acc.SetProfile(id, accounts.Profile{}); err == nil {
+			s.dropFace(id)
+		}
 	case "suspend", "allow":
 		err = s.acc.Suspend(id, r.FormValue("do") == "suspend")
 	case "delete":
 		if r.FormValue("sure") == "" {
 			err = errors.New("tick the box to confirm")
 		} else {
-			err = s.acc.Delete(id)
+			if err = s.acc.Delete(id); err == nil {
+				s.dropFace(id)
+			}
 		}
 	}
 	if err != nil {
@@ -678,7 +683,7 @@ func (s *Server) PluginPerson(id string) *plugins.User {
 }
 
 func pluginUser(a *accounts.Account) *plugins.User {
-	u := &plugins.User{ID: a.ID, Name: a.Shown(), Username: a.Username, Pronouns: a.Pronouns}
+	u := &plugins.User{ID: a.ID, Name: a.Shown(), Username: a.Username, Pronouns: a.Pronouns, Picture: faceURL(a)}
 	if len(a.Contacts) > 0 {
 		u.Contact = a.Contacts[0].How + ": " + strings.ReplaceAll(a.Contacts[0].Detail, "\n", ", ")
 		if c := []rune(u.Contact); len(c) > 300 {

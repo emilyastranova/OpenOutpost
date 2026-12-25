@@ -108,3 +108,54 @@ func TestDamaged(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+func TestFace(t *testing.T) {
+	enc := func(m image.Image) []byte {
+		var b bytes.Buffer
+		jpeg.Encode(&b, m, &jpeg.Options{Quality: 95})
+		return b.Bytes()
+	}
+	// The mark is in the corner of the middle square, not of the picture.
+	wide := image.NewRGBA(image.Rect(0, 0, 1600, 800))
+	for y := range 800 {
+		for x := range 1600 {
+			c := color.RGBA{20, 20, 20, 255}
+			if x >= 400 && x < 600 && y < 200 {
+				c = color.RGBA{230, 20, 20, 255}
+			}
+			wide.Set(x, y, c)
+		}
+	}
+	for turn, at := range map[byte][2]int{1: {60, 60}, 3: {450, 450}, 6: {450, 60}, 8: {60, 450}} {
+		b, err := Face(withExif(enc(wide), turn))
+		if err != nil {
+			t.Fatal(err)
+		}
+		m, err := jpeg.Decode(bytes.NewReader(b))
+		if err != nil || m.Bounds().Dx() != 512 || m.Bounds().Dy() != 512 || !red(m, at[0], at[1]) || red(m, 256, 256) {
+			t.Error("turned", turn, err, m.Bounds())
+		}
+		if bytes.Contains(b, []byte("Exif")) {
+			t.Error("hidden details were kept")
+		}
+	}
+	if b, _ := Face(enc(sample(90, 200))); b != nil {
+		if m, _ := jpeg.Decode(bytes.NewReader(b)); m.Bounds().Dx() != 90 || m.Bounds().Dy() != 90 {
+			t.Error("a small picture became", m.Bounds())
+		}
+	}
+	noise := image.NewRGBA(image.Rect(0, 0, 900, 900))
+	n := uint32(1)
+	for i := range noise.Pix {
+		n = n*1664525 + 1013904223
+		noise.Pix[i] = byte(n >> 24)
+	}
+	if b, err := Face(enc(noise)); err != nil || len(b) > 2*faceBytes {
+		t.Error("noise takes", len(b), err)
+	} else {
+		t.Log("noise takes", len(b))
+	}
+	if _, err := Face([]byte("<svg/>")); err != ErrType {
+		t.Error(err)
+	}
+}

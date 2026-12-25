@@ -9,7 +9,7 @@ An offline knowledge hub for when the Internet is gone. Run it on almost any com
 - **Search inside everything.** Build an index to search every word at once, or save the space and let visitors run a slower deep search.
 - **Clear origins.** Every page says whether it is a backup, was added by the operator, or came from the community. Checksums catch changed files.
 - **Board and community pages.** Anyone can contribute, with or without an account. Posts can have pictures, which are made small unless someone needs the full detail. Operators can pin, endorse, hide and remove. PGP signatures are optional.
-- **Accounts, if you want one.** A username and a password, with no email or phone number. Passkeys work too. People can add a display name, pronouns and any way to reach them, from a Meshtastic node to a bench at noon on Sundays. Only you, the helpers you choose and the operator can change what you add. Guests get a code for each thing they add instead, and are marked as guests.
+- **Accounts, if you want one.** A username and a password, with no email or phone number. Passkeys work too. People can add a picture, a display name, pronouns and any way to reach them, from a Meshtastic node to a bench at noon on Sundays. Only you, the helpers you choose and the operator can change what you add. Guests get a code for each thing they add instead, and are marked as guests.
 - **News that travels by hand.** Runners carry signed parcels from outpost to outpost, in the app or as a file. Everything shows where it was written, and anything changed on the way is refused. New versions of OpenOutpost travel the same way. See [docs/CARRYING.md](docs/CARRYING.md).
 - **Maps.** Street maps that work offline, with wells, clinics, shelters and hazards marked by the people nearby. Operators cut out the area they need, and places can be exchanged with GPS units as .gpx.
 - **Video.** Plays Khan Academy, TED and other video archives from Kiwix, with subtitles.
@@ -75,6 +75,7 @@ Everything it saves goes in `data/`. Back up that folder and you have backed up 
 | `data/incoming/` | Parcels waiting for the operator |
 | `data/config.json` | Name, contacts, password hash, enabled plugins |
 | `data/accounts.json` | Accounts, with hashes of passwords and recovery codes, and passkeys. Keep it private, and back it up. |
+| `data/faces/` | Profile pictures, at most 512 pixels wide |
 | `data/owners.json` | Who may change which post, page or place. Without it, only the operator can. |
 
 To use files on another drive, pass `-library /path/to/files`.
@@ -101,7 +102,7 @@ Browsers only allow passkeys on secure sites with a name, never at a number such
 
 To use other names, such as `library.lan`, add them under Operator, **Certificate**. Devices that already accepted the certificate keep working at the old addresses, and accept the new one only to use a new name. The same page can replace the certificate, for example if someone may have copied its key.
 
-An account belongs to one outpost. Accounts, passwords, contact methods and the list of who owns what never travel in parcels. The username and display name go along with what someone wrote.
+An account belongs to one outpost. Accounts, passwords, profile pictures, contact methods and the list of who owns what never travel in parcels. The username and display name go along with what someone wrote.
 
 ## Security
 

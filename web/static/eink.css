@@ -35,6 +35,7 @@ footer{border-top:3px solid #000;margin-top:2em;padding:.5em 0 6em}footer a{marg
 .pager button{width:50%;margin:0;border:0;padding:.7em 0}.pager button+button{border-left:2px solid #000}
 figure{margin:1em 0}figcaption{font-size:.9em}.hint{display:block}
 .seal{height:44px;width:auto;vertical-align:middle;margin-right:.5em}.pick{display:block;padding:.5em 0;border-bottom:1px solid #000}
+.meta .face{display:none}.crop{position:relative;width:320px;max-width:100%}.crop canvas{width:100%;border:2px solid #000}
 .way{white-space:pre-line}
 .total{border:3px solid #000;padding:.3em .8em;margin:1em 0}progress{width:100%}.code{font-family:monospace;font-size:1.5em;font-weight:bold}
 .bulletin,.receipt{border:3px solid #000;padding:0 .8em;margin:1em 0}.bulletin.urgent{border-width:7px}
