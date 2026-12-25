@@ -80,6 +80,21 @@
 {{define "row"}}<li class="item{{if .Hidden}} hidden-item{{end}}"><a href="{{.URL}}"><strong>{{.Title}}</strong></a>
 <p class="meta"><span class="cat">{{.Label}}</span> {{.Author}}{{template "handle" .}}, {{date .Time}}{{if .Replies}}, {{count .Replies "reply" "replies"}}{{end}}{{if .Images}}, {{count .ImageCount "picture" "pictures"}}{{end}} {{template "tag" .Prov}}{{if .Hidden}} <span class="tag bad">Hidden</span>{{end}}</p></li>{{end}}
 
+{{define "asker"}}{{if .Face}}<img class="face" src="{{.Face}}" alt="" width="36" height="36">{{else}}<span class="face none" aria-hidden="true"></span>{{end}}{{end}}
+
+{{/* A post in the list on the board: who, what, and the buttons. */}}
+{{define "card"}}{{$p := index . 0}}<li class="sheet card{{if $p.Hidden}} hidden-item{{end}}" id="{{$p.ID}}">{{template "byline" $p}}<h2><a href="{{$p.URL}}">{{$p.Title}}</a></h2>
+{{with $p.Excerpt}}<p class="excerpt">{{.}}</p>{{end}}{{if $p.Images}}<p class="meta">{{count $p.ImageCount "picture" "pictures"}}</p>{{end}}{{template "acts" .}}</li>{{end}}
+
+{{/* Reply and reactions. The parts are the post and the page to go back to. */}}
+{{define "acts"}}{{$p := index . 0}}{{if $p.Acts}}<div class="acts" data-acts>{{if eq $p.Kind "post"}}<a class="act" href="/board/{{$p.ID}}#reply"><span class="emo" aria-hidden="true">↩&#xfe0e;</span> <span>Reply</span>{{if $p.Replies}} <b>{{$p.Replies}}</b><span class="sr"> {{if eq $p.Replies 1}}reply{{else}}replies{{end}} so far</span>{{end}}</a>{{end}}
+<form method="post" action="/react"><input type="hidden" name="target" value="{{$p.ID}}"><input type="hidden" name="back" value="{{index . 1}}">{{range $i, $a := $p.Acts}}{{if or (eq $i 0) .Count}}{{template "react" .}}{{end}}{{end}}
+<details class="pick"><summary title="React"><span class="emo" aria-hidden="true">☺&#xfe0e;</span><span class="word">React</span></summary><div class="menu">{{range $i, $a := $p.Acts}}{{if $i}}<button name="kind" value="{{.ID}}" aria-pressed="{{.On}}" title="{{.Word}}"><span class="emo" aria-hidden="true">{{.Icon}}</span><span class="word">{{.Word}}</span></button>{{end}}{{end}}</div></details></form></div>{{end}}{{end}}
+{{define "react"}}<button class="act {{.ID}}" name="kind" value="{{.ID}}" aria-pressed="{{.On}}" title="{{if .On}}Take back: {{end}}{{.Word}}"><span class="emo" aria-hidden="true">{{.Icon}}</span><span class="word">{{.Word}}</span>{{if .Count}} <b>{{.Count}}</b>{{end}}</button>{{end}}
+
+{{/* Links to the pages before and after. */}}
+{{define "turn"}}{{$a := index . 0}}{{if gt $a.Pages 1}}<nav class="turn" aria-label="Pages">{{if $a.Prev}}<a class="button" href="{{$a.Back}}">{{index . 1}}</a>{{end}}<span>Page {{$a.Page}} of {{$a.Pages}}</span>{{if $a.Next}}<a class="button" href="{{$a.At $a.Next}}">{{index . 2}}</a>{{end}}</nav>{{end}}{{end}}
+
 {{define "docs"}}<ul class="list">{{range .}}<li class="item"><a href="/library/{{path .Path}}"><strong>{{.Title}}</strong></a>
 <p class="meta">{{if ne .Kind "page"}}<span class="cat">{{.Kind}}</span> {{size .Size}} {{end}}{{template "tag" .Prov}}</p></li>{{end}}</ul>{{end}}
 

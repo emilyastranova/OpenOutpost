@@ -77,7 +77,8 @@ type network struct {
 	People   map[string]away   `json:"people"`  // by key/username
 	Sent     map[string]mine   `json:"sent"`    // descriptions of people here, by username
 
-	names map[string]int // how many outposts go by each name
+	counts map[string][]map[string]int // reactions, by post; made when needed
+	names  map[string]int              // how many outposts go by each name
 }
 
 func openNetwork(dir string) (*network, error) {
@@ -114,6 +115,7 @@ func (n *network) change(f func()) {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	f()
+	n.counts = nil
 	n.count()
 	if len(n.Log) > 300 {
 		n.Log = n.Log[len(n.Log)-300:]
@@ -200,6 +202,8 @@ func (n *network) recent(max int) []delivery {
 // went away since last time get a new stamp.
 func (s *Server) ownEntries() []carry.Line {
 	list, answered := s.plug.Shared()
+	list = append(list, s.reactionEntries()...)
+	answered[carried] = true
 	name := s.config().Name
 	var items []carry.Item
 	s.net.change(func() {

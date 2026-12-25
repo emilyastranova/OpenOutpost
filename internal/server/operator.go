@@ -244,6 +244,9 @@ func (s *Server) moderateItem(id, action string) error {
 	if err := s.db.Moderate(id, action); err != nil {
 		return err
 	}
+	if action == store.Remove {
+		s.react.forget(id)
+	}
 	for _, v := range versions {
 		if err := s.moderateItem(v.ID, action); err != nil {
 			return err

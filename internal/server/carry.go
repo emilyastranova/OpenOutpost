@@ -475,7 +475,7 @@ func (s *Server) takeItems(b []byte, p *carry.Parcel, all bool, rc *receipt) err
 			rc.Refused++
 			continue
 		case t != trusted && !all:
-			if i.Type != carry.Someone {
+			if i.Type != carry.Someone && i.Plugin != carried {
 				rc.Waiting++
 			}
 			continue
@@ -516,7 +516,9 @@ func (s *Server) takeItems(b []byte, p *carry.Parcel, all bool, rc *receipt) err
 	}
 	s.net.change(func() {
 		for _, e := range entries {
-			did = append(did, s.net.takeEntry(e.l, e.i))
+			if x := s.net.takeEntry(e.l, e.i); e.i.Plugin != carried { // a runner need not hear of every like
+				did = append(did, x)
+			}
 		}
 		for _, a := range who {
 			s.net.takePerson(a.l, a.i)

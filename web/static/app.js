@@ -848,12 +848,57 @@
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
 })();
 
-/* The menus behind the picture and the dots close like any other menu. */
+/* Menus close like any other menu, also those that were added later. */
 (function () {
   "use strict";
-  Array.prototype.forEach.call(document.querySelectorAll("details.who,details.dots"), function (menu) {
-    document.addEventListener("click", function (e) { if (!menu.contains(e.target)) menu.open = false; });
-    menu.addEventListener("focusout", function (e) { if (e.relatedTarget && !menu.contains(e.relatedTarget)) menu.open = false; });
-    menu.addEventListener("keydown", function (e) { if (e.key === "Escape" && menu.open) { menu.open = false; menu.querySelector("summary").focus(); } });
+  var doc = document, MENUS = "details.who,details.dots,details.pick";
+  function each(s, f) { Array.prototype.forEach.call(doc.querySelectorAll(s), f); }
+  function shut(but) { each(MENUS, function (m) { if (m.open && !(but && m.contains(but))) m.open = false; }); }
+  doc.addEventListener("click", function (e) { shut(e.target); });
+  doc.addEventListener("focusin", function (e) { shut(e.target); });
+  doc.addEventListener("keydown", function (e) {
+    if (e.key !== "Escape") return;
+    each(MENUS, function (m) { if (m.open) { m.open = false; m.querySelector("summary").focus(); } });
   });
+
+  // Links to a writing box open it.
+  function open() {
+    var id = location.hash.slice(1), at = id && doc.getElementById(id);
+    if (at && at.className === "compose") {
+      at.open = true; at.scrollIntoView();
+      var t = at.querySelector("input[name=title],textarea"); if (t) t.focus({ preventScroll: true });
+    } else if (!at && /^[0-9a-f]{20}$/.test(id) && /^\/board\/[0-9a-f]{20}$/.test(location.pathname) && location.search.indexOf("at=") < 0) {
+      location.replace(location.pathname + "?at=" + id + "#" + id); // a reply on a later page
+    }
+  }
+  // The browser moves the focus itself when it follows a link, so go after it.
+  function soon() { setTimeout(open, 50); }
+  if (doc.readyState === "complete") soon(); else window.addEventListener("load", soon);
+  window.addEventListener("hashchange", soon);
+
+  // Reactions change in place. Without this the form reloads the page.
+  doc.addEventListener("submit", function (e) {
+    var f = e.target, b = e.submitter, box = f.parentNode;
+    if (!b || f.getAttribute("action") !== "/react" || !window.fetch || !window.URLSearchParams) return;
+    e.preventDefault();
+    if (box.getAttribute("aria-busy")) return;
+    box.setAttribute("aria-busy", "true");
+    var d = new URLSearchParams(), kind = b.value;
+    d.set("target", f.elements.target.value); d.set("back", f.elements.back.value); d.set("kind", kind);
+    fetch("/react", { method: "POST", body: d, headers: { "X-Part": "1" }, credentials: "same-origin" }).then(function (r) {
+      if (r.status === 403) { location.href = "/account?back=" + encodeURIComponent(location.pathname); return; } // only for members here
+      return r.text().then(function (t) {
+        if (!r.ok) { say(box, r.status === 429 ? t : "That did not work. Load the page again."); return; }
+        var x = doc.createElement("div"); x.innerHTML = t; x = x.firstChild;
+        box.parentNode.replaceChild(x, box);
+        var again = x.querySelector("button.act[value=" + kind + "]") || x.querySelector("summary"); if (again) again.focus();
+      });
+    }).catch(function () { say(box, "The outpost is out of range, so this was not counted."); });
+  });
+  function say(box, t) {
+    box.removeAttribute("aria-busy");
+    var p = box.querySelector("[role=status]");
+    if (!p) { p = doc.createElement("span"); p.setAttribute("role", "status"); p.className = "hint"; box.appendChild(p); }
+    p.textContent = t;
+  }
 })();

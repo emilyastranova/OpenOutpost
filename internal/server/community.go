@@ -5,6 +5,8 @@ import (
 	"html/template"
 	"math"
 	"net/http"
+	"net/url"
+	"slices"
 	"sort"
 	"strings"
 	"unicode/utf8"
@@ -42,7 +44,9 @@ type post struct {
 	Person  string // username, if they have a page here
 	Face    string // address of their picture
 	Replies int
-	slim    bool // without links to full-size pictures
+	Tally   map[string]int // reactions
+	Acts    []Act          // the same as buttons
+	slim    bool           // without links to full-size pictures
 }
 
 func (p post) content() clean.Result {
@@ -72,6 +76,9 @@ func (s *Server) present(it store.Item) post {
 		p.Label, _ = placeKind(it.Category)
 	case it.Kind == store.Bulletin:
 		p.URL, p.Label = "/bulletins#"+it.ID, "Bulletin"
+	}
+	if it.Kind == store.Post || it.Kind == store.Reply {
+		p.Tally = s.tally(it.ID)
 	}
 	p.Prov = library.Provenance{Kind: library.Community, Author: it.Author, Endorsed: it.Endorsed}
 	p.Prov.Official = it.Kind == store.Bulletin
@@ -127,16 +134,24 @@ func (s *Server) presentAll(items []store.Item) []post {
 
 // posts lists board posts, newest first.
 func (s *Server) posts(hidden bool) []post {
-	replies := map[string]int{}
-	for _, r := range s.db.List(func(i store.Item) bool { return i.Kind == store.Reply && !i.Hidden }) {
-		replies[r.Parent]++
-	}
+	replies := s.replyCounts()
 	out := s.presentAll(s.byTime(s.db.List(func(i store.Item) bool { return i.Kind == store.Post && (hidden || !i.Hidden) })))
 	for i := range out {
 		out[i].Replies = replies[out[i].ID]
 	}
 	return out
 }
+
+func (s *Server) replyCounts() map[string]int {
+	out := map[string]int{}
+	for _, r := range s.db.List(func(i store.Item) bool { return i.Kind == store.Reply && !i.Hidden }) {
+		out[r.Parent]++
+	}
+	return out
+}
+
+// Excerpt is the start of the text, for a list.
+func (p post) Excerpt() string { return shorten(clean.HTML(library.Posted(p.Body), nil).Text, 280) }
 
 func rootOf(r store.Record) string {
 	if r.Replaces != "" {
@@ -414,6 +429,12 @@ func (s *Server) submit(w http.ResponseWriter, r *http.Request, kind, parent str
 	return d, rec, err
 }
 
+// How much of the board and of a conversation is on one page.
+const (
+	postsPerPage   = 20
+	repliesPerPage = 30
+)
+
 func (s *Server) boardData(r *http.Request, d draft) map[string]any {
 	all := s.hides(r).posts(s.posts(s.isOperator(r)))
 	cat := r.URL.Query().Get("category")
@@ -428,7 +449,16 @@ func (s *Server) boardData(r *http.Request, d draft) map[string]any {
 			rest = append(rest, p)
 		}
 	}
-	return map[string]any{"Pinned": pinned, "Posts": rest, "Categories": Categories, "Category": cat, "Draft": d}
+	base := "/board?page="
+	if cat != "" {
+		base = "/board?category=" + url.QueryEscape(cat) + "&page="
+	}
+	rest, at := paged(rest, intParam(r, "page", 1, 1e6), postsPerPage, base)
+	if at.Page > 1 {
+		pinned = nil
+	}
+	s.acts(r, pinned, rest)
+	return map[string]any{"Pinned": pinned, "Posts": rest, "At": at, "Categories": Categories, "Category": cat, "Draft": d}
 }
 
 func (s *Server) board(w http.ResponseWriter, r *http.Request) {
@@ -464,13 +494,24 @@ func (s *Server) showPost(w http.ResponseWriter, r *http.Request, status int, d 
 	for i, j := 0, len(replies)-1; i < j; i, j = i+1, j-1 {
 		replies[i], replies[j] = replies[j], replies[i]
 	}
+	total, page := len(replies), intParam(r, "page", 1, 1e6)
+	if at := r.URL.Query().Get("at"); at != "" { // the page with one reply on it
+		if i := slices.IndexFunc(replies, func(p post) bool { return p.ID == at }); i >= 0 {
+			page = i/repliesPerPage + 1
+		}
+	}
+	replies, at := paged(replies, page, repliesPerPage, "/board/"+it.ID+"?page=")
+	p := s.present(it)
+	p.Replies = total
+	top := []post{p}
+	s.acts(r, top, replies)
 	mine := map[string]access{} // replies by whoever is reading
 	for _, p := range replies {
 		if a := s.access(r, p.Item); a.Right == accounts.Own || a.Right == accounts.ByCode {
 			mine[p.ID] = a
 		}
 	}
-	s.render(w, r, status, "post", it.Title, "board", map[string]any{"Post": s.present(it), "Replies": replies, "Draft": d, "Access": s.access(r, it), "Mine": mine})
+	s.render(w, r, status, "post", it.Title, "board", map[string]any{"Post": top[0], "Replies": replies, "At": at, "Draft": d, "Access": s.access(r, it), "Mine": mine})
 }
 
 func (s *Server) boardPost(w http.ResponseWriter, r *http.Request) { s.showPost(w, r, 200, draft{}) }
@@ -484,7 +525,7 @@ func (s *Server) boardReply(w http.ResponseWriter, r *http.Request) {
 		s.showPost(w, r, 400, d)
 		return
 	}
-	http.Redirect(w, r, "/board/"+rec.Parent+"#"+rec.ID, http.StatusSeeOther)
+	http.Redirect(w, r, "/board/"+rec.Parent+"?at="+rec.ID+"#"+rec.ID, http.StatusSeeOther)
 }
 
 func (s *Server) communityPage(w http.ResponseWriter, r *http.Request) {

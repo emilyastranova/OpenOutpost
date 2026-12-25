@@ -194,6 +194,9 @@ func (p post) api() map[string]any {
 	if p.Expires > 0 {
 		m["expires"] = p.Expires
 	}
+	if len(p.Tally) > 0 {
+		m["reactions"] = p.Tally
+	}
 	if p.Edited > 0 {
 		m["edited"], m["history_url"] = p.Edited, "/history/"+p.ID
 	}
@@ -321,12 +324,24 @@ func (s *Server) packs(h hiding) []pack {
 	for _, r := range s.db.List(func(i store.Item) bool { return i.Kind == store.Reply }) {
 		touched[r.Parent] = max(touched[r.Parent], r.Touched)
 	}
+	var newest int64
+	n := 0 // on the board, after the pinned ones
 	version := func(n int64) string { return strconv.FormatInt(n, 36) }
 	for i, p := range h.posts(s.posts(false)) {
 		if i == 2000 {
 			break
 		}
 		board.add(int64(len(p.Body)), packPage{p.URL, p.Time, version(max(p.Touched, touched[p.ID])), p.Category, p.Pinned || p.Endorsed})
+		for x := 2; x <= (p.Replies+repliesPerPage-1)/repliesPerPage; x++ {
+			board.add(0, packPage{p.URL + "?page=" + strconv.Itoa(x), p.Time, version(touched[p.ID]), p.Category, p.Pinned || p.Endorsed})
+		}
+		if !p.Pinned { // later pages of the board itself
+			n++
+		}
+		newest = max(newest, p.Touched, touched[p.ID])
+	}
+	for x := 2; x <= (n+postsPerPage-1)/postsPerPage; x++ {
+		board.add(0, packPage{URL: "/board?page=" + strconv.Itoa(x), Version: version(newest) + "-" + strconv.Itoa(n), Keep: true})
 	}
 	out := []pack{board}
 	if a, _ := s.bulletins(); len(h.posts(a)) > 0 {

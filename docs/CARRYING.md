@@ -45,7 +45,7 @@ Under **Bulletins**, an operator can publish notices that appear at the top of t
 - Library files, maps and apps that you choose
 - New versions of OpenOutpost, and the dev kit, if ticked
 
-Edits travel with all earlier versions, so people elsewhere can see what changed too. When you hide or delete something, that travels as well, and other outposts stop showing it. Pins, passwords, passkeys, contact methods, codes, settings and sample content never do.
+Reactions travel as numbers, such as three likes, and never say who they are from. Each outpost sends its own numbers, and only those of confirmed outposts are added up. Edits travel with all earlier versions, so people elsewhere can see what changed too. When you hide or delete something, that travels as well, and other outposts stop showing it. Pins, passwords, passkeys, contact methods, codes, settings and sample content never do.
 
 People who wrote something that travels are described along with it: username, display name, pronouns, bio and, if pictures are ticked, their picture. They are shown as `ana@longmont`. If two outposts have the same name, part of the code is added, as in `ana@longmont-jnhrl`. Changes follow with the next parcel. Anyone can keep their pronouns, bio and picture at home, under **My account**. Listings from plugins show only the name they were given.
 
@@ -115,7 +115,7 @@ An outpost's code is the first 100 bits of the SHA-256 of `openoutpost code`, a 
 
 - `contribution` carries a `record`, in the same form as in `data/community/log.jsonl`
 - `withdraw` takes back the contribution named in `target`
-- `entry` is something a plugin shares, with `plugin`, `target`, `time` and `value`
+- `entry` is something a plugin shares, with `plugin`, `target`, `time` and `value`. The name `_reactions` is for how many reactions a post has at one outpost: `target` is the post and `value` is like `{"like": 3}`
 - `person` describes the account named in `target` at the outpost that signed it. `person` holds `username`, `name`, `pronouns`, `bio` (Markdown), `picture` and `since`, or `gone` if the account no longer has anything that travels. It applies to contributions by that `user` with the same key, written after `since`. Older versions of OpenOutpost ignore it and count it as refused.
 
 `picture` is the first 40 hexadecimal digits of the SHA-256 of a JPEG, which is in the parcel as `faces/PICTURE.jpg`.

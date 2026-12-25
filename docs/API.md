@@ -22,7 +22,7 @@ To leave out what came from certain outposts, send their codes in an `X-Hide` he
 | `GET articles/ARCHIVE/NS/PATH` | An archive article |
 | `GET search?q=WORDS&limit=20` | `results`. Each has an `api` address that fetches it. Add `&deep=1` for a [deep search](#deep-search). |
 | `GET posts?limit=50` | Board posts, newest first |
-| `GET posts/ID` | A post with `replies`, or a community page |
+| `GET posts/ID` | A post with `replies`, or a community page. `reactions` says how many there are of each kind, such as `{"like": 3}` |
 | `GET pages` | Community pages |
 | `GET keys` | PGP public keys, and whether the operator has confirmed them |
 | `GET changes?since=CURSOR` | What is new. See below. |

@@ -72,6 +72,7 @@ type Server struct {
 	limit     limiter
 	idx       *indexes
 	net       *network
+	react     *reactions
 	held      struct {
 		sync.Mutex
 		m map[string]heldParcel
@@ -111,6 +112,9 @@ func New(opt Options) (*Server, error) {
 	}
 	if s.db.Skipped > 0 {
 		log.Printf("community log: skipped %d damaged line(s)", s.db.Skipped)
+	}
+	if s.react, err = openReactions(reactionsFile(opt.DataDir)); err != nil {
+		return nil, err
 	}
 	if s.net, err = openNetwork(opt.DataDir); err != nil {
 		return nil, err
@@ -534,6 +538,7 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("GET /board/{id}/edit", s.boardEdit)
 	m.HandleFunc("POST /board/{id}/edit", s.boardEdit)
 	m.HandleFunc("GET /history/{id}", s.history)
+	m.HandleFunc("POST /react", s.reactTo)
 	m.HandleFunc("GET /delete/{id}", s.deletePage)
 	m.HandleFunc("GET /keys", s.keys)
 	m.HandleFunc("POST /own", s.own)
