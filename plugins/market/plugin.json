@@ -1,0 +1,8 @@
+{
+  "id": "market",
+  "name": "Market",
+  "version": "1.0.0",
+  "description": "Buy, sell, trade, lend and give away. Listings end on their own, and can travel to other outposts.",
+  "api": 1,
+  "permissions": ["storage", "search.provide", "share"]
+}

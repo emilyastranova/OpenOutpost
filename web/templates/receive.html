@@ -1,0 +1,8 @@
+{{define "scripts"}}<script src="/static/carry.js?v={{.V}}" defer></script>
+{{end}}{{define "content"}}{{$d := .Data}}<div class="wrap read" data-receive data-key="{{$d.Key}}"><h1>Hand over a parcel to {{.Site}}</h1>
+<p>Code of this outpost: <strong class="code">{{$d.Code}}</strong></p>
+<p data-receive-status role="status">Waiting for the parcel. Keep the other outpost's app open.</p>
+<div data-receive-result></div>
+<p data-receive-return hidden><button type="button" class="main">Take a parcel back</button></p>
+<p class="hint">If nothing happens, save the parcel as a file and <a href="/carry#drop">upload it here</a>.</p>
+<noscript><p class="error">This page needs scripts. <a href="/carry#drop">Upload the parcel as a file</a> instead.</p></noscript></div>{{end}}

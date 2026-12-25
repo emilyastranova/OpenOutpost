@@ -9,9 +9,15 @@ An offline knowledge hub for when the Internet is gone. Run it on almost any com
 - **Search inside everything.** Build an index to search every word at once, or save the space and let visitors run a slower deep search.
 - **Clear origins.** Every page says whether it is a backup, was added by the operator, or came from the community. Checksums catch changed files.
 - **Board and community pages.** Anyone can contribute without an account. Posts can have pictures, which are made small unless someone needs the full detail. Operators can pin, endorse, hide and remove. PGP signatures are optional.
-- **Directory and job board.** White and yellow pages, and work wanted and offered. Both are plugins, so they can be turned off.
+- **News that travels by hand.** Runners carry signed parcels from outpost to outpost, in the app or as a file. Everything shows where it was written, and anything changed on the way is refused. New versions of OpenOutpost travel the same way. See [docs/CARRYING.md](docs/CARRYING.md).
+- **Maps.** Street maps that work offline, with wells, clinics, shelters and hazards marked by the people nearby. Operators cut out the area they need, and places can be exchanged with GPS units as .gpx.
+- **Video.** Plays Khan Academy, TED and other video archives from Kiwix, with subtitles.
+- **Supplies.** Who holds what, what is running low, kits and what goes in them, and requests that neighbours can promise to fill.
+- **Market, jobs and directory.** Buy, sell, trade, lend and give away. Find work, people and services.
+- **Games.** Word of the day, crossword, sudoku and more, as one file to keep or a sheet to print.
+- **App shelf.** Installers for offline maps, messengers and readers, ready to hand to anyone with an Android phone or a computer.
 - **Your own name on it.** Towns, clinics and clubs can add their seal, colour and official contacts.
-- **Works out of range.** Save pages in the browser, or download them as a web page, e-book or plain text, with or without pictures. A .zip adds video and sound.
+- **Works out of range.** The app keeps chosen collections up to date on a phone, with rules for how long to keep what. Or download them as a web page, e-book or plain text, with or without pictures. A .zip adds video and sound.
 - **E-ink view** for e-readers, without needing scripts.
 - **Plugins** in plain JavaScript, written with nothing but a text editor. See [docs/PLUGINS.md](docs/PLUGINS.md).
 - **HTTP API** for apps on unusual devices. See [docs/API.md](docs/API.md).
@@ -20,6 +26,7 @@ An offline knowledge hub for when the Internet is gone. Run it on almost any com
 | --- | --- |
 | ![An archive article, marked as a backup copy with its source](docs/images/article.png) | ![Search results from inside articles](docs/images/search.png) |
 | ![The directory of people, businesses and services](docs/images/directory.png) | ![Choosing what to download, with sizes and free space](docs/images/content.png) |
+| ![A street map with wells, a clinic and a closed bridge marked](docs/images/map.png) | ![Supplies, with what is needed and what is running low](docs/images/supplies.png) |
 | ![The same outpost on an e-reader](docs/images/eink.png) | ![A community page with a picture, on a phone](docs/images/phone.png) |
 
 ## Run it
@@ -31,7 +38,7 @@ An offline knowledge hub for when the Internet is gone. Run it on almost any com
 
 Open http://localhost:8080. The operator password is printed the first time, and only then. `openoutpost help` lists the other commands.
 
-To look around with something in it, run `./openoutpost demo` before starting. It adds a made-up town with posts, pictures, contacts and jobs. `./openoutpost demo remove` takes it all away and leaves anything real.
+To look around with something in it, run `./openoutpost demo` before starting. It adds a made-up town with posts, places, supplies, contacts and jobs. `./openoutpost demo remove` takes it all away and leaves anything real.
 
 ## Fill the library
 
@@ -42,7 +49,8 @@ Sign in as operator and open **Library content**. Pick a set that fits your driv
 | Bare essentials | 0.9 GB | A 2 GB card or an old phone |
 | Solid start | 7 GB | A 16 GB card |
 | Town library, with all of Wikipedia's text | 72 GB | A 128 GB drive |
-| Everything listed, with Wikipedia's pictures | 152 GB | A 256 GB drive |
+| Everything but the videos, with Wikipedia's pictures | 152 GB | A 256 GB drive |
+| Town library and Khan Academy on video | 252 GB | A 512 GB drive |
 
 On a machine without a screen, `openoutpost get` lists the same choices and `openoutpost get small` downloads a set. You can also copy files into the library folder yourself.
 
@@ -61,6 +69,9 @@ Everything it saves goes in `data/`. Back up that folder and you have backed up 
 | `data/plugins/`, `data/plugin-data/` | Plugins and what they store |
 | `data/kit/` | Copies of OpenOutpost for others to download |
 | `data/certs/` | The outpost's certificate authority. Keep `ca.key` private. |
+| `data/identity.json` | The key that signs parcels. Keep it private, and back it up. |
+| `data/outposts.json` | Other outposts, and which ones you trust |
+| `data/incoming/` | Parcels waiting for the operator |
 | `data/config.json` | Name, contacts, password hash, enabled plugins |
 
 To use files on another drive, pass `-library /path/to/files`.
@@ -77,7 +88,7 @@ Copy `dist/` to `data/kit/`. The outpost then offers programs for 15 platforms, 
 
 ## Offline use in browsers needs HTTPS
 
-Browsers only allow offline web apps on secure sites, and public certificates need the Internet. OpenOutpost makes its own certificate authority, limited to its own names and private network addresses. Visitors who want the app accept it once, following the steps on "Take it with you". Everyone else can use the downloads, which need no setup.
+Browsers only allow offline web apps on secure sites, and public certificates need the Internet. OpenOutpost makes its own certificate authority, limited to its own names and private network addresses. Visitors who want the app accept it once, following the steps on the Offline page. Everyone else can use the downloads, which need no setup.
 
 ## Security
 
@@ -85,7 +96,7 @@ Browsers only allow offline web apps on secure sites, and public certificates ne
 - Archive pages are stripped of scripts. The original layout opens in a sandbox that cannot act as the visitor.
 - Plugins are limited by permission and running time, but not by memory. Only turn on plugins you trust.
 - Where and when a photo was taken, and other details hidden in it, are removed when it is uploaded.
-- The outpost only contacts the Internet when an operator starts a download or searches Kiwix. Kiwix sends large files through mirror sites run by others, so the checksum comes from Kiwix itself.
+- The outpost only contacts the Internet when an operator starts a download, searches Kiwix, or asks how large a map or app is. The map server learns which area you asked for. Kiwix sends large files through mirror sites run by others, so the checksum comes from Kiwix itself.
 - Checksums show that a file has not changed since it was recorded. They do not show that it was right to begin with.
 
 ## Known limits
@@ -95,7 +106,10 @@ Browsers only allow offline web apps on secure sites, and public certificates ne
 - Pictures can be JPEG, PNG or GIF. Browsers with scripts turned on convert other kinds first.
 - Web page and e-book downloads hold up to 30 MB of pictures. The .zip has no limit.
 - Many e-readers cannot show the WebP pictures that Kiwix archives use.
-- Two outposts cannot yet exchange contributions.
+- A parcel carries what is on the board now. It does not merge two outposts' settings, pins or plugin data beyond the listings each plugin shares.
+- Handing over a parcel from the app needs a browser that lets it open a second window. Where that fails, save the parcel as a file and upload it.
+- Maps are drawn by the browser and need scripts. Without them, places are still listed with their coordinates.
+- iPhones only install apps from Apple, so the app shelf is of no use to them.
 
 ## License
 

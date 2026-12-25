@@ -1,0 +1,9 @@
+{{define "content"}}{{$d := .Data}}{{$v := .}}<article class="wrap read"><p class="crumb"><a href="/maps">Map</a></p>
+{{if $d.Edit}}<h1>Change a place</h1>{{template "placeform" $d}}{{else}}{{$p := $d.Place}}
+<h1>{{$p.Title}}</h1><p class="meta"><span class="cat">{{$p.Label}}</span> {{$p.Author}}, {{date $p.Time}}</p>{{template "prov" $p.Prov}}
+{{if $p.Expired}}<p class="notice">This ended {{date $p.Expires}}.</p>{{else if $p.Expires}}<p>Until {{date $p.Expires}}</p>{{end}}
+<p class="coords">{{$p.Lat}}, {{$p.Lon}}</p><p><a class="button" href="/maps#at={{$p.Lat}},{{$p.Lon}}">Show on the map</a> <a class="button" href="{{$p.GeoLink}}">Open in a map app</a> <a class="button" href="/maps/place/{{$d.Root}}?edit=1">Change</a></p>
+<div class="prose">{{$p.HTML}}</div>
+<div class="after"><p><button type="button" data-save hidden>Save for offline</button> <span data-save-status role="status"></span></p>
+{{if gt (len $d.Revs) 1}}<h2>Earlier versions</h2><ul class="list">{{range $d.Revs}}{{if ne .ID $p.ID}}<li class="item"><strong>{{.Title}}</strong>, {{.Lat}}, {{.Lon}}<p class="meta">{{.Author}}, {{date .Time}} {{template "tag" .Prov}}</p></li>{{end}}{{end}}</ul>{{end}}
+{{if $v.Operator}}{{template "moderate" args $p $v.Here}}{{end}}</div>{{end}}</article>{{end}}

@@ -104,7 +104,7 @@ func (b Branding) css() string {
 	if !colour.MatchString(b.Colour) {
 		return ""
 	}
-	return fmt.Sprintf(":root{--pine:%s;--pine-ink:%s}", b.Colour, ink(b.Colour))
+	return fmt.Sprintf(":root:root{--pine:%s;--pine-ink:%s}", b.Colour, ink(b.Colour))
 }
 
 // Theme is the colour browsers use around the page.

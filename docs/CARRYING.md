@@ -1,0 +1,102 @@
+# Carrying updates between outposts
+
+When there is no network between outposts, people walk the news from one to the next. OpenOutpost calls what they carry a **parcel**: one file with everything new since the last visit. This page is for operators and runners. The [last part](#file-format) describes the format.
+
+## For runners
+
+1. **Pick up.** Open **Carry updates** at the first outpost, at the foot of every page. Say where you are going if it is in the list, since the parcel is then smaller. Press **Carry it in this app** or **Download the parcel**.
+2. **Drop off.** At the next outpost, join its Wi-Fi.
+   - From the app: open it, go to **Carry updates**, type the outpost's address and press **Hand it over**.
+   - With the file: open the other outpost's own **Carry updates** page and upload it. A USB stick works as well.
+3. **Bring one back.** The outpost offers you a parcel for home. The app hands it in by itself the next time you open it there.
+
+You cannot spoil a parcel. If a single letter in it changes, the outpost refuses it and says so. It is safe to deliver the same parcel twice, to deliver parcels out of order, and to have several runners on the same route.
+
+A parcel is not secret. Anyone who finds it can read it, though everything in it was already public at the outpost it came from.
+
+## For operators
+
+### Knowing who sent it
+
+Every outpost has a **code**, such as `R7A99-Z7AAA-3852Q-C2NNE`. It is on the Carry updates page and under Operator, **Other outposts**. Compare codes once with the other operator, in person, over the radio or on paper. If they match, press **The code matches, trust it**.
+
+| | Arrives | Shown |
+| --- | --- | --- |
+| From an outpost you trust | At once, whoever carries it | With the outpost's name, and official bulletins on the front page |
+| From one you have not confirmed | Waits until you accept it, up to 64 MB | Marked as not confirmed |
+| From one you blocked | Refused | Hidden |
+
+Every item keeps the signature of the outpost where it was written, and lists the outposts it passed through. So if Birch hands you something from Cedar, you can see that Cedar wrote it and that Birch did not change it.
+
+### Official news
+
+Under **Bulletins**, an operator can publish notices that appear at the top of the front page, here and at every outpost that trusts this one. Publishing a new version of a bulletin replaces the old one wherever it has gone, and a bulletin can end on a set date.
+
+### What travels
+
+- Bulletins, board posts, community pages, places on the map, and signing keys
+- Listings from plugins: market, jobs, supplies and requests, and businesses and public services from the directory. People in the directory stay at home.
+- Pictures, if ticked
+- Library files, maps and apps that you choose
+- New versions of OpenOutpost, if ticked
+
+When you hide or remove something, that travels too. Pins, passwords, settings and sample content never do.
+
+### Updating OpenOutpost by hand
+
+1. On any computer with the source, run `./build.sh kit` and copy `dist/` to `data/kit/` at one outpost.
+2. Tick **OpenOutpost itself** when packing a parcel there.
+3. The receiving operator must have allowed new versions from that outpost, which is a separate step from trusting its news. The version then shows under **Other outposts**, and is installed when they press **Install and restart**.
+
+Before it replaces anything, the outpost checks the signature and checksum again and runs the new program once. The old program stays next to it with `.old` added to its name.
+
+### Large deliveries
+
+For a library of many gigabytes, copy the `.parcel` file from a drive into `data/incoming/` and accept it under **Other outposts**.
+
+To check a parcel without an outpost:
+
+```
+openoutpost verify FILE.parcel
+```
+
+Keep a backup of `data/identity.json`. It is the outpost's signing key. If you lose it, others have to compare codes again. If someone copies it, they can sign as you, so delete the file to get a new identity and tell the other operators to block the old code.
+
+## File format
+
+A parcel is an uncompressed tar file ending in `.parcel`. The first entry is `manifest.json`, and the other entries follow in the order it lists them.
+
+### Signatures
+
+Signed data always has this form:
+
+```json
+{"data": "{\"outpost\":\"Cedar\"}", "key": "BASE64", "sig": "BASE64"}
+```
+
+`data` is JSON kept as a string, so that it can be passed on byte for byte. `key` is an Ed25519 public key. Base64 has no padding. The signature covers `openoutpost PURPOSE v1`, a line break, and then `data`. The purpose is `parcel` for the manifest, `item` for contributions and `file` for the origin of a file.
+
+An outpost's code is the first 100 bits of the SHA-256 of `openoutpost code`, a line break and the raw key. It is written five bits at a time with the letters `23456789ABCDEFGHJKLMNPQRSTUVWXYZ`.
+
+### Manifest
+
+| Field | Meaning |
+| --- | --- |
+| `format` | 1 |
+| `id`, `outpost`, `version`, `made` | A random ID, the packing outpost's name and version, and the time in seconds |
+| `for` | The key of the outpost it was packed for, if any |
+| `since`, `through` | Which of the packing outpost's changes are inside |
+| `got` | How far the packing outpost has received from each other key. This works as a receipt. |
+| `have` | Checksums of library files it already has |
+| `count` | The number of contributions |
+| `files` | Each with `path`, `kind` (`items`, `picture`, `library` or `program`), `size`, `sha256`, and for library files and programs a `proof` signed by the outpost that first added it |
+
+### Contributions
+
+`items.jsonl` holds one signed item per line, with `path` added for the outposts it passed through. The signed part has a `type`:
+
+- `contribution` carries a `record`, in the same form as in `data/community/log.jsonl`
+- `withdraw` takes back the contribution named in `target`
+- `entry` is something a plugin shares, with `plugin`, `target`, `time` and `value`
+
+`stamp` rises with every change to the same thing. The highest wins, and only the key that wrote something can change it.

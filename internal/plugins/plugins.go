@@ -14,6 +14,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log"
 	"net/url"
 	"os"
@@ -44,6 +45,7 @@ var Permissions = map[string]string{
 	"board.write":     "Post to the board",
 	"library.search":  "Search the library",
 	"search.provide":  "Add its own results to search",
+	"share":           "Send its entries to other outposts, and show theirs",
 	"browser.scripts": "Run its own scripts in visitors' browsers, which gives it full control of the pages they see",
 }
 
@@ -61,6 +63,7 @@ type Host interface {
 	PluginPosts(limit int) []map[string]any
 	PluginCreatePost(plugin, title, body, category string) (string, error)
 	PluginSearch(q string, limit int) []map[string]any
+	PluginShared(plugin string) []map[string]any // entries from other outposts
 }
 
 type Page struct {
@@ -71,7 +74,7 @@ type Page struct {
 
 type Plugin struct {
 	Manifest
-	Dir     string
+	FS      fs.FS // its folder
 	Enabled bool
 	Error   string
 
@@ -96,7 +99,7 @@ func (p Plugin) PermissionText() []string {
 }
 
 type Manager struct {
-	dirs    []string
+	dirs    []fs.FS
 	dataDir string
 	host    Host
 
@@ -104,15 +107,15 @@ type Manager struct {
 	list []*Plugin
 }
 
-func New(dirs []string, dataDir string, host Host) *Manager {
+func New(dirs []fs.FS, dataDir string, host Host) *Manager {
 	return &Manager{dirs: dirs, dataDir: dataDir, host: host}
 }
 
 var validID = regexp.MustCompile(`^[a-z][a-z0-9-]{1,31}$`)
 
-func readManifest(dir string) (Manifest, error) {
+func readManifest(dir fs.FS, name string) (Manifest, error) {
 	var m Manifest
-	b, err := os.ReadFile(filepath.Join(dir, "plugin.json"))
+	b, err := fs.ReadFile(dir, "plugin.json")
 	if err != nil {
 		return m, err
 	}
@@ -122,7 +125,7 @@ func readManifest(dir string) (Manifest, error) {
 	if m.Name == "" {
 		m.Name = m.ID
 	}
-	if !validID.MatchString(m.ID) || m.ID != filepath.Base(dir) {
+	if !validID.MatchString(m.ID) || m.ID != name {
 		return m, errors.New("plugin.json: id must match the folder name and use only a-z, 0-9 and -")
 	}
 	if m.API != APIVersion {
@@ -141,15 +144,18 @@ func (m *Manager) Load(enabled map[string]bool) {
 	var list []*Plugin
 	seen := map[string]bool{}
 	for _, dir := range m.dirs {
-		entries, _ := os.ReadDir(dir)
+		entries, _ := fs.ReadDir(dir, ".")
 		for _, e := range entries {
-			pdir := filepath.Join(dir, e.Name())
-			if _, err := os.Stat(filepath.Join(pdir, "plugin.json")); err != nil || seen[e.Name()] {
+			pdir, err := fs.Sub(dir, e.Name())
+			if err != nil || seen[e.Name()] {
+				continue
+			}
+			if _, err := fs.Stat(pdir, "plugin.json"); err != nil {
 				continue
 			}
 			seen[e.Name()] = true
-			man, err := readManifest(pdir)
-			p := &Plugin{Manifest: man, Dir: pdir}
+			man, err := readManifest(pdir, e.Name())
+			p := &Plugin{Manifest: man, FS: pdir}
 			if err != nil {
 				p.ID, p.Name, p.Error = e.Name(), e.Name(), err.Error()
 			} else if enabled[p.ID] {
@@ -255,6 +261,45 @@ func (m *Manager) Search(q string) []Result {
 	return out
 }
 
+// Entry is something a plugin shares with other outposts.
+type Entry struct {
+	Plugin, ID string
+	Time       int64 // in milliseconds, if the entry has one
+	Value      json.RawMessage
+}
+
+const maxShared = 32 << 10 // for one entry
+
+// Shared collects what plugins offer to other outposts. The second result
+// lists the plugins that answered, so silence is not mistaken for deletion.
+func (m *Manager) Shared() ([]Entry, map[string]bool) {
+	var out []Entry
+	answered := map[string]bool{}
+	for _, p := range m.List() {
+		if p.run == nil || p.run.share == nil {
+			continue
+		}
+		v, err := p.run.call(p.run.share, nil)
+		list, ok := v.([]any)
+		if err != nil || !ok {
+			log.Printf("plugin %s: sharing: %v", p.ID, err)
+			continue
+		}
+		answered[p.ID] = true
+		for _, x := range list {
+			o, _ := x.(map[string]any)
+			b, err := json.Marshal(o["data"])
+			id := str(o["id"])
+			if o == nil || err != nil || id == "" || len(id) > 100 || len(b) > maxShared {
+				continue
+			}
+			t, _ := o["time"].(int64)
+			out = append(out, Entry{p.ID, id, t, b})
+		}
+	}
+	return out, answered
+}
+
 // Emit tells plugins about an event without making the caller wait.
 func (m *Manager) Emit(event string, data any) {
 	for _, p := range m.List() {
@@ -279,6 +324,8 @@ type Request struct {
 	Body     string            `json:"body"`
 	Operator bool              `json:"operator"`
 	Download bool              `json:"download"` // the page is going into a file, so leave out forms
+	From     int64             `json:"from"`     // with download: only what was added between these
+	To       int64             `json:"to"`       // moments, in milliseconds. 0 means no limit
 }
 
 type Response struct {
@@ -288,6 +335,7 @@ type Response struct {
 	Body        string // sent as is, with ContentType
 	ContentType string
 	Redirect    string
+	Download    string // file name, if Body is a file to keep
 }
 
 // Handle runs the plugin page matching the request path.
@@ -326,6 +374,8 @@ func (p *Plugin) Handle(r Request) (Response, error) {
 			return res, err
 		}
 		res.Body, res.ContentType = string(b), "application/json"
+	} else if n := str(o["download"]); n != "" {
+		res.Body, res.ContentType, res.Download = str(o["text"]), "application/octet-stream", n
 	} else if t, ok := o["text"]; ok {
 		res.Body, res.ContentType = str(t), "text/plain; charset=utf-8"
 	} else {
@@ -356,6 +406,7 @@ type instance struct {
 	handlers map[string]handler
 	events   map[string][]goja.Callable
 	search   goja.Callable
+	share    goja.Callable
 	data     map[string]json.RawMessage
 	dataFile string
 }
@@ -403,7 +454,7 @@ func (in *instance) js(v any) goja.Value {
 }
 
 func (m *Manager) start(p *Plugin) (*instance, error) {
-	src, err := os.ReadFile(filepath.Join(p.Dir, "main.js"))
+	src, err := fs.ReadFile(p.FS, "main.js")
 	if err != nil {
 		return nil, err
 	}
@@ -470,6 +521,16 @@ func (m *Manager) start(p *Plugin) (*instance, error) {
 		h := sha256.Sum256([]byte(p.ID + "\x00" + s))
 		return hex.EncodeToString(h[:])
 	})
+	api.Set("asset", func(name string) string {
+		if strings.ContainsAny(name, `/\`) {
+			fail("give only the name of a file in assets")
+		}
+		b, err := fs.ReadFile(p.FS, "assets/"+name)
+		if err != nil {
+			fail("there is no file %q in assets", name)
+		}
+		return string(b)
+	})
 	api.Set("page", func(c goja.FunctionCall) goja.Value {
 		pg := Page{Path: "/" + strings.Trim(c.Argument(0).String(), "/"), Title: p.Name}
 		if o, ok := c.Argument(1).Export().(map[string]any); ok {
@@ -523,6 +584,18 @@ func (m *Manager) start(p *Plugin) (*instance, error) {
 		return goja.Undefined()
 	})
 	api.Set("search", search)
+
+	share := vm.NewObject()
+	share.Set("provide", func(c goja.FunctionCall) goja.Value {
+		need("share")
+		in.share = fnArg(c.Argument(0))
+		return goja.Undefined()
+	})
+	share.Set("others", func(c goja.FunctionCall) goja.Value {
+		need("share")
+		return in.js(m.host.PluginShared(p.ID))
+	})
+	api.Set("share", share)
 
 	if p.Can("storage") {
 		if b, err := os.ReadFile(in.dataFile); err == nil {

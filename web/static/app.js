@@ -14,6 +14,19 @@
   if (css && /(^|; )view=/.test(doc.cookie) && eink !== /eink\.css/.test(css.href)) {
     css.href = "/static/" + (eink ? "eink" : "style") + ".css?v=" + css.getAttribute("data-v");
   }
+  // Light or dark, without reloading the page. This also works out of range.
+  var root = doc.documentElement, picked = /(?:^|; )theme=(light|dark)/.exec(doc.cookie), themer = $("[data-theme-form]");
+  if (picked) root.setAttribute("data-theme", picked[1]);
+  if (themer) themer.onclick = function (ev) {
+    var b = ev.target;
+    while (b && b !== themer && b.nodeName.toLowerCase() !== "button") b = b.parentNode;
+    if (!b || b === themer) return;
+    ev.preventDefault();
+    root.setAttribute("data-theme", b.value);
+    doc.cookie = "theme=" + b.value + "; path=/; max-age=157680000; samesite=lax";
+    var other = themer.querySelector(b.value === "dark" ? ".to-light" : ".to-dark");
+    if (other) other.focus();
+  };
 
   // Whole-screen page turns avoid the smearing that scrolling causes on e-ink.
   var pager = $("[data-pager]");
@@ -130,7 +143,7 @@
     f.addEventListener("submit", function (ev) {
       ev.preventDefault();
       var g = function (n) { var e = f.elements[n]; return e ? e.value : ""; };
-      var p = { kind: f.getAttribute("data-outbox"), title: g("title"), body: g("body"), author: g("author"), category: g("category"), replaces: g("replaces"), parent: f.getAttribute("data-parent") || "" };
+      var p = { kind: f.getAttribute("data-outbox"), title: g("title"), body: g("body"), author: g("author"), category: g("category"), replaces: g("replaces"), parent: f.getAttribute("data-parent") || "", lat: g("lat"), lon: g("lon"), days: g("days") };
       var out = f.querySelector("[data-outbox-status]"), btn = f.querySelector("button");
       var pick = f.querySelector("[type=file]"), files = pick ? pick.files : [], full = !!f.querySelector("[name=quality][value=full]:checked");
       p.images = [];
@@ -199,6 +212,7 @@
     if (!r.ok) throw 0;
     flush();
     autoSync();
+    return r.json().then(function (a) { handIn(a.key); });
   }).catch(function () {
     if (doc.querySelector("[data-packs]") && location.pathname !== "/offline") {
       note("The outpost is out of range, and that page is not saved on this device. Here is what is.");
@@ -221,47 +235,120 @@
     return fetch(url, { credentials: "omit", cache: "no-cache" }).then(function (r) {
       if (!r.ok) throw new Error(url);
       return r.clone().text().then(function (html) {
-        var d = new DOMParser().parseFromString(html, "text/html"), imgs = [];
-        Array.prototype.forEach.call(d.querySelectorAll("img[src]"), function (i) {
-          var u = new URL(i.getAttribute("src"), location.origin);
-          if (u.origin === location.origin) imgs.push(u.pathname + u.search);
+        var d = new DOMParser().parseFromString(html, "text/html"), more = [], h = d.querySelector("h1");
+        Array.prototype.forEach.call(d.querySelectorAll("img[src],script[src],link[rel=stylesheet]"), function (i) {
+          var u = new URL(i.getAttribute("src") || i.getAttribute("href"), location.origin);
+          if (u.origin === location.origin && (u.pathname.indexOf("/static/") || i.hasAttribute("data-brand"))) more.push(u.pathname + u.search);
         });
-        var brand = d.querySelector("link[data-brand]");
-        if (brand) imgs.push(brand.getAttribute("href"));
         return cache.put(url, r).then(function () {
-          return Promise.all(imgs.map(function (u) { return cache.add(u).catch(function () {}); }));
-        }).then(function () {
-          var h = d.querySelector("h1"), idx = load("saved", {});
-          idx[url] = h ? h.textContent : url; keep("saved", idx);
+          return Promise.all(more.map(function (u) {
+            // Pictures never change under the same address, so one copy will do.
+            return cache.match(u).then(function (hit) { return hit && u.indexOf("/images/") === 0 ? hit : cache.add(u).then(function () { return cache.match(u); }); })
+              .then(function (x) { return x ? x.clone().blob() : null; }).then(function (b) { return b ? b.size : 0; }).catch(function () { return 0; });
+          }));
+        }).then(function (sizes) {
+          return { title: h ? h.textContent : url, bytes: sizes.reduce(function (a, b) { return a + b; }, html.length), more: more };
         });
       });
     });
   }
-  function drop(cache, url) { var i = load("saved", {}); delete i[url]; keep("saved", i); return cache.delete(url); }
 
-  function sync(chosen, report) {
-    return worker.then(function () { return Promise.all([caches.open("saved"), fetch("/api/v1/packs").then(function (r) { return r.json(); })]); }).then(function (x) {
-      var cache = x[0], had = load("packurls", {}), now = {}, todo = [], done = 0, failed = 0;
-      x[1].packs.forEach(function (p) {
-        if (chosen.indexOf(p.id) >= 0) { now[p.id] = p.urls; todo = todo.concat(p.urls); }
-      });
-      // Pages the operator has removed, or that are no longer wanted.
-      var gone = [];
-      Object.keys(had).forEach(function (k) { had[k].forEach(function (u) { if (todo.indexOf(u) < 0) gone.push(u); }); });
-      function next() {
-        if (!todo.length) return Promise.resolve();
-        var u = todo.shift();
-        return savePage(cache, u).catch(function () { failed++; }).then(function () { done++; report("Saved " + done + " of " + (done + todo.length)); return next(); });
-      }
-      return Promise.all(gone.map(function (u) { return drop(cache, u); })).then(next).then(function () {
-        keep("packurls", now); keep("synced", Date.now());
-        report(failed ? done - failed + " pages saved, " + failed + " could not be saved. Try again in better range." : "Up to date. " + done + " pages saved.");
+  // "saved" lists every page kept here. "by" is the collection that asked for
+  // it, or empty for pages someone saved by hand, which are never cleared out.
+  function savedList() {
+    var l = load("saved", {});
+    Object.keys(l).forEach(function (u) { if (typeof l[u] === "string") l[u] = { title: l[u] }; }); // from version 0.1
+    return l;
+  }
+  function drop(cache, url) {
+    var i = savedList(), more = (i[url] || {}).more || []; delete i[url]; keep("saved", i);
+    var used = {}; Object.keys(i).forEach(function (u) { (i[u].more || []).forEach(function (m) { used[m] = 1; }); });
+    return Promise.all([cache["delete"](url)].concat(more.filter(function (m) { return !used[m]; }).map(function (m) { return cache["delete"](m); })));
+  }
+
+  // What to keep, by the rules set on the Offline page.
+  function wanted(packs, rules) {
+    var now = Date.now() / 1000, out = {};
+    packs.forEach(function (p) {
+      var days = rules.packs[p.id];
+      if (days === undefined) return;
+      (p.pages || p.urls.map(function (u) { return { url: u }; })).forEach(function (x) {
+        var safe = (x.keep && rules.official) || (x.category && rules.categories.indexOf(x.category) >= 0) || !x.time;
+        if (!days || safe || now - x.time < days * 86400) out[x.url] = { version: x.version, time: x.time || 0, safe: !!safe, by: p.id };
       });
     });
+    return out;
+  }
+  function rulesNow() {
+    var r = load("rules", null);
+    if (!r) { r = { packs: {}, categories: [], official: true, limit: 0 }; load("packs", []).forEach(function (p) { r.packs[p] = 0; }); }
+    return r;
+  }
+  var syncing = null;
+  function sync(report) {
+    if (syncing) return syncing;
+    var rules = rulesNow();
+    syncing = worker.then(function () { return Promise.all([caches.open("saved"), fetch("/api/v1/packs", { cache: "no-store" }).then(function (r) { if (!r.ok) throw 0; return r.json(); })]); }).then(function (x) {
+      var cache = x[0], want = wanted(x[1].packs, rules), had = savedList(), fresh = load("layout", "") !== x[1].layout;
+      var gone = Object.keys(had).filter(function (u) { return had[u].by && !want[u]; });
+      var todo = Object.keys(want).filter(function (u) { return fresh || !had[u] || !want[u].version || want[u].version !== had[u].version; });
+      // Newest first, so a visit cut short still brings what matters.
+      todo.sort(function (a, b) { return (want[b].safe - want[a].safe) || want[b].time - want[a].time; });
+      var total = todo.length, done = 0, failed = 0;
+      // Pages without a version are fetched to be safe, but are not news.
+      var news = todo.filter(function (u) { return fresh || !had[u] || want[u].version; }).length;
+      function next() {
+        var u = todo.shift();
+        if (!u) return Promise.resolve();
+        return savePage(cache, u).then(function (s) {
+          var l = savedList(), w = want[u];
+          if (had[u] && !had[u].by) w.by = "";
+          l[u] = { title: s.title, bytes: s.bytes, more: s.more, version: w.version, time: w.time, safe: w.safe, by: w.by }; keep("saved", l);
+        }).catch(function () { failed++; }).then(function () { done++; report("Saved " + done + " of " + total); return next(); });
+      }
+      return gone.reduce(function (p, u) { return p.then(function () { return drop(cache, u); }); }, Promise.resolve()).then(function () {
+        return Promise.all([next(), next(), next(), next()]);
+      }).then(function () {
+        // Over the limit, the oldest pages go first. Exceptions stay.
+        var l = savedList(), sum = 0, cut = 0, urls = Object.keys(l);
+        urls.forEach(function (u) { sum += l[u].bytes || 0; });
+        if (!rules.limit || sum <= rules.limit * 1e6) return 0;
+        urls = urls.filter(function (u) { return l[u].by && !l[u].safe; }).sort(function (a, b) { return l[a].time - l[b].time; });
+        return urls.reduce(function (p, u) {
+          return p.then(function () { if (sum <= rules.limit * 1e6) return; sum -= l[u].bytes || 0; cut++; return drop(cache, u); });
+        }, Promise.resolve()).then(function () { return cut; });
+      }).then(function (cut) {
+        // These keep the app usable out of range, whatever the rules say.
+        ["/offline", "/carry", "/maps"].forEach(function (u) { savePage(cache, u).catch(function () {}); });
+        if (!failed) keep("layout", x[1].layout);
+        keep("synced", Date.now());
+        report(failed ? total - failed + " pages saved, " + failed + " could not be saved. Try again in better range."
+          : "Up to date. " + (news ? news + (news === 1 ? " page was" : " pages were") + " new or changed" : "Nothing had changed") + (gone.length + cut ? ", " + (gone.length + cut) + " cleared out" : "") + ".");
+      });
+    });
+    var end = function () { syncing = null; };
+    syncing.then(end, end);
+    return syncing;
   }
   function autoSync() {
-    var c = load("packs", []);
-    if (can && c.length && Date.now() - load("synced", 0) > 10 * 60 * 1000) sync(c, function () {}).catch(function () {});
+    if (can && Object.keys(rulesNow().packs).length && Date.now() - load("synced", 0) > 2 * 60 * 1000) sync(function () {}).catch(function () {});
+  }
+
+  // Parcels brought back from other outposts are handed in without asking.
+  function handIn(key) {
+    if (!can) return;
+    var held = load("carrying", []).filter(function (p) { return p.key && p.key !== key; });
+    held.reduce(function (done, p) {
+      return done.then(function () { return caches.match("/carry/held/" + p.id); }).then(function (r) { return r ? r.blob() : null; }).then(function (b) {
+        if (b) return fetch("/api/v1/parcels?runner=" + encodeURIComponent(load("field.author", "")), { method: "POST", body: b }).then(function (r) { return r.status === 429 || r.status >= 500 ? null : r.json(); });
+        return {};
+      }).then(function (a) {
+        if (!a) return;
+        keep("carrying", load("carrying", []).filter(function (x) { return x.id !== p.id; }));
+        note(a.error ? "The parcel from " + p.name + " was refused: " + a.error + "." : "Handed in your parcel from " + p.name + ". " + (a.held ? "It is waiting for the operator." : (a.added || 0) + " new, " + (a.updated || 0) + " updated."));
+        return caches.open("carry").then(function (c) { return c["delete"]("/carry/held/" + p.id); });
+      });
+    }, Promise.resolve()).catch(function () {});
   }
 
   var btn = $("[data-save]");
@@ -269,8 +356,11 @@
     btn.hidden = false;
     btn.onclick = function () {
       status("[data-save-status]", "Saving…");
-      worker.then(function () { return caches.open("saved"); }).then(function (c) { return savePage(c, location.pathname + location.search); })
-        .then(function () { status("[data-save-status]", "Saved. Find it under Take it with you."); })
+      worker.then(function () { return caches.open("saved"); }).then(function (c) {
+          var u = location.pathname + location.search;
+          return savePage(c, u).then(function (s) { var l = savedList(); l[u] = { title: s.title, bytes: s.bytes, more: s.more, by: "" }; keep("saved", l); });
+        })
+        .then(function () { status("[data-save-status]", "Saved. Find it under Offline."); })
         .catch(function () { status("[data-save-status]", "Could not save. The outpost may be out of range, or this browser may not allow it. Use a download instead."); });
     };
   }
@@ -278,33 +368,52 @@
   var app = $("[data-app]");
   if (app) {
     app.hidden = false;
+    var el = function (tag, text, props) { var e = doc.createElement(tag); if (text) e.textContent = text; for (var k in props || {}) e[k] = props[k]; return e; };
+    var size = function (n) { return n < 1e6 ? Math.max(1, Math.round(n / 1000)) + " KB" : (n / 1e6).toFixed(1) + " MB"; };
     var list = function () {
-      var ul = $("[data-saved]"), idx = load("saved", {}), urls = Object.keys(idx);
-      ul.textContent = urls.length ? "" : "Nothing saved yet.";
+      var ul = $("[data-saved]"), idx = savedList(), urls = Object.keys(idx), sum = 0, when = load("synced", 0);
+      ul.textContent = "";
       urls.forEach(function (u) {
-        var li = doc.createElement("li"), a = doc.createElement("a"), b = doc.createElement("button");
-        li.className = "item"; a.href = u; a.textContent = idx[u]; b.textContent = "Delete"; b.type = "button";
-        b.setAttribute("aria-label", "Delete " + idx[u]);
+        var li = el("li", "", { className: "item" }), b = el("button", "Delete", { type: "button" });
+        sum += idx[u].bytes || 0;
+        li.appendChild(el("a", idx[u].title, { href: u }));
+        if (!idx[u].by) { li.appendChild(doc.createTextNode(" ")); li.appendChild(el("span", "Always kept", { className: "tag outpost" })); }
+        b.setAttribute("aria-label", "Delete " + idx[u].title);
         b.onclick = function () { caches.open("saved").then(function (c) { return drop(c, u); }).then(list); };
-        li.appendChild(a); li.appendChild(doc.createTextNode(" ")); li.appendChild(b); ul.appendChild(li);
+        li.appendChild(doc.createTextNode(" ")); li.appendChild(b); ul.appendChild(li);
       });
+      status("[data-saved-total]", urls.length ? urls.length + (urls.length === 1 ? " page, " : " pages, ") + size(sum) + (when ? ". Last synced " + new Date(when).toLocaleString() + "." : ".") : "Nothing saved yet.");
     };
     list();
+    var rules = rulesNow(), box = $("[data-rules]");
+    var store = function () {
+      rules.packs = {}; rules.categories = [];
+      each("[data-packs] [type=checkbox]", function (i) { if (i.checked) rules.packs[i.value] = Number(i.parentNode.parentNode.querySelector("select").value); });
+      each("[data-rules] [name=category]", function (i) { if (i.checked) rules.categories.push(i.value); });
+      rules.official = box.querySelector("[name=official]").checked;
+      rules.limit = Math.max(0, Number(box.querySelector("[name=limit]").value) || 0);
+      keep("rules", rules);
+    };
+    each("[data-rules] [name=category]", function (i) { i.checked = rules.categories.indexOf(i.value) >= 0; });
+    box.querySelector("[name=official]").checked = rules.official;
+    if (rules.limit) box.querySelector("[name=limit]").value = rules.limit;
     fetch("/api/v1/packs").then(function (r) { return r.json(); }).then(function (d) {
-      var c = load("packs", []);
       d.packs.forEach(function (p) {
-        var l = doc.createElement("label"), i = doc.createElement("input");
-        l.className = "radio"; i.type = "checkbox"; i.value = p.id; i.checked = c.indexOf(p.id) >= 0;
-        l.appendChild(i); l.appendChild(doc.createTextNode(" " + p.title + " (" + p.urls.length + (p.urls.length === 1 ? " page, " : " pages, ") + Math.max(1, Math.round(p.bytes / 1000)) + " KB plus pictures)"));
-        $("[data-packs]").appendChild(l);
+        var row = el("div", "", { className: "packrow" }), l = el("label", "", { className: "radio" }), age = el("select");
+        l.appendChild(el("input", "", { type: "checkbox", value: p.id, checked: rules.packs[p.id] !== undefined }));
+        l.appendChild(el("span", p.title + " (" + p.urls.length + (p.urls.length === 1 ? " page, " : " pages, ") + size(p.bytes) + " plus pictures)"));
+        age.setAttribute("aria-label", "How long to keep " + p.title);
+        [[0, "Keep all of it"], [7, "Keep 1 week"], [30, "Keep 1 month"], [90, "Keep 3 months"], [365, "Keep 1 year"]].forEach(function (o) { age.appendChild(el("option", o[1], { value: o[0], selected: rules.packs[p.id] === o[0] })); });
+        age.hidden = !p.pages.some(function (x) { return x.time; });
+        row.appendChild(l); row.appendChild(age); $("[data-packs]").appendChild(row);
       });
-    }).catch(function () { $("[data-packs]").textContent = "The outpost is out of range, so nothing can be updated now."; });
+      box.addEventListener("change", store);
+    }).catch(function () { $("[data-packs]").textContent = "The outpost is out of range, so nothing can be changed or synced now."; $("[data-sync]").disabled = true; });
     $("[data-sync]").onclick = function () {
-      var c = []; each("[data-packs] input", function (i) { if (i.checked) c.push(i.value); });
-      keep("packs", c);
+      store();
       if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
-      sync(c, function (t) { status("[data-sync-status]", t); }).then(list)
-        .catch(function () { status("[data-sync-status]", "Could not save. The outpost may be out of range, or this browser may not allow it. The downloads above still work."); });
+      sync(function (t) { status("[data-sync-status]", t); }).then(list)
+        .catch(function () { status("[data-sync-status]", "Could not sync. The outpost may be out of range, or this browser may not allow it. The downloads still work."); });
     };
   }
 })();

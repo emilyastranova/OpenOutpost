@@ -18,7 +18,12 @@ Errors have a matching HTTP status and look like `{"error": "add a title"}`.
 | `GET pages` | Community pages |
 | `GET keys` | PGP public keys, and whether the operator has confirmed them |
 | `GET changes?since=CURSOR` | What is new. See below. |
-| `GET packs` | Sets of page addresses for offline copies |
+| `GET packs` | Sets of page addresses for offline copies. In `pages`, each address has a `version` that changes with the page, and `time`, `category` and `keep` for deciding what to store. |
+| `GET bulletins` | Official notices, from here and from trusted outposts |
+| `GET places` | Places on the map, as GeoJSON |
+| `GET apps` | Installers on the app shelf |
+| `GET outposts` | This outpost's `key` and `code`, and the others it knows |
+| `GET parcel` | A [parcel](#parcels) |
 
 Files are at `/files/PATH`, and support range requests for resuming and seeking.
 
@@ -65,13 +70,15 @@ curl http://OUTPOST:8080/api/v1/posts -H 'Content-Type: application/json' \
 
 | Field | |
 | --- | --- |
-| `kind` | `post` (default), `reply` or `page` |
+| `kind` | `post` (default), `reply`, `page` or `place` |
 | `title` | Needed for posts and pages, up to 140 characters |
 | `body` | Markdown, or a clearsigned PGP message. For signed posts and pages, the first signed line is the title. |
 | `author` | Optional |
-| `category` | Posts: `news`, `notice`, `need`, `offer` or `note` |
+| `category` | Posts: `news`, `notice`, `need`, `offer` or `note`. Places: `water`, `food`, `health`, `shelter`, `power`, `radio`, `meeting`, `outpost`, `hazard`, `closed` or `other`. |
+| `lat`, `lon` | Places: the position in degrees |
+| `days` | Places: how long to show it, if not for good |
 | `parent` | Replies: the post's ID |
-| `replaces` | Pages: the ID of the page being edited |
+| `replaces` | Pages and places: the ID of the one being changed |
 | `images` | Up to 6 pictures, as `[{"id": "...", "caption": "..."}]` |
 
 The answer is the new item, with status 201. If the status is 429, wait and try again.
@@ -85,3 +92,14 @@ curl http://OUTPOST:8080/api/v1/images -H 'Content-Type: image/jpeg' --data-bina
 JPEG, PNG and GIF work, up to 40 MB. The outpost keeps a copy of at most 1600 pixels. Add `?quality=full` to keep the original as well, for maps and documents. Pictures that are not used in a post within a day are deleted.
 
 Before signing, register a key with `POST keys` and `{"public_key": "-----BEGIN PGP..."}`.
+
+## Maps
+
+Maps are `.pmtiles` files in the library, and can be fetched whole from `/files/PATH`. Single tiles are at `/maps/tiles/VERSION/Z/X/Y/PATH`, as gzipped Mapbox vector tiles in the [Protomaps layout](https://docs.protomaps.com/basemaps/layers). `VERSION` can be any word and only serves to refresh caches. Places are also at `/maps/places.gpx`.
+
+## Parcels
+
+An app can carry news between outposts. [CARRYING.md](CARRYING.md) describes the format.
+
+- `GET parcel` packs one. Add `for=KEY` for an outpost listed in `outposts`, to leave out what it already has, and `pictures=1` for pictures.
+- `POST parcels?runner=NAME` delivers one, with the file as the body. The answer counts what was `added`, `updated`, `withdrawn`, `known`, `refused` and `waiting`. `trust` says whether the operator trusts the sender, and `held` is true if the parcel waits for the operator.

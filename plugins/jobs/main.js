@@ -38,8 +38,16 @@ outpost.page("/", { title: "Jobs", nav: true, offline: true }, function (req) {
     var some = list.filter(function (j) { return j.kind === k[0]; });
     html += "<h2>" + k[1] + "</h2>" + (some.length ? '<ul class="list">' + some.map(function (j) { return show(j, req.download); }).join("") + "</ul>" : "<p>Nothing listed" + (q ? " for that search" : "") + ".</p>");
   });
+  var far = outpost.share.others().filter(function (o) { return o.data.ends > Date.now() && (!q || matches(o.data, q)); });
+  if (far.length) html += '<h2>At other outposts</h2><ul class="list">' + far.slice(0, 200).map(function (o) { return away(o.data, o); }).join("") + "</ul>";
   return html;
 });
+function away(j, o) {
+  return '<li class="item"><strong>' + e(j.title) + "</strong>, " + (j.kind === "work" ? "looking for work" : "help wanted") + outpost.markdown(j.details || "") + "<p>" + [j.pay, j.place, j.contact].filter(Boolean).map(e).join("<br>") + "</p>" +
+    '<p class="meta">From ' + e(o.from) + (o.trusted ? "" : ", not confirmed by the operator") + ", until " + day(j.ends) + "</p></li>";
+}
+function plain(j) { var o = {}; Object.keys(j).forEach(function (k) { if (k !== "code" && k !== "sample") o[k] = j[k]; }); return o; }
+outpost.share.provide(function () { return load().filter(function (j) { return open(j) && !j.sample; }).map(function (j) { return { id: j.id, time: j.time, data: plain(j) }; }); });
 
 function input(label, name, v, hint) {
   return "<label>" + label + (hint ? ' <span class="hint">' + hint + "</span>" : "") + '<input name="' + name + '" maxlength="' + FIELDS[name] + '" value="' + e(v[name] || "") + '"' + (name === "title" || name === "contact" ? " required" : "") + "></label>";

@@ -15,7 +15,7 @@ For anything that affects someone's health or safety, prefer a backup from a sou
 
 ## Take a copy
 
-Open [Take it with you](/offline) to download pages, or to keep them in your browser. Do this while you are in range. Files with pictures are larger, so choose text only if space is short.
+Open [Offline](/offline) to download pages, or to keep them in your browser. Do this while you are in range. Files with pictures are larger, so choose text only if space is short.
 
 ## Add what you know
 

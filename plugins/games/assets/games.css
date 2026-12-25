@@ -1,0 +1,13 @@
+.game-tabs{display:flex;flex-wrap:wrap;gap:.5rem;margin:1rem 0}.game-tabs button[aria-pressed=true]{outline:3px solid currentColor;outline-offset:-3px}
+.g-row{display:flex;gap:.35rem;margin-bottom:.35rem}.g-cell{width:3.1rem;height:3.1rem;border:2px solid #8a8a8a;border-radius:.3rem;font:700 1.6rem/2.9rem system-ui,sans-serif;text-align:center;text-transform:uppercase}
+.g-2{background:#2c6b3f;border-color:#2c6b3f;color:#fff}.g-1{background:#8a5a00;border:3px dashed #fff;color:#fff}.g-0{background:#5b6063;border-color:#5b6063;color:#fff}
+.g-keys{max-width:34rem;margin-top:1rem}.g-keys div{display:flex;gap:.25rem;justify-content:center;margin-bottom:.3rem}.g-keys button{flex:1;min-width:0;padding:.75rem 0;text-transform:uppercase}
+.g-board{border-collapse:collapse;width:auto;margin:1rem 0;touch-action:manipulation}.g-board td{border:1px solid #777;padding:0;width:2.3rem;height:2.3rem;text-align:center;position:relative}
+.g-board input,.g-board button{width:100%;height:100%;min-height:0;border:0;border-radius:0;padding:0;margin:0;background:transparent;color:inherit;font:600 1.15rem system-ui,sans-serif;text-align:center;text-transform:uppercase;display:block}
+.g-board td.wall{border:0;background:transparent}.g-board td.on{background:#ffe9a8;color:#111}.g-board td.wrong{background:#f3c1b8;color:#111}.g-board td small{position:absolute;left:2px;top:0;font-size:.6rem;pointer-events:none}
+.g-sudoku td:nth-child(3n){border-right:3px solid currentColor}.g-sudoku tr:nth-child(3n) td{border-bottom:3px solid currentColor}.g-sudoku{border:3px solid currentColor}.g-sudoku td.given{font-weight:800;background:#8883}
+.g-mines td{width:2.1rem;height:2.1rem}.g-mines td.shut{background:#8886}.g-big td{width:5rem;height:5rem;border-width:3px}.g-big button{font-size:2.6rem}.g-four td{width:2.9rem;height:2.9rem}.g-four td.last{outline:3px solid currentColor;outline-offset:-3px}
+.g-clues{display:grid;grid-template-columns:repeat(auto-fit,minmax(15rem,1fr));gap:0 2rem}.g-clues li button{all:unset;cursor:pointer}.g-clues li button:focus-visible{outline:2px solid currentColor}
+@media(max-width:30rem){.g-board{width:100%;table-layout:fixed}.g-board td{width:auto;height:auto;aspect-ratio:1}.g-board input,.g-board button{font-size:1rem}.g-big button{font-size:2.4rem}}
+@media print{.game-tabs,.g-keys,button{display:none}}
+.g-keys button:first-child{font-size:.95em}.g-keys div:last-child button:first-child,.g-keys div:last-child button:last-child{flex:1.7;font-size:.8em}

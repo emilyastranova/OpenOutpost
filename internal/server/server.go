@@ -28,6 +28,7 @@ import (
 	"openoutpost/internal/library"
 	"openoutpost/internal/plugins"
 	"openoutpost/internal/store"
+	bundled "openoutpost/plugins"
 	"openoutpost/web"
 )
 
@@ -39,6 +40,7 @@ type Options struct {
 	Version    string
 	HTTPSPort  string // "" when HTTPS is off
 	Idle       bool   // do not continue downloads
+	Restart    func() // starts the program again after an update, or nil
 }
 
 // Config is saved as config.json in the data folder.
@@ -62,6 +64,10 @@ type Server struct {
 	assetHash string
 	limit     limiter
 	idx       *indexes
+	net       *network
+	tiles     openMaps
+	cut       mapCut
+	shelf     appQueue
 	deeps     deepSearches
 	down      *content.Manager
 	packing   sync.Mutex // large downloads are put together one at a time
@@ -94,13 +100,21 @@ func New(opt Options) (*Server, error) {
 	if s.db.Skipped > 0 {
 		log.Printf("community log: skipped %d damaged line(s)", s.db.Skipped)
 	}
+	if s.net, err = openNetwork(opt.DataDir); err != nil {
+		return nil, err
+	}
+	s.db.Blocked = func(key string) bool { return s.net.get(key).Trust == blocked }
 	if s.lib, err = library.Open(opt.LibraryDir, filepath.Join(opt.DataDir, "verified.json")); err != nil {
 		return nil, err
 	}
 	if err := s.loadAssets(); err != nil {
 		return nil, err
 	}
-	s.plug = plugins.New(opt.PluginDirs, filepath.Join(opt.DataDir, "plugin-data"), s)
+	var dirs []fs.FS
+	for _, d := range opt.PluginDirs {
+		dirs = append(dirs, os.DirFS(d))
+	}
+	s.plug = plugins.New(append(dirs, bundled.FS), filepath.Join(opt.DataDir, "plugin-data"), s)
 	s.plug.Load(s.config().Plugins)
 	s.idx = newIndexes(filepath.Join(opt.DataDir, "index"))
 	s.down = content.NewManager(content.Kiwix(), s.lib, opt.LibraryDir, filepath.Join(opt.DataDir, "downloads.json"))
@@ -296,7 +310,9 @@ type view struct {
 	Site, Title, Section string
 	Here                 string // current address, for returning after a form
 	Eink, Operator       bool
+	Theme                string // "light", "dark" or "" to follow the device
 	Nav                  []plugins.NavLink
+	HasMap, HasApps      bool
 	V                    string
 	Rendered             int64
 	Brand                Branding
@@ -309,7 +325,7 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, page
 	v := view{
 		Brand: c.Branding, BrandV: c.Branding.version(),
 		Site: c.Name, Title: title, Section: section, Here: r.URL.RequestURI(),
-		Eink: wantsEink(r), Operator: s.isOperator(r), Nav: s.plug.Nav(), V: s.assetHash,
+		Eink: wantsEink(r), Theme: theme(r), Operator: s.isOperator(r), Nav: s.plug.Nav(), HasMap: s.hasMap(), HasApps: s.hasKind("app"), V: s.assetHash,
 		Rendered: time.Now().Unix(), Data: data,
 	}
 	if r.Method != http.MethodGet {
@@ -367,13 +383,26 @@ func wantsEink(r *http.Request) bool {
 	return false
 }
 
-func (s *Server) setView(w http.ResponseWriter, r *http.Request) {
-	v := "standard"
-	if r.FormValue("view") == "eink" {
-		v = "eink"
+func theme(r *http.Request) string {
+	if c, err := r.Cookie("theme"); err == nil && (c.Value == "light" || c.Value == "dark") {
+		return c.Value
 	}
-	// Scripts read this cookie to restyle saved pages, so it is not HttpOnly.
-	http.SetCookie(w, &http.Cookie{Name: "view", Value: v, Path: "/", MaxAge: 5 * 365 * 24 * 3600, SameSite: http.SameSiteLaxMode})
+	return ""
+}
+
+func (s *Server) setView(w http.ResponseWriter, r *http.Request) {
+	// Scripts read these cookies to restyle saved pages, so they are not HttpOnly.
+	keep := func(name, v string) {
+		http.SetCookie(w, &http.Cookie{Name: name, Value: v, Path: "/", MaxAge: 5 * 365 * 24 * 3600, SameSite: http.SameSiteLaxMode})
+	}
+	switch v := r.FormValue("theme"); {
+	case v == "light" || v == "dark":
+		keep("theme", v)
+	case r.FormValue("view") == "eink":
+		keep("view", "eink")
+	default:
+		keep("view", "standard")
+	}
 	back(w, r)
 }
 
@@ -431,6 +460,7 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("GET /library/{path...}", s.libraryDoc)
 	m.HandleFunc("GET /files/{path...}", s.libraryFile)
 	m.HandleFunc("GET /read/{zim}/{$}", s.readMain)
+	m.HandleFunc("GET /browse/{zim}", s.browse)
 	m.HandleFunc("GET /read/{zim}/{ns}/{path...}", s.readArticle)
 	m.HandleFunc("GET /zim/{zim}/{ns}/{path...}", s.rawArticle)
 	m.HandleFunc("GET /archive/{name}", s.archiveFile)
@@ -446,6 +476,31 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("GET /signed/{id}", s.signedOriginal)
 	m.HandleFunc("GET /keys", s.keys)
 	m.HandleFunc("POST /keys", s.keyAdd)
+
+	m.HandleFunc("GET /maps", s.mapsPage)
+	m.HandleFunc("GET /maps/tiles/{version}/{z}/{x}/{y}/{path...}", s.mapTile)
+	m.HandleFunc("GET /maps/pack/{path...}", s.mapPack)
+	m.HandleFunc("POST /maps/places", s.placeSave)
+	m.HandleFunc("GET /maps/place/{id}", s.placePage)
+	m.HandleFunc("GET /maps/places.gpx", s.placesGPX)
+	m.HandleFunc("GET /maps/places.geojson", s.placesGeoJSON)
+	m.HandleFunc("POST /operator/places", s.requireOperator(s.placesImport))
+	m.HandleFunc("POST /operator/content/map", s.requireOperator(s.contentMap))
+
+	m.HandleFunc("GET /apps", s.appsPage)
+	m.HandleFunc("GET /operator/apps", s.requireOperator(s.appsOperator))
+	m.HandleFunc("POST /operator/apps", s.requireOperator(s.appsFetch))
+	m.HandleFunc("POST /operator/apps/upload", s.requireOperator(s.appsUpload))
+	m.HandleFunc("POST /operator/apps/remove", s.requireOperator(s.appsRemove))
+
+	m.HandleFunc("GET /bulletins", s.bulletinsPage)
+	m.HandleFunc("POST /bulletins", s.requireOperator(s.bulletinSave))
+	m.HandleFunc("GET /carry", s.carryPage)
+	m.HandleFunc("POST /carry", s.carryDrop)
+	m.HandleFunc("GET /carry/parcel", s.carryParcel)
+	m.HandleFunc("GET /carry/receive", s.carryReceive)
+	m.HandleFunc("GET /operator/outposts", s.requireOperator(s.outpostsPage))
+	m.HandleFunc("POST /operator/outposts", s.requireOperator(s.outpostsSave))
 
 	m.HandleFunc("GET /offline", s.offline)
 	m.HandleFunc("GET /export", s.export)
@@ -486,7 +541,11 @@ func (s *Server) Handler() http.Handler {
 				// Photos can take a while over a weak signal.
 				http.NewResponseController(w).SetReadDeadline(time.Now().Add(10 * time.Minute))
 			}
-			r.Body = http.MaxBytesReader(w, r.Body, limit)
+			if isParcel(r) {
+				r.Body = steady{r.Body, http.NewResponseController(w)}
+			} else {
+				r.Body = http.MaxBytesReader(w, r.Body, limit)
+			}
 		}
 		inner.ServeHTTP(w, r)
 	})

@@ -98,6 +98,14 @@ func (s *Server) AddDemo() error {
 		{26 * h, store.Record{Kind: "post", Category: "news", Author: "Radio club", Title: "New repeater is up on Ridge Road", Body: "Reports from Mill Lane and the south farms would help us most. We listen every evening at seven."}, []store.Record{{Author: "South farm", Body: "Loud and clear from the barn. A little noisy in the kitchen."}}, store.Endorse},
 		{5 * h, store.Record{Kind: "post", Category: "offer", Author: "Ines", Title: "Sewing and mending circle on Sundays", Body: "Town hall, two o'clock. Beginners are welcome. We have needles, but bring thread if you can."}, nil, ""},
 		{h, store.Record{Kind: "post", Category: "notice", Author: "OpenOutpost", Title: "This is sample content", Body: "Cedar Hollow does not exist. Its people, places and phone numbers were made up so you can try things out.\n\nTo take it all away, stop the outpost and run:\n\n    openoutpost demo remove"}, nil, store.Pin},
+		{3 * h, store.Record{Kind: store.Bulletin, Category: "notice", Author: demoName, Title: "Water will be off on Friday from 9 to 11", Body: "We are replacing the valve on Main Street. Fill a jug the evening before.", Expires: time.Now().Add(5 * d).Unix()}, nil, ""},
+		{6 * d, store.Record{Kind: store.Place, Category: "health", Author: "Town Hall", Title: "Cedar Hollow Clinic", Body: "Walk-in care, Monday to Saturday, 8:00 to 18:00.", Geo: &store.Geo{Lat: 38.5722, Lon: -109.5532}}, nil, store.Endorse},
+		{6 * d, store.Record{Kind: store.Place, Category: "water", Author: "Marisol", Title: "North well", Body: "Hand pump behind the school. Clean when last tested.", Geo: &store.Geo{Lat: 38.5786, Lon: -109.5478}}, nil, ""},
+		{5 * d, store.Record{Kind: store.Place, Category: "water", Author: "Marisol", Title: "Mill well", Body: "Busy in the mornings.", Geo: &store.Geo{Lat: 38.5668, Lon: -109.5571}}, nil, ""},
+		{5 * d, store.Record{Kind: store.Place, Category: "meeting", Author: "Town Hall", Title: "Meeting point: school field", Body: "Come here if you have to leave home and cannot reach anyone.", Geo: &store.Geo{Lat: 38.5801, Lon: -109.5462}}, nil, store.Endorse},
+		{4 * d, store.Record{Kind: store.Place, Category: "power", Author: "Theo", Title: "Phone charging at the library", Body: "Four outlets, whenever the sun is out.", Geo: &store.Geo{Lat: 38.5747, Lon: -109.5494}}, nil, ""},
+		{2 * d, store.Record{Kind: store.Place, Category: "closed", Author: "Bridge crew", Title: "Footbridge closed", Body: "Use the road bridge.", Geo: &store.Geo{Lat: 38.5699, Lon: -109.5497}, Expires: time.Now().Add(4 * d).Unix()}, nil, ""},
+		{2 * d, store.Record{Kind: store.Place, Category: "radio", Author: "Radio club", Title: "Ridge Road repeater", Body: "", Geo: &store.Geo{Lat: 38.5843, Lon: -109.5377}}, nil, ""},
 	} {
 		id, err := add(x.ago, x.r)
 		if err != nil {
@@ -151,11 +159,77 @@ func (s *Server) AddDemo() error {
 	}); err != nil {
 		return err
 	}
+	ms := func(ago time.Duration) int64 { return now.Add(-ago).UnixMilli() }
+	holder := func(id, name, kind, place, contact string, locked bool) map[string]any {
+		return map[string]any{"id": id, "name": name, "kind": kind, "place": place, "contact": contact, "locked": locked, "code": randomHex(32), "time": ms(9 * d), "sample": true}
+	}
+	if err := s.demoData("supplies", "holders", []map[string]any{
+		holder("sample-clinic", "Cedar Hollow Clinic", "Clinic", "12 Main Street", "555-0100", true),
+		holder("sample-hall", "Town Hall store", "Town store", "Basement, 1 Main Street", "555-0102", false),
+		holder("sample-feed", "Alder Feed and Seed", "Business", "Mill Lane", "555-0110", false),
+		holder("sample-dee", "Dee", "Household", "Blue house, Mill Lane", "555-0125", false),
+	}); err != nil {
+		return err
+	}
+	item := func(i int, name string, count float64, unit, cat, holder, terms string, low float64, days int, note string) map[string]any {
+		m := map[string]any{"id": fmt.Sprintf("sample-%02d", i), "name": name, "count": count, "unit": unit, "cat": cat, "holder": holder, "terms": terms, "low": low, "note": note, "time": ms(time.Duration(i) * 7 * h), "sample": true}
+		if days != 0 {
+			m["expires"] = now.Add(time.Duration(days) * d).UnixMilli()
+		}
+		return m
+	}
 	if err := s.demoData("supplies", "items", []map[string]any{
-		{"name": "AA batteries", "count": 48, "unit": "pieces", "sample": true},
-		{"name": "Blankets", "count": 35, "unit": "", "sample": true},
-		{"name": "Drinking water", "count": 220, "unit": "litres", "sample": true},
-		{"name": "Hand-crank radios", "count": 3, "unit": "", "sample": true},
+		item(1, "Drinking water", 220, "litres", "Water", "sample-hall", "emergency", 100, 0, "Blue barrels, on the left"),
+		item(2, "Water filters", 6, "", "Water", "sample-hall", "ask", 4, 0, ""),
+		item(3, "Rice", 85, "kg", "Food", "sample-feed", "trade", 20, 300, ""),
+		item(4, "Tinned beans", 140, "tins", "Food", "sample-hall", "free", 50, 700, ""),
+		item(5, "Bandages", 12, "", "Medical", "sample-clinic", "ask", 40, 0, "More on order"),
+		item(6, "Oral rehydration salts", 60, "packs", "Medical", "sample-clinic", "ask", 20, 20, ""),
+		item(7, "Blankets", 35, "", "Warmth and shelter", "sample-hall", "free", 10, 0, ""),
+		item(8, "Tarps", 9, "", "Warmth and shelter", "sample-dee", "ask", 0, 0, ""),
+		item(9, "AA batteries", 48, "", "Power and light", "sample-hall", "ask", 60, 0, ""),
+		item(10, "Hand-crank radios", 3, "", "Radio", "", "ask", 2, 0, "Lent out by the library"),
+		item(11, "Soap", 70, "bars", "Hygiene", "sample-hall", "free", 20, 0, ""),
+		item(12, "Firewood", 4, "cords", "Fuel", "sample-dee", "trade", 0, 0, "Seasoned oak"),
+	}); err != nil {
+		return err
+	}
+	part := func(need float64, unit, name string) map[string]any {
+		return map[string]any{"need": need, "unit": unit, "name": name}
+	}
+	if err := s.demoData("supplies", "kits", []map[string]any{
+		{"id": "sample-k1", "name": "Family of four, three days", "purpose": "For anyone who has to leave home in a hurry", "ready": 5, "holder": "sample-hall", "time": ms(4 * d), "sample": true,
+			"contents": []map[string]any{part(36, "litres", "Drinking water"), part(12, "tins", "Tinned beans"), part(3, "kg", "Rice"), part(4, "", "Blankets"), part(2, "bars", "Soap"), part(4, "", "AA batteries")}},
+		{"id": "sample-k2", "name": "First aid bag", "purpose": "One for each team that goes out", "ready": 0, "holder": "sample-clinic", "time": ms(3 * d), "sample": true,
+			"contents": []map[string]any{part(10, "", "Bandages"), part(4, "packs", "Oral rehydration salts"), part(1, "", "Scissors"), part(1, "bars", "Soap")}},
+	}); err != nil {
+		return err
+	}
+	ask := func(i int, item string, count float64, unit, when, who, place, contact, why string, pledges ...map[string]any) map[string]any {
+		if pledges == nil {
+			pledges = []map[string]any{}
+		}
+		return map[string]any{"id": fmt.Sprintf("sample-r%d", i), "code": randomHex(32), "item": item, "count": count, "unit": unit, "when": when, "who": who, "place": place, "contact": contact, "why": why,
+			"time": ms(time.Duration(i) * 9 * h), "ends": now.Add(20 * d).UnixMilli(), "pledges": pledges, "sample": true}
+	}
+	if err := s.demoData("supplies", "requests", []map[string]any{
+		ask(1, "Insulin cool bag", 1, "", "now", "Cedar Hollow Clinic", "12 Main Street", "555-0100", "Ours has split"),
+		ask(2, "Firewood", 2, "cords", "soon", "Cedar Hollow School", "North Road", "555-0102", "The boiler is out until spring", map[string]any{"who": "Dee", "contact": "555-0125", "count": 1, "time": ms(6 * h)}),
+		ask(3, "Children's boots", 6, "pairs", "whenever", "Marisol", "Near the school", "555-0120", "Any size"),
+	}); err != nil {
+		return err
+	}
+	deal := func(i int, kind, cat, title, details, price, swap, amount, place, contact, name, state string) map[string]any {
+		return map[string]any{"id": fmt.Sprintf("sample-%02d", i), "code": randomHex(32), "kind": kind, "cat": cat, "title": title, "details": details, "price": price, "swap": swap, "amount": amount, "place": place, "contact": contact, "name": name, "state": state,
+			"time": ms(time.Duration(i) * 11 * h), "ends": now.Add(25 * d).UnixMilli(), "sample": true}
+	}
+	if err := s.demoData("market", "listings", []map[string]any{
+		deal(1, "sell", "Transport", "Cargo bicycle with trailer", "Rebuilt last month. New brakes, old paint.", "240, or make an offer", "Chainsaw or a good axe", "", "Behind the bakery", "555-0111", "Okafor Bicycle Repair", "open"),
+		deal(2, "trade", "Food and plants", "Eggs, a dozen a week", "Six hens, more eggs than we can eat.", "", "Vegetables, flour or honey", "A dozen a week", "South farms", "555-0130", "Sam O.", "open"),
+		deal(3, "want", "Tools", "Chainsaw, working or not", "I can repair it.", "Up to 80, or firewood", "", "", "Mill Lane", "555-0125", "Dee", "open"),
+		deal(4, "free", "Children", "Cot and mattress", "Clean and sturdy. Bring someone to help carry.", "", "", "", "4 Main Street", "555-0112", "Ines", "held"),
+		deal(5, "lend", "Tools", "Post-hole digger", "Bring it back clean.", "", "", "Up to three days", "Ridge Road", "555-0113", "Lindqvist Carpentry", "open"),
+		deal(6, "sell", "Food and plants", "Honey", "This summer's, mostly clover.", "6 a jar", "Jars with lids", "20 jars", "Mill Lane", "555-0110", "Alder Feed and Seed", "open"),
 	}); err != nil {
 		return err
 	}
@@ -180,7 +254,7 @@ func (s *Server) AddDemo() error {
 			{"Water office", "water@cedarhollow.example", "Reports of leaks and low pressure"},
 		},
 	}
-	for _, p := range []string{"directory", "jobs", "supplies"} {
+	for _, p := range []string{"directory", "games", "jobs", "market", "supplies"} {
 		if !c.Plugins[p] {
 			rec.Enabled[p] = true
 		}
@@ -190,7 +264,7 @@ func (s *Server) AddDemo() error {
 	}
 	return s.update(func(c *Config) error {
 		c.Name, c.Branding = demoName, rec.Sample
-		next := map[string]bool{"directory": true, "jobs": true, "supplies": true}
+		next := map[string]bool{"directory": true, "games": true, "jobs": true, "market": true, "supplies": true}
 		for k, v := range c.Plugins {
 			if v {
 				next[k] = true
@@ -258,8 +332,8 @@ func (s *Server) RemoveDemo() error {
 			return err
 		}
 	}
-	for plugin, key := range map[string]string{"directory": "entries", "jobs": "jobs", "supplies": "items"} {
-		if err := s.demoData(plugin, key, nil); err != nil {
+	for _, x := range [][2]string{{"directory", "entries"}, {"jobs", "jobs"}, {"market", "listings"}, {"supplies", "items"}, {"supplies", "holders"}, {"supplies", "kits"}, {"supplies", "requests"}} {
+		if err := s.demoData(x[0], x[1], nil); err != nil {
 			return err
 		}
 	}
@@ -466,6 +540,19 @@ func drawSeal() image.Image {
 			if a > 0 {
 				out.SetNRGBA(x, y, color.NRGBA{uint8(s[0] / a), uint8(s[1] / a), uint8(s[2] / a), uint8(a / (k * k))})
 			}
+		}
+	}
+	return out
+}
+
+// samples lists what the demo added, so that made-up places and notices never
+// travel to other outposts.
+func (s *Server) samples() map[string]bool {
+	out := map[string]bool{}
+	var rec demoRecord
+	if b, err := os.ReadFile(s.demoFile()); err == nil && json.Unmarshal(b, &rec) == nil {
+		for _, id := range rec.IDs {
+			out[id] = true
 		}
 	}
 	return out

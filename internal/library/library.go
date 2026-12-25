@@ -50,18 +50,31 @@ type Provenance struct {
 	Integrity string `json:"integrity,omitempty"`
 	Author    string `json:"author,omitempty"`
 	Endorsed  bool   `json:"endorsed,omitempty"`
+	// From is the outpost that sent it here, if it was not added here.
+	From     *From `json:"from,omitempty"`
+	Official bool  `json:"official,omitempty"` // a bulletin from an operator
 	// Signature is "", "signed" (valid, owner not vouched for) or "vouched".
 	Signature   string `json:"signature,omitempty"`
 	Fingerprint string `json:"fingerprint,omitempty"`
 }
 
+// From names another outpost.
+type From struct {
+	Outpost  string `json:"outpost"`
+	Code     string `json:"code"` // short form of its key
+	Trusted  bool   `json:"trusted"`
+	Endorsed bool   `json:"endorsed,omitempty"` // by the operator there
+	Via      string `json:"via,omitempty"`      // outposts that passed it on
+}
+
 type Doc struct {
 	Path  string     `json:"path"`
 	Title string     `json:"title"`
-	Kind  string     `json:"type"` // page, pdf, video, audio, image, file
+	Kind  string     `json:"type"` // page, pdf, video, audio, image, map, app, file
 	Shelf string     `json:"shelf"`
 	Size  int64      `json:"size"`
 	Prov  Provenance `json:"provenance"`
+	Info  SourceInfo `json:"-"`
 	Body  string     `json:"-"`
 
 	file, lower string
@@ -70,6 +83,17 @@ type Doc struct {
 }
 
 func (d Doc) File() string { return d.file }
+
+func (d Doc) Modified() time.Time { return d.mod }
+
+// Added is when a document was saved from its source, or else when its file
+// last changed.
+func (d Doc) Added() time.Time {
+	if t, err := time.ParseInLocation("2006-01-02", d.Prov.Retrieved, time.Local); err == nil {
+		return t
+	}
+	return d.mod
+}
 
 type Archive struct {
 	Name     string       `json:"name"`
@@ -81,6 +105,7 @@ type Archive struct {
 	Prov     Provenance   `json:"provenance"`
 	Zim      *zim.Archive `json:"-"`
 
+	info           SourceInfo
 	rel, file, sum string
 	mod            time.Time
 }
@@ -93,12 +118,23 @@ type SourceInfo struct {
 	License   string `json:"license,omitempty"`
 	SHA256    string `json:"sha256,omitempty"`
 	Download  string `json:"download,omitempty"` // where the copy came from, if not the source itself
+	// For apps:
+	About    string `json:"about,omitempty"`
+	Platform string `json:"platform,omitempty"`
+	Version  string `json:"version,omitempty"`
+	Package  string `json:"package,omitempty"` // Android's name for the app
+	// For files that another outpost sent:
+	Outpost string          `json:"outpost,omitempty"`
+	Code    string          `json:"code,omitempty"`
+	Proof   json.RawMessage `json:"proof,omitempty"` // that outpost's signature
 }
 
 type Library struct {
 	dir, cacheFile string
 
-	scan sync.Mutex // one scan at a time
+	scan           sync.Mutex // one scan at a time
+	sumMu, cacheMu sync.Mutex
+
 	mu   sync.RWMutex
 	docs map[string]*Doc
 	list []*Doc
@@ -199,7 +235,7 @@ func (l *Library) Rescan() error {
 			info.License = first(info.License, meta["license"])
 		}
 		d.Title = first(info.Title, d.Title)
-		d.Prov, d.sum = provenance(info), info.SHA256
+		d.Prov, d.sum, d.Info = provenance(info), info.SHA256, info
 		d.lower = strings.ToLower(d.Title + "\n" + d.Body)
 		docs[rel] = d
 		list = append(list, d)
@@ -237,7 +273,7 @@ func (a *Archive) describe(info SourceInfo) {
 	a.Prov.Origin = first(info.Origin, z.Meta("Source"), z.Meta("Creator"))
 	a.Prov.Retrieved = first(info.Retrieved, z.Meta("Date"))
 	a.Prov.License = first(info.License, z.Meta("License"))
-	a.sum = info.SHA256
+	a.sum, a.info = info.SHA256, info
 }
 
 func provenance(i SourceInfo) Provenance {
@@ -247,6 +283,9 @@ func provenance(i SourceInfo) Provenance {
 	}
 	if i.SHA256 != "" {
 		p.Integrity = Checking
+	}
+	if i.Code != "" { // only files from trusted outposts get here
+		p.From = &From{Outpost: i.Outpost, Code: i.Code, Trusted: true}
 	}
 	return p
 }
@@ -262,10 +301,7 @@ type checked struct {
 func (l *Library) verify(docs []*Doc, zims []*Archive) {
 	l.scan.Lock()
 	defer l.scan.Unlock()
-	cache := map[string]checked{}
-	if b, err := os.ReadFile(l.cacheFile); err == nil {
-		json.Unmarshal(b, &cache)
-	}
+	cache := l.cached()
 	dirty := false
 	check := func(rel, file, want string, size int64, mod time.Time, p *Provenance) {
 		if want == "" {
@@ -294,8 +330,7 @@ func (l *Library) verify(docs []*Doc, zims []*Archive) {
 		check(z.rel, z.file, z.sum, z.Size, z.mod, &z.Prov)
 	}
 	if dirty {
-		b, _ := json.MarshalIndent(cache, "", " ")
-		if err := store.WriteFile(l.cacheFile, b, 0o644); err != nil {
+		if err := l.saveCache(cache); err != nil {
 			log.Print("library: ", err)
 		}
 	}
@@ -354,13 +389,7 @@ func (l *Library) Record(rel string, info SourceInfo) error {
 	if err := WriteSources(l.dir, m); err != nil {
 		return err
 	}
-	cache := map[string]checked{}
-	if b, err := os.ReadFile(l.cacheFile); err == nil {
-		json.Unmarshal(b, &cache)
-	}
-	cache[rel] = checked{st.Size(), st.ModTime().UnixNano(), info.SHA256}
-	b, _ := json.MarshalIndent(cache, "", " ")
-	return store.WriteFile(l.cacheFile, b, 0o644)
+	return l.saveCache(map[string]checked{rel: {st.Size(), st.ModTime().UnixNano(), info.SHA256}})
 }
 
 func (l *Library) Docs() []Doc {
@@ -523,6 +552,85 @@ func heading(body string) string {
 	return ""
 }
 
+// File is anything in the library, for sending elsewhere.
+type File struct {
+	Path, Title string
+	Size        int64
+	Archive     bool
+	Kind        string
+	Info        SourceInfo
+	Disk        string
+}
+
+// Files lists everything in the library.
+func (l *Library) Files() []File {
+	l.mu.RLock()
+	defer l.mu.RUnlock()
+	var out []File
+	for _, z := range l.zims {
+		out = append(out, File{z.rel, z.Title, z.Size, true, "archive", z.info, z.file})
+	}
+	for _, d := range l.list {
+		out = append(out, File{d.Path, d.Title, d.Size, false, d.Kind, d.Info, d.file})
+	}
+	return out
+}
+
+// Sum gives a file's checksum, reading it only if it changed since last time.
+func (l *Library) Sum(f File) (string, error) {
+	st, err := os.Stat(f.Disk)
+	if err != nil {
+		return "", err
+	}
+	l.sumMu.Lock()
+	defer l.sumMu.Unlock()
+	cache := l.cached()
+	if c := cache[f.Path]; c.Sum != "" && c.Size == st.Size() && c.Mod == st.ModTime().UnixNano() {
+		return c.Sum, nil
+	}
+	sum, err := HashFile(f.Disk)
+	if err != nil {
+		return "", err
+	}
+	cache = l.cached()
+	cache[f.Path] = checked{st.Size(), st.ModTime().UnixNano(), sum}
+	return sum, l.saveCache(cache)
+}
+
+// Sums lists the checksums that are already known.
+func (l *Library) Sums() []string {
+	var out []string
+	cache := l.cached()
+	for _, f := range l.Files() {
+		if c := cache[f.Path]; c.Sum != "" && c.Size == f.Size {
+			out = append(out, c.Sum)
+		}
+	}
+	return out
+}
+
+func (l *Library) cached() map[string]checked {
+	l.cacheMu.Lock()
+	defer l.cacheMu.Unlock()
+	cache := map[string]checked{}
+	if b, err := os.ReadFile(l.cacheFile); err == nil {
+		json.Unmarshal(b, &cache)
+	}
+	return cache
+}
+
+// saveCache adds to what is on disk, because two scans may overlap.
+func (l *Library) saveCache(add map[string]checked) error {
+	all := l.cached()
+	for k, v := range add {
+		all[k] = v
+	}
+	l.cacheMu.Lock()
+	defer l.cacheMu.Unlock()
+	b, _ := json.MarshalIndent(all, "", " ")
+	return store.WriteFile(l.cacheFile, b, 0o644)
+}
+
 func kindOf(p string) string {
 	switch strings.ToLower(path.Ext(p)) {
 	case ".md", ".markdown", ".txt":
@@ -535,6 +643,10 @@ func kindOf(p string) string {
 		return "audio"
 	case ".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg":
 		return "image"
+	case ".pmtiles":
+		return "map"
+	case ".apk", ".exe", ".msi", ".appimage", ".deb", ".rpm", ".flatpak", ".dmg", ".pkg":
+		return "app"
 	}
 	return "file"
 }

@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"path"
+	"strconv"
 	"strings"
 	"time"
 
@@ -46,9 +47,11 @@ func (s *Server) home(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	contacts := s.config().Branding.Contacts
+	official, _ := s.bulletins()
 	s.render(w, r, 200, "home", "", "home", map[string]any{
-		"Contacts": contacts[:min(len(contacts), 4)],
-		"Pinned":   pinned, "Recent": recent, "Shelves": s.shelves(),
+		"Contacts":  contacts[:min(len(contacts), 4)],
+		"Bulletins": official[:min(len(official), 4)],
+		"Pinned":    pinned, "Recent": recent, "Shelves": s.shelves(),
 		"Archives": s.lib.Archives(), "Community": s.communityPages(),
 	})
 }
@@ -72,6 +75,7 @@ type article struct {
 	Revs     []post
 	Root     string
 	Notice   string
+	App      bool // the page is a program, which only the original layout can run
 }
 
 func (s *Server) libraryDoc(w http.ResponseWriter, r *http.Request) {
@@ -166,6 +170,12 @@ func (s *Server) libraryFile(w http.ResponseWriter, r *http.Request) {
 	}
 	if t := passive[strings.ToLower(path.Ext(d.Path))]; t != "" {
 		w.Header().Set("Content-Type", t)
+	} else if d.Kind == "app" {
+		w.Header().Set("Content-Type", "application/octet-stream")
+		if platformOf(d.Path) == "android" {
+			w.Header().Set("Content-Type", "application/vnd.android.package-archive")
+		}
+		w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", path.Base(d.Path)))
 	} else {
 		w.Header().Set("Content-Security-Policy", sandboxCSP)
 	}
@@ -237,8 +247,13 @@ func (s *Server) readArticle(w http.ResponseWriter, r *http.Request) {
 		s.message(w, r, 500, "Could not open this article", "The archive "+z.Title+" may be damaged. An operator can check it with: openoutpost check")
 		return
 	}
+	if a, b := strings.Index(c.HTML, "<video"), strings.Index(c.HTML, "</video>"); c.Script && a >= 0 && b > a && strings.Count(c.HTML, "<video") == 1 {
+		// Pages built around a video often bury it once their layout is gone.
+		b += len("</video>")
+		c.HTML = c.HTML[a:b] + c.HTML[:a] + c.HTML[b:]
+	}
 	s.render(w, r, 200, "article", c.Title, "library", article{
-		Title: c.Title, HTML: template.HTML(c.HTML), Prov: z.Prov, Archive: &z,
+		Title: c.Title, HTML: template.HTML(c.HTML), Prov: z.Prov, Archive: &z, App: c.Script && len(strings.Fields(c.Text)) < 60 && !strings.Contains(c.HTML, "<a href") && !strings.Contains(c.HTML, "<video") && !strings.Contains(c.HTML, "<audio"),
 		Original: readURL("/zim/", z.Name, e), Export: "zim:" + z.Name + "/" + string(e.NS) + "/" + e.URL,
 	})
 }
@@ -313,6 +328,33 @@ func loadArticle(z library.Archive, e zim.Entry) (clean.Result, error) {
 
 // rawArticle serves archive files untouched. HTML runs in a sandbox with its
 // own origin, so scripts inside an archive cannot act as the visitor.
+// browse lists every page in an archive by title. It is the way in for
+// archives whose front page is a program, such as collections of videos, on
+// devices that cannot run it.
+func (s *Server) browse(w http.ResponseWriter, r *http.Request) {
+	z, ok := s.lib.Archive(r.PathValue("zim"))
+	if !ok {
+		s.notFound(w, r)
+		return
+	}
+	const each = 100
+	page, _ := strconv.Atoi(r.URL.Query().Get("page"))
+	page = min(max(page, 1), int(z.Zim.Articles())/each+1)
+	list, more := z.Zim.List((page-1)*each, each)
+	type row struct{ URL, Title string }
+	var rows []row
+	for _, e := range list {
+		if e.IsHTML() {
+			rows = append(rows, row{readURL("/read/", z.Name, e), e.Title})
+		}
+	}
+	d := map[string]any{"Archive": z, "Rows": rows, "Page": page, "Prev": page - 1, "Next": 0}
+	if more {
+		d["Next"] = page + 1
+	}
+	s.render(w, r, 200, "browse", z.Title, "library", d)
+}
+
 func (s *Server) rawArticle(w http.ResponseWriter, r *http.Request) {
 	z, e, ok := s.findArticle(r)
 	if !ok {
@@ -377,6 +419,7 @@ func (s *Server) find(q string, limit int) []hit {
 	}
 	add(s.communityPages(), "Community pages")
 	add(s.posts(false), "Board")
+	add(s.places(), "Map")
 	return hits
 }
 
@@ -478,6 +521,9 @@ func (s *Server) pluginPage(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, res.Redirect, http.StatusSeeOther)
 	case res.ContentType != "":
 		w.Header().Set("Content-Type", res.ContentType)
+		if res.Download != "" {
+			w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", res.Download))
+		}
 		send(w, r, res.Status, []byte(res.Body))
 	case res.Status == 404 && res.HTML == "":
 		s.notFound(w, r)
@@ -497,5 +543,5 @@ func (s *Server) pluginAsset(w http.ResponseWriter, r *http.Request, p *plugins.
 		return
 	}
 	w.Header().Set("Content-Type", t)
-	http.ServeFile(w, r, path.Join(p.Dir, "assets", name))
+	http.ServeFileFS(w, r, p.FS, "assets/"+name)
 }

@@ -3,10 +3,13 @@ package server
 import (
 	"errors"
 	"html/template"
+	"math"
 	"net/http"
+	"sort"
 	"strings"
 	"unicode/utf8"
 
+	"openoutpost/internal/carry"
 	"openoutpost/internal/clean"
 	"openoutpost/internal/library"
 	"openoutpost/internal/pgp"
@@ -61,8 +64,17 @@ func (s *Server) present(it store.Item) post {
 		p.URL = "/community/" + rootOf(it.Record)
 	case it.Kind == store.Reply:
 		p.URL = "/board/" + it.Parent + "#" + it.ID
+	case it.Kind == store.Place:
+		p.URL = "/maps/place/" + rootOf(it.Record)
+		p.Label, _ = placeKind(it.Category)
+	case it.Kind == store.Bulletin:
+		p.URL, p.Label = "/bulletins#"+it.ID, "Bulletin"
 	}
 	p.Prov = library.Provenance{Kind: library.Community, Author: it.Author, Endorsed: it.Endorsed}
+	p.Prov.Official = it.Kind == store.Bulletin
+	if f := it.From; f != nil {
+		p.Prov.From = &library.From{Outpost: f.Outpost, Code: carry.Code(f.Key), Trusted: s.net.trusts(f.Key), Endorsed: f.Endorsed, Via: via(f.Path)}
+	}
 	if it.Fingerprint != "" {
 		p.Prov.Signature, p.Prov.Fingerprint = "signed", it.Fingerprint
 		if k, ok := s.key(it.Fingerprint); ok && k.Endorsed {
@@ -70,6 +82,25 @@ func (s *Server) present(it store.Item) post {
 		}
 	}
 	return p
+}
+
+// byTime puts the newest first. Things from other outposts arrive in batches,
+// long after they were written, so the order of arrival is no use for them.
+func (s *Server) byTime(l []store.Item) []store.Item {
+	foreign := false
+	when := func(i store.Item) int64 {
+		if i.From != nil { // their clock may run ahead
+			return min(i.Time, i.From.Received)
+		}
+		return i.Time
+	}
+	for _, i := range l {
+		foreign = foreign || i.From != nil
+	}
+	if foreign {
+		sort.SliceStable(l, func(i, j int) bool { return when(l[i]) > when(l[j]) })
+	}
+	return l
 }
 
 func (s *Server) presentAll(items []store.Item) []post {
@@ -86,7 +117,7 @@ func (s *Server) posts(hidden bool) []post {
 	for _, r := range s.db.List(func(i store.Item) bool { return i.Kind == store.Reply && !i.Hidden }) {
 		replies[r.Parent]++
 	}
-	out := s.presentAll(s.db.List(func(i store.Item) bool { return i.Kind == store.Post && (hidden || !i.Hidden) }))
+	out := s.presentAll(s.byTime(s.db.List(func(i store.Item) bool { return i.Kind == store.Post && (hidden || !i.Hidden) })))
 	for i := range out {
 		out[i].Replies = replies[out[i].ID]
 	}
@@ -102,20 +133,26 @@ func rootOf(r store.Record) string {
 
 // communityPages lists the current revision of each community page.
 func (s *Server) communityPages() []post {
+	return s.presentAll(s.latest(store.Page))
+}
+
+// latest lists the current revision of everything of one kind.
+func (s *Server) latest(kind string) []store.Item {
 	seen := map[string]bool{}
-	return s.presentAll(s.db.List(func(i store.Item) bool {
-		if i.Kind != store.Page || i.Hidden || seen[rootOf(i.Record)] {
-			return false
+	var out []store.Item
+	for _, i := range s.byTime(s.db.List(func(i store.Item) bool { return i.Kind == kind && !i.Hidden })) {
+		if !seen[rootOf(i.Record)] {
+			seen[rootOf(i.Record)] = true
+			out = append(out, i)
 		}
-		seen[rootOf(i.Record)] = true
-		return true
-	}))
+	}
+	return out
 }
 
 func (s *Server) revisions(root string, hidden bool) []post {
-	return s.presentAll(s.db.List(func(i store.Item) bool {
+	return s.presentAll(s.byTime(s.db.List(func(i store.Item) bool {
 		return i.Kind == store.Page && rootOf(i.Record) == root && (hidden || !i.Hidden)
-	}))
+	})))
 }
 
 func (s *Server) key(fingerprint string) (store.Item, bool) {
@@ -136,7 +173,7 @@ func (s *Server) contribute(r store.Record) (store.Record, error) {
 	in := store.Record{
 		Kind: r.Kind, Title: strings.Join(strings.Fields(r.Title), " "), Category: r.Category,
 		Body: strings.TrimSpace(strings.ReplaceAll(r.Body, "\r\n", "\n")), Parent: r.Parent, Replaces: r.Replaces,
-		Author: strings.Join(strings.Fields(r.Author), " "),
+		Author: strings.Join(strings.Fields(r.Author), " "), Expires: r.Expires,
 	}
 	if !utf8.ValidString(in.Title + in.Body + in.Author) {
 		return in, errors.New("the text contains characters that could not be read")
@@ -144,19 +181,33 @@ func (s *Server) contribute(r store.Record) (store.Record, error) {
 	switch in.Kind {
 	case store.Post, store.Page:
 		in.Parent = ""
+	case store.Place:
+		in.Parent = ""
+		if !onEarth(r.Geo) {
+			return in, errors.New("say where it is, as latitude and longitude in degrees, such as 38.57331 and -109.54984")
+		}
+		in.Geo = &store.Geo{Lat: math.Round(r.Geo.Lat*1e6) / 1e6, Lon: math.Round(r.Geo.Lon*1e6) / 1e6}
+		if name, _ := placeKind(in.Category); name == "Other" {
+			in.Category = "other"
+		}
+	case store.Bulletin: // callers make sure this is the operator
+		in.Parent = ""
+		if in.Category != "urgent" {
+			in.Category = "notice"
+		}
 	case store.Reply:
 		if p, ok := s.db.Get(in.Parent); !ok || p.Kind != store.Post || p.Hidden {
 			return in, errors.New("the post you are replying to is no longer here")
 		}
 		in.Title, in.Category = "", ""
 	default:
-		return in, errors.New("kind must be post, reply or page")
+		return in, errors.New("kind must be post, reply, page or place")
 	}
-	if in.Kind != store.Page {
+	if in.Kind != store.Page && in.Kind != store.Bulletin && in.Kind != store.Place {
 		in.Replaces = ""
 	} else if in.Replaces != "" {
 		old, ok := s.db.Get(in.Replaces)
-		if !ok || old.Kind != store.Page {
+		if !ok || old.Kind != in.Kind {
 			return in, errors.New("the page you are editing is no longer here")
 		}
 		in.Replaces = rootOf(old.Record)
@@ -169,7 +220,7 @@ func (s *Server) contribute(r store.Record) (store.Record, error) {
 		if !known {
 			in.Category = "note"
 		}
-	} else {
+	} else if in.Kind != store.Bulletin && in.Kind != store.Place {
 		in.Category = ""
 	}
 
@@ -218,7 +269,7 @@ func (s *Server) contribute(r store.Record) (store.Record, error) {
 	switch {
 	case in.Kind != store.Reply && in.Title == "":
 		return in, errors.New("add a title")
-	case in.Body == "" && in.Kind != store.Post && len(in.Images) == 0:
+	case in.Body == "" && in.Kind != store.Post && in.Kind != store.Place && len(in.Images) == 0:
 		return in, errors.New("write something first")
 	case utf8.RuneCountInString(in.Title) > 140:
 		return in, errors.New("keep the title under 140 characters")
@@ -246,6 +297,7 @@ func (s *Server) mayPost(w http.ResponseWriter, r *http.Request) bool {
 // draft carries a rejected form back so nothing typed is lost.
 type draft struct {
 	Error, Title, Body, Author, Category, Replaces string
+	Lat, Lon                                       string // places
 	Images                                         []store.Image
 }
 

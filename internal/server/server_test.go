@@ -9,6 +9,7 @@ import (
 	"encoding/xml"
 	"fmt"
 	"io"
+	"io/fs"
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
@@ -376,7 +377,7 @@ func TestPlugin(t *testing.T) {
 	has(t, x.get("/search?q=rice"), "5 kg in stock")
 	has(t, x.get("/x/supplies/list"), `"count":5`)
 
-	x.s.plug = plugins.New([]string{filepath.Join(x.dir, "plugins")}, x.dir, x.s)
+	x.s.plug = plugins.New([]fs.FS{os.DirFS(filepath.Join(x.dir, "plugins"))}, x.dir, x.s)
 	x.s.plug.Load(map[string]bool{"nosy": true})
 	if got := x.get("/x/nosy/"); got != "[]" {
 		t.Errorf("allowed without permission: %s", got)

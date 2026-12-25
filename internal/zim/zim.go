@@ -708,3 +708,19 @@ func (a *Archive) ReadPages(refs []PageRef, fn func(i int, html []byte) error) e
 	}
 	return nil
 }
+
+// List gives pages in order of title, for browsing. More tells whether others
+// follow.
+func (a *Archive) List(from, n int) (out []Entry, more bool) {
+	for i := max(0, from); i < int(a.titleCount); i++ {
+		if len(out) == n {
+			return out, true
+		}
+		if e, err := a.titleAt(uint32(i)); err == nil {
+			if r, err := a.resolveKeepingTitle(e); err == nil {
+				out = append(out, r)
+			}
+		}
+	}
+	return out, false
+}

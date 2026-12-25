@@ -1,0 +1,4 @@
+{{define "content"}}{{$d := .Data}}<div class="wrap"><p class="crumb"><a href="/library">Library</a></p><h1>{{$d.Archive.Title}}</h1>{{template "prov" $d.Archive.Prov}}
+<form action="/search" class="search"><input type="search" name="q" aria-label="Search" placeholder="Search"><button>Search</button></form>
+<ul class="list">{{range $d.Rows}}<li class="item"><a href="{{.URL}}">{{.Title}}</a></li>{{else}}<li>Nothing to list here.</li>{{end}}</ul>
+<p>{{if $d.Prev}}<a class="button" href="?page={{$d.Prev}}">Previous</a> {{end}}{{if $d.Next}}<a class="button" href="?page={{$d.Next}}">Next</a>{{end}}</p></div>{{end}}

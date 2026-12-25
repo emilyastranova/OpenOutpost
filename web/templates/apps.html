@@ -1,0 +1,10 @@
+{{define "content"}}{{$d := .Data}}<div class="wrap"><h1>Apps</h1>
+<p>Installers kept here for when there is no Internet.</p>
+{{if eq $d.Device "ios"}}<p class="notice">iPhones and iPads only install apps from Apple's own store, so nothing here will install on them. This site itself works on them: open the Share menu and choose Add to Home Screen.</p>{{end}}
+{{range $g := $d.Groups}}<section><h2>{{$g.Name}}</h2>
+{{if eq $g.ID "android"}}<details><summary>How to install on Android</summary><ol><li>Tap Download and open the file when it has arrived.</li><li>Android asks whether your browser may install apps. Allow it for this once.</li><li>Tap Install. Turn the permission off again afterwards if you like.</li></ol><p>Most phones from 2017 on can use every app here. If one says it is not compatible, try the version for older phones.</p></details>{{end}}
+<ul class="list">{{range $g.Apps}}<li class="item"><strong>{{.Title}}</strong> {{.Info.Version}}{{if .Info.About}}<p>{{.Info.About}}</p>{{end}}
+<p><a class="button" href="/files/{{path .Path}}" download>Download, {{size .Size}}</a></p>{{template "prov" .Prov}}
+{{if .Sum}}<details><summary>Check the file</summary><p>Its SHA-256 must be</p><p class="code">{{.Sum}}</p></details>{{end}}</li>{{end}}</ul></section>
+{{else}}<p>Nothing is on the shelf yet.</p>{{end}}
+{{if .Operator}}<p><a class="button" href="/operator/apps">Add or remove apps</a></p>{{end}}</div>{{end}}

@@ -34,6 +34,15 @@ func (s *Server) apiRoutes(m *http.ServeMux) {
 	get("keys", s.apiKeys)
 	get("changes", s.apiChanges)
 	get("packs", s.apiPacks)
+	get("outposts", s.apiOutposts)
+	get("parcel", s.carryParcel)
+	get("bulletins", func(w http.ResponseWriter, r *http.Request) {
+		a, b := s.bulletins()
+		reply(w, r, 200, map[string]any{"bulletins": apiList(a), "unconfirmed": apiList(b)})
+	})
+	get("places", s.placesGeoJSON)
+	get("apps", s.apiApps)
+	m.HandleFunc("POST /api/v1/parcels", s.apiParcelDrop)
 	m.HandleFunc("POST /api/v1/posts", s.apiCreate)
 	m.HandleFunc("POST /api/v1/keys", s.apiAddKey)
 	m.HandleFunc("POST /api/v1/images", s.apiImage)
@@ -56,7 +65,7 @@ func apiError(w http.ResponseWriter, r *http.Request, status int, msg string) {
 
 func (s *Server) apiStatus(w http.ResponseWriter, r *http.Request) {
 	_, cursor := s.db.Changes(1 << 62)
-	reply(w, r, 200, map[string]any{"name": s.config().Name, "software": "openoutpost", "version": s.opt.Version, "api": 1, "time": time.Now().Unix(), "cursor": cursor})
+	reply(w, r, 200, map[string]any{"name": s.config().Name, "software": "openoutpost", "version": s.opt.Version, "api": 1, "key": s.net.id.Key, "code": s.ownCode(), "time": time.Now().Unix(), "cursor": cursor})
 }
 
 func (s *Server) apiLibrary(w http.ResponseWriter, r *http.Request) {
@@ -176,6 +185,12 @@ func (p post) api() map[string]any {
 			m[k] = v
 		}
 	}
+	if p.Geo != nil {
+		m["lat"], m["lon"] = p.Geo.Lat, p.Geo.Lon
+	}
+	if p.Expires > 0 {
+		m["expires"] = p.Expires
+	}
 	images := []map[string]any{}
 	for _, im := range p.Images {
 		i := map[string]any{"id": im.ID, "caption": im.Caption, "width": im.Width, "height": im.Height, "bytes": im.Bytes, "url": "/images/" + im.ID + ".jpg"}
@@ -260,25 +275,49 @@ type pack struct {
 	Title string   `json:"title"`
 	URLs  []string `json:"urls"`
 	Bytes int64    `json:"bytes"` // rough size of the text, without images
+	// Pages says more about each address, so a device can keep only what it
+	// wants and fetch only what changed.
+	Pages []packPage `json:"pages"`
+}
+
+type packPage struct {
+	URL      string `json:"url"`
+	Time     int64  `json:"time,omitempty"`     // when it was added, or 0 if that means nothing
+	Version  string `json:"version,omitempty"`  // changes with the page. Without one, always fetch
+	Category string `json:"category,omitempty"` // for board posts
+	Keep     bool   `json:"keep,omitempty"`     // pinned or endorsed by the operator
+}
+
+func (p *pack) add(bytes int64, x packPage) {
+	p.URLs, p.Pages, p.Bytes = append(p.URLs, x.URL), append(p.Pages, x), p.Bytes+bytes
 }
 
 // packs are sets of pages the web app can save for offline use.
 func (s *Server) packs() []pack {
-	board := pack{ID: "board", Title: "Board", URLs: []string{"/board"}}
+	board := pack{ID: "board", Title: "Board"}
+	board.add(0, packPage{URL: "/board", Keep: true})
+	touched := map[string]int64{} // the newest change to a post or its replies
+	for _, r := range s.db.List(func(i store.Item) bool { return i.Kind == store.Reply }) {
+		touched[r.Parent] = max(touched[r.Parent], r.Touched)
+	}
+	version := func(n int64) string { return strconv.FormatInt(n, 36) }
 	for i, p := range s.posts(false) {
-		if i == 200 {
+		if i == 2000 {
 			break
 		}
-		board.URLs = append(board.URLs, p.URL)
-		board.Bytes += int64(len(p.Body))
+		board.add(int64(len(p.Body)), packPage{p.URL, p.Time, version(max(p.Touched, touched[p.ID])), p.Category, p.Pinned || p.Endorsed})
 	}
 	out := []pack{board}
+	if a, _ := s.bulletins(); len(a) > 0 {
+		b := pack{ID: "bulletins", Title: "Bulletins"}
+		b.add(0, packPage{URL: "/bulletins", Keep: true})
+		out = append([]pack{b}, out...)
+	}
 	for _, sh := range s.shelves() {
 		p := pack{ID: "shelf:" + sh.Name, Title: sh.Name}
 		for _, d := range sh.Docs {
 			if d.Kind == "page" {
-				p.URLs = append(p.URLs, "/library/"+escapePath(d.Path))
-				p.Bytes += d.Size
+				p.add(d.Size, packPage{URL: "/library/" + escapePath(d.Path), Time: d.Added().Unix(), Version: version(d.Modified().Unix())})
 			}
 		}
 		if len(p.URLs) > 0 {
@@ -287,17 +326,27 @@ func (s *Server) packs() []pack {
 	}
 	com := pack{ID: "community", Title: "Community pages"}
 	for _, p := range s.communityPages() {
-		com.URLs = append(com.URLs, p.URL)
-		com.Bytes += int64(len(p.Body))
+		com.add(int64(len(p.Body)), packPage{p.URL, p.Time, version(p.Touched), "", p.Endorsed})
 	}
 	if len(com.URLs) > 0 {
 		out = append(out, com)
 	}
+	if l := s.places(); len(l) > 0 {
+		x := pack{ID: "places", Title: "Places on the map"}
+		for _, p := range l {
+			x.add(int64(len(p.Body)), packPage{p.URL, p.Time, version(p.Touched), "", p.Endorsed})
+		}
+		out = append(out, x)
+	}
 	if s.config().Branding.HasContacts() {
-		out = append(out, pack{ID: "contacts", Title: "Official contacts", URLs: []string{"/contacts"}})
+		c := pack{ID: "contacts", Title: "Official contacts"}
+		c.add(0, packPage{URL: "/contacts", Keep: true})
+		out = append(out, c)
 	}
 	for _, p := range s.plug.OfflinePages() {
-		out = append(out, pack{ID: "x:" + strings.TrimPrefix(p.URL, "/x/"), Title: p.Title, URLs: []string{p.URL}})
+		x := pack{ID: "x:" + strings.TrimPrefix(p.URL, "/x/"), Title: p.Title}
+		x.add(0, packPage{URL: p.URL, Keep: true})
+		out = append(out, x)
 	}
 	for i := range out { // each page also carries a few KB of layout
 		out[i].Bytes += int64(len(out[i].URLs)) * 6000
@@ -306,7 +355,7 @@ func (s *Server) packs() []pack {
 }
 
 func (s *Server) apiPacks(w http.ResponseWriter, r *http.Request) {
-	reply(w, r, 200, map[string]any{"packs": s.packs()})
+	reply(w, r, 200, map[string]any{"packs": s.packs(), "layout": s.assetHash + s.config().Branding.version() + s.config().Name})
 }
 
 func (s *Server) apiCreate(w http.ResponseWriter, r *http.Request) {
@@ -318,15 +367,31 @@ func (s *Server) apiCreate(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Kind, Title, Body, Author, Category, Parent, Replaces string
 		Images                                                []store.Image
+		Lat, Lon, Days                                        any // numbers, or text from a form
 	}
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
 		apiError(w, r, 400, "send a JSON object")
 		return
 	}
+	text := func(v any) string {
+		if f, ok := v.(float64); ok {
+			return strconv.FormatFloat(f, 'f', -1, 64)
+		}
+		t, _ := v.(string)
+		return t
+	}
+	var days int64
+	if in.Kind == store.Place {
+		days = expiry(text(in.Days))
+	}
+	if in.Kind == store.Bulletin {
+		apiError(w, r, 403, "only the operator can publish bulletins")
+		return
+	}
 	if in.Kind == "" {
 		in.Kind = store.Post
 	}
-	rec, err := s.contribute(store.Record{Kind: in.Kind, Title: in.Title, Body: in.Body, Author: in.Author, Category: in.Category, Parent: in.Parent, Replaces: in.Replaces, Images: in.Images})
+	rec, err := s.contribute(store.Record{Kind: in.Kind, Title: in.Title, Body: in.Body, Author: in.Author, Category: in.Category, Parent: in.Parent, Replaces: in.Replaces, Images: in.Images, Geo: point(text(in.Lat), text(in.Lon)), Expires: days})
 	if err != nil {
 		apiError(w, r, 400, err.Error())
 		return

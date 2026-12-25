@@ -40,8 +40,17 @@ outpost.page("/", { title: "Directory", nav: true, offline: true }, function (re
       "<label>Category<select name=\"group\"><option value=\"\">All</option>" + GROUPS.map(function (g) { return option(g, g, group); }).join("") + "</select></label>" +
       '<button>Find</button></form><p><a class="button" href="' + e(outpost.url("/add")) + '">Add yourself or a business</a></p>';
   }
-  if (!found.length) return html + (list.length ? "<p>No entries match that.</p>" : "<p>Nobody is listed yet.</p>");
-  return html + "<h2>" + found.length + (found.length === 1 ? " entry" : " entries") + '</h2><ul class="list">' + found.map(function (i) { return show(i, req.download); }).join("") + "</ul>";
+  if (!found.length) html += list.length ? "<p>No entries match that.</p>" : "<p>Nobody is listed yet.</p>";
+  else html += "<h2>" + found.length + (found.length === 1 ? " entry" : " entries") + '</h2><ul class="list">' + found.map(function (i) { return show(i, req.download); }).join("") + "</ul>";
+  // Only businesses and public services travel to other outposts, never people.
+  var far = outpost.share.others().filter(function (o) { var i = o.data; return (!kind || i.kind === kind) && (!group || i.group === group) && (!q || matches(i, q)); });
+  if (far.length) html += '<h2>Near other outposts</h2><ul class="list">' + far.slice(0, 200).map(function (o) {
+    return '<li class="item"><strong>' + e(o.data.name) + "</strong>" + (o.data.does ? "<p>" + e(o.data.does) + "</p>" : "") + '<p class="meta">' + [o.data.phone, o.data.group, o.data.place, o.data.hours].filter(Boolean).map(e).join(", ") + ". From " + e(o.from) + (o.trusted ? "" : ", not confirmed by the operator") + "</p></li>";
+  }).join("") + "</ul>";
+  return html;
+});
+outpost.share.provide(function () {
+  return all().filter(function (i) { return i.kind !== "person" && !i.sample; }).map(function (i) { return { id: i.id, time: i.time || 0, data: { kind: i.kind, name: i.name, group: i.group, does: i.does, phone: i.phone, place: i.place, hours: i.hours } }; });
 });
 
 function option(v, t, now) { return '<option value="' + e(v) + '"' + (v === now ? " selected" : "") + ">" + e(t) + "</option>"; }

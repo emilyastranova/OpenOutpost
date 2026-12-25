@@ -26,7 +26,7 @@ func TestPresets(t *testing.T) {
 			seen[i.ID()] = true
 		}
 	}
-	room := map[string]int64{"small": 1.8 * gb, "medium": 14 * gb, "large": 115 * gb, "huge": 230 * gb}
+	room := map[string]int64{"small": 1.8 * gb, "medium": 14 * gb, "large": 115 * gb, "huge": 230 * gb, "school": 460 * gb}
 	for _, p := range Presets {
 		for _, id := range p.Items {
 			if !seen[id] {

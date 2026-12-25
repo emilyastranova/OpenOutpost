@@ -222,18 +222,7 @@ func (s *Server) pluginToggle(w http.ResponseWriter, r *http.Request) {
 
 // kit lists copies of OpenOutpost itself, so one outpost can start another.
 func (s *Server) kit(w http.ResponseWriter, r *http.Request) {
-	type file struct {
-		Name string
-		Size int64
-	}
-	var files []file
-	list, _ := os.ReadDir(filepath.Join(s.opt.DataDir, "kit"))
-	for _, e := range list {
-		if i, err := e.Info(); err == nil && i.Mode().IsRegular() && !strings.HasPrefix(e.Name(), ".") {
-			files = append(files, file{e.Name(), i.Size()})
-		}
-	}
-	s.render(w, r, 200, "kit", "Start another outpost", "", files)
+	s.render(w, r, 200, "kit", "Start another outpost", "", s.kitFiles())
 }
 
 func (s *Server) kitFile(w http.ResponseWriter, r *http.Request) {

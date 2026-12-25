@@ -8,6 +8,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"io/fs"
 	"log"
 	"net"
@@ -19,6 +20,7 @@ import (
 	"syscall"
 	"time"
 
+	"openoutpost/internal/carry"
 	"openoutpost/internal/library"
 	"openoutpost/internal/plugins"
 	"openoutpost/internal/server"
@@ -26,6 +28,9 @@ import (
 )
 
 var version = "dev"
+
+// Looked up at the start, because an update renames the running program.
+var program, programErr = os.Executable()
 
 const usage = `OpenOutpost, an offline knowledge hub
 
@@ -35,6 +40,7 @@ const usage = `OpenOutpost, an offline knowledge hub
   openoutpost index [NAME...]      make archives searchable word by word
   openoutpost source FILE URL      record where a library file came from
   openoutpost check                check library files for damage or changes
+  openoutpost verify FILE          check a parcel and say who packed it
   openoutpost plugin NAME          create a new plugin to start from
   openoutpost demo                 add sample content (stop the outpost first)
   openoutpost demo remove          take the sample content away again
@@ -84,6 +90,12 @@ func main() {
 		err = get(*data, *libDir, fl.Args())
 	case "index":
 		err = index(*data, *libDir, fl.Args())
+	case "verify":
+		if fl.NArg() != 1 {
+			err = errors.New("usage: openoutpost verify FILE.parcel")
+		} else {
+			err = verify(fl.Arg(0))
+		}
 	case "demo":
 		err = demo(*data, *libDir, fl.Arg(0))
 	case "plugin":
@@ -106,12 +118,42 @@ func main() {
 	}
 }
 
-func pluginDirs(data string) []string {
-	dirs := []string{filepath.Join(data, "plugins")}
-	if exe, err := os.Executable(); err == nil {
-		dirs = append(dirs, filepath.Join(filepath.Dir(exe), "plugins")) // examples shipped alongside
+// verify reads a whole parcel without storing any of it.
+func verify(file string) error {
+	f, err := os.Open(file)
+	if err != nil {
+		return err
 	}
-	return dirs
+	defer f.Close()
+	p, err := carry.Open(f)
+	if err != nil {
+		return err
+	}
+	for {
+		x, r, err := p.Next()
+		if err == io.EOF {
+			break
+		} else if err != nil {
+			return err
+		}
+		if _, err := io.Copy(io.Discard, r); err != nil {
+			return fmt.Errorf("%s: %w", x.Path, err)
+		}
+		if x.Kind == carry.Library || x.Kind == carry.Program {
+			if c, key, ok := x.Origin(); ok {
+				fmt.Printf("%s, first added by %s (%s)\n", x.Path, c.Outpost, carry.Code(key))
+			} else {
+				fmt.Printf("%s, with no proof of where it came from\n", x.Path)
+			}
+		}
+	}
+	fmt.Printf("Nothing in this parcel was changed. It holds %d contributions and was packed by %s on %s.\nIts code is %s. Compare that with the code the outpost's operator gives you.\n",
+		p.Count, p.Outpost, time.Unix(p.Made, 0).Format("2 January 2006"), carry.Code(p.Key))
+	return nil
+}
+
+func pluginDirs(data string) []string {
+	return []string{filepath.Join(data, "plugins")} // the rest are inside the program
 }
 
 func demo(data, libDir, what string) error {
@@ -140,7 +182,8 @@ func demo(data, libDir, what string) error {
 	return nil
 }
 
-func serve(data, libDir, httpAddr, httpsAddr, name string) error {
+func serve(data, libDir, httpAddr, httpsAddr, name string) (err error) {
+	again := false
 	port := ""
 	if httpsAddr != "" {
 		_, p, err := net.SplitHostPort(httpsAddr)
@@ -149,11 +192,18 @@ func serve(data, libDir, httpAddr, httpsAddr, name string) error {
 		}
 		port = p
 	}
-	s, err := server.New(server.Options{DataDir: data, LibraryDir: libDir, PluginDirs: pluginDirs(data), Name: name, Version: version, HTTPSPort: port})
+	restart := make(chan bool, 1)
+	s, err := server.New(server.Options{DataDir: data, LibraryDir: libDir, PluginDirs: pluginDirs(data), Name: name, Version: version, HTTPSPort: port,
+		Restart: func() { restart <- true }})
 	if err != nil {
 		return err
 	}
-	defer s.Close()
+	defer func() {
+		s.Close()
+		if again {
+			err = startAgain()
+		}
+	}()
 
 	h := s.Handler()
 	mk := func() *http.Server {
@@ -205,6 +255,8 @@ func serve(data, libDir, httpAddr, httpsAddr, name string) error {
 	case err := <-fail:
 		return err
 	case <-ctx.Done():
+	case again = <-restart:
+		fmt.Println("Starting again with the new version.")
 	}
 	end, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()

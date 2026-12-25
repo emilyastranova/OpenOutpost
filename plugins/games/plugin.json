@@ -1,0 +1,8 @@
+{
+  "id": "games",
+  "name": "Games",
+  "version": "1.0.0",
+  "description": "Word of the day, crossword, sudoku, mines, tic-tac-toe and four in a row. Works offline, can be saved as one file, and prints.",
+  "api": 1,
+  "permissions": ["browser.scripts"]
+}

@@ -23,12 +23,27 @@ import (
 	"openoutpost/internal/store"
 )
 
+// fromLine names the outpost something came from.
+func fromLine(f *library.From) string {
+	s := f.Outpost + " (code " + f.Code + ")"
+	if f.Via != "" {
+		s += ", passed on by " + f.Via
+	}
+	if !f.Trusted {
+		s += ". Nobody here has confirmed that outpost"
+	}
+	return s
+}
+
 // provenanceLine says in one sentence where something came from. Exports carry
 // it with every item, because a copy may be read far from this outpost.
-func provenanceLine(p library.Provenance) string {
+func provenanceLine(p library.Provenance) (out string) {
 	switch p.Kind {
 	case library.Source:
 		s := "Backup copy"
+		if p.From != nil {
+			defer func() { out += " Sent by " + fromLine(p.From) + "." }()
+		}
 		if p.Origin != "" {
 			s += " of " + originText(p.Origin)
 		}
@@ -46,16 +61,33 @@ func provenanceLine(p library.Provenance) string {
 		return s
 	case library.Community:
 		s := "Community contribution by " + p.Author
+		if p.Official {
+			s = "Official bulletin"
+		}
+		if p.From != nil {
+			s += " at " + fromLine(p.From)
+		} else if p.Official {
+			return s + " from the operator of this outpost."
+		}
 		switch p.Signature {
 		case "vouched":
 			s += ", signed with a key the operator recognises"
 		case "signed":
 			s += ", signed with a key nobody here has confirmed"
 		}
+		if p.Official {
+			return s + "."
+		}
+		if p.From != nil && p.From.Endorsed && !p.Endorsed {
+			s += ". Endorsed by the operator there"
+		}
 		if p.Endorsed {
 			return s + ". Endorsed by the outpost operator."
 		}
 		return s + ". Not checked by the operator."
+	}
+	if p.From != nil {
+		return "Sent by the operator of " + fromLine(p.From) + "."
 	}
 	return "Added by the outpost operator. No outside source recorded."
 }
@@ -72,11 +104,11 @@ func (s *Server) offline(w http.ResponseWriter, r *http.Request) {
 	if h, _, err := net.SplitHostPort(host); err == nil {
 		host = h
 	}
-	d := map[string]any{"Packs": s.packs(), "Archives": s.lib.Archives()}
+	d := map[string]any{"Packs": s.packs(), "Archives": s.lib.Archives(), "What": r.URL.Query().Get("what"), "Categories": Categories}
 	if s.opt.HTTPSPort != "" {
 		d["Secure"] = "https://" + net.JoinHostPort(strings.Trim(host, "[]"), s.opt.HTTPSPort) + "/offline"
 	}
-	s.render(w, r, 200, "offline", "Take it with you", "offline", d)
+	s.render(w, r, 200, "offline", "Offline", "offline", d)
 }
 
 func (s *Server) caCert(w http.ResponseWriter, r *http.Request) {
@@ -124,30 +156,59 @@ func (s *Server) docPart(d library.Doc) part {
 
 // collect gathers what a download should contain. With all set, that includes
 // files that are not pages, such as videos and PDFs.
-func (s *Server) collect(what string, all bool) (string, []part) {
+func (s *Server) collect(what string, all bool, when span) (string, []part) {
 	kind, id, _ := strings.Cut(what, ":")
 	var out []part
 	switch kind {
+	case "all":
+		for _, p := range s.packs() {
+			_, more := s.collect(p.ID, all, when)
+			out = append(out, more...)
+		}
+		return s.config().Name, out
 	case "board":
 		for _, p := range s.posts(false) {
-			out = append(out, s.postPart(p, all))
+			if when.has(time.Unix(p.Time, 0)) {
+				out = append(out, s.postPart(p, all))
+			}
 		}
 		return "Board", out
+	case "bulletins":
+		a, _ := s.bulletins()
+		for _, p := range a {
+			if when.has(time.Unix(p.Time, 0)) {
+				out = append(out, pagePart(p, all))
+			}
+		}
+		return "Bulletins", out
 	case "community":
 		for _, p := range s.communityPages() {
-			out = append(out, pagePart(p, all))
+			if when.has(time.Unix(p.Time, 0)) {
+				out = append(out, pagePart(p, all))
+			}
 		}
 		return "Community pages", out
+	case "places":
+		for _, p := range s.places() {
+			if when.has(time.Unix(p.Time, 0)) {
+				x := pagePart(p, all)
+				at := p.Label + " at " + p.Lat() + ", " + p.Lon()
+				x.HTML, x.Text = "<p>"+at+"</p>"+x.HTML, at+"\n\n"+x.Text
+				out = append(out, x)
+			}
+		}
+		return "Places on the map", out
 	case "contacts":
 		if p, ok := s.contactPart(); ok {
 			return p.Title, []part{p}
 		}
 	case "x":
+		from, to := when.ms()
 		for _, p := range s.plug.OfflinePages() {
 			if p.URL != "/x/"+id {
 				continue
 			}
-			res, err := p.Plugin.Handle(plugins.Request{Method: "GET", Path: p.Path, Query: map[string]string{}, Form: map[string]string{}, Download: true})
+			res, err := p.Plugin.Handle(plugins.Request{Method: "GET", Path: p.Path, Query: map[string]string{}, Form: map[string]string{}, Download: true, From: from, To: to})
 			if err != nil || res.HTML == "" {
 				break
 			}
@@ -157,7 +218,7 @@ func (s *Server) collect(what string, all bool) (string, []part) {
 		}
 	case "shelf":
 		for _, d := range s.lib.Docs() {
-			if d.Shelf == id && (all || d.Kind == "page") {
+			if d.Shelf == id && (all || d.Kind == "page") && when.doc(d) {
 				out = append(out, s.docPart(d))
 			}
 		}
@@ -291,7 +352,7 @@ func (b *bundle) rewrite(tag, link string) string {
 		return name
 	}
 	if b.mode != "zip" && tag != "img" {
-		if tag != "source" {
+		if tag != "source" && tag != "track" {
 			b.missing++
 		}
 		return ""
@@ -351,8 +412,12 @@ func extension(link, kind string) string {
 }
 
 func (s *Server) export(w http.ResponseWriter, r *http.Request) {
-	format := r.URL.Query().Get("format")
-	title, parts := s.collect(r.URL.Query().Get("what"), format == "zip")
+	format, when := r.URL.Query().Get("format"), spanFrom(r.URL.Query())
+	title, parts := s.collect(r.URL.Query().Get("what"), format == "zip", when)
+	if len(parts) == 0 && !when.all() {
+		s.message(w, r, 404, "Nothing to download", "Nothing in that collection was "+when.String()+". Go back and choose a longer time.")
+		return
+	}
 	if len(parts) == 0 {
 		s.message(w, r, 404, "Nothing to download", "There is nothing in that collection yet.")
 		return
@@ -385,6 +450,9 @@ func (s *Server) export(w http.ResponseWriter, r *http.Request) {
 	}
 	name := fileName(title)
 	from := "Saved from " + s.config().Name + " on " + time.Now().Format("2 January 2006")
+	if !when.all() {
+		from += ", with only what was " + when.String()
+	}
 	switch {
 	case b.missing > 0 && b.mode == "zip":
 		from += fmt.Sprintf(". Files that could not be read and were left out: %d.", b.missing)

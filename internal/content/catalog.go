@@ -85,6 +85,13 @@ var Essentials = []Group{
 		{"wikibooks_en_all", "nopic", "Wikibooks", "Textbooks and manuals", words, 3545 * mb, 90000},
 		{"phet_en_all", "", "PhET", "Interactive science lessons", "", 115 * mb, 200},
 	}},
+	{"Lessons and talks on video", []Item{
+		{"khanacademy_en_all", "", "Khan Academy", "Video lessons and exercises in maths, science, history and more, from first school years to university. Give the download several days, and use a drive larger than 256 GB", "", 180007 * mb, 34291},
+		{"ted_mul_reproductive-health", "", "TED talks on reproductive health", "A handful of talks", "", 61 * mb, 7},
+		{"ted_mul_microbes", "", "TED talks on microbes", "A dozen talks", "", 98 * mb, 12},
+		{"ted_mul_solar-energy", "", "TED talks on solar energy", "About 50 talks", "", 548 * mb, 47},
+		{"ted_mul_vaccines", "", "TED talks on vaccines", "About 60 talks", "", 704 * mb, 62},
+	}},
 }
 
 // Preset is a starting selection for a given amount of space.
@@ -101,7 +108,8 @@ var Presets = []Preset{
 	{"small", "Bare essentials", "Fits a 2 GB card or an old phone", with("wikipedia_en_medicine:mini", "wikipedia_en_top:mini")},
 	{"medium", "Solid start", "Fits a 16 GB card", with("wikipedia_en_medicine:maxi", "zimgit-post-disaster_en", "outdoors.stackexchange.com_en_all", "appropedia_en_all:maxi", "mechanics.stackexchange.com_en_all", "wikipedia_en-simple_all:maxi")},
 	{"large", "Town library", "Fits a 128 GB drive", with("wikipedia_en_medicine:maxi", "zimgit-post-disaster_en", "outdoors.stackexchange.com_en_all", "appropedia_en_all:maxi", "mechanics.stackexchange.com_en_all", "ifixit_en_all", "diy.stackexchange.com_en_all", "gardening.stackexchange.com_en_all", "energypedia_en_all:maxi", "medlineplus.gov_en_all", "wikivoyage_en_all:maxi", "wikibooks_en_all:nopic", "phet_en_all", "wikipedia_en_all:nopic")},
-	{"huge", "Everything here", "Needs a 256 GB drive", with("wikipedia_en_medicine:maxi", "mdwiki_en_all:maxi", "zimgit-post-disaster_en", "outdoors.stackexchange.com_en_all", "appropedia_en_all:maxi", "mechanics.stackexchange.com_en_all", "ifixit_en_all", "diy.stackexchange.com_en_all", "gardening.stackexchange.com_en_all", "energypedia_en_all:maxi", "medlineplus.gov_en_all", "wikivoyage_en_all:maxi", "wikibooks_en_all:nopic", "phet_en_all", "wikipedia_en-simple_all:maxi", "wikipedia_en_all:maxi")},
+	{"school", "Town library and school", "With Khan Academy on video. Needs a 512 GB drive", with("wikipedia_en_medicine:maxi", "zimgit-post-disaster_en", "outdoors.stackexchange.com_en_all", "appropedia_en_all:maxi", "mechanics.stackexchange.com_en_all", "ifixit_en_all", "diy.stackexchange.com_en_all", "gardening.stackexchange.com_en_all", "energypedia_en_all:maxi", "medlineplus.gov_en_all", "wikivoyage_en_all:maxi", "wikibooks_en_all:nopic", "phet_en_all", "wikipedia_en_all:nopic", "khanacademy_en_all")},
+	{"huge", "Everything but the videos", "Needs a 256 GB drive", with("wikipedia_en_medicine:maxi", "mdwiki_en_all:maxi", "zimgit-post-disaster_en", "outdoors.stackexchange.com_en_all", "appropedia_en_all:maxi", "mechanics.stackexchange.com_en_all", "ifixit_en_all", "diy.stackexchange.com_en_all", "gardening.stackexchange.com_en_all", "energypedia_en_all:maxi", "medlineplus.gov_en_all", "wikivoyage_en_all:maxi", "wikibooks_en_all:nopic", "phet_en_all", "wikipedia_en-simple_all:maxi", "wikipedia_en_all:maxi")},
 }
 
 // Find returns a listed item by ID.

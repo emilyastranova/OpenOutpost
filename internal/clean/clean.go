@@ -18,6 +18,8 @@ type Result struct {
 	// Refresh is where the page immediately sends its reader, if it does.
 	// Kiwix archives use this for titles that redirect to a section.
 	Refresh string
+	// Script is set when the page had scripts, which are left out.
+	Script bool
 }
 
 // Rewrite maps a link found in the document. Returning "" drops it.
@@ -25,9 +27,9 @@ type Rewrite func(tag, link string) string
 
 var allowed = set(`p br hr h1 h2 h3 h4 h5 h6 ul ol li dl dt dd table caption thead tbody tfoot tr th td
  blockquote pre code em strong b i u s sub sup small mark abbr cite q kbd samp var figure figcaption
- img a div span section article details summary time del ins video audio source`)
+ img a div span section article details summary time del ins video audio source track`)
 
-var void = set(`br hr img source`)
+var void = set(`br hr img source track`)
 
 // skipped elements disappear along with everything inside them.
 var skipped = set(`script style template svg math iframe object select button head nav noscript form canvas`)
@@ -47,7 +49,7 @@ var closes = map[string]map[string]bool{
 var attrs = map[string]map[string]bool{
 	"a": set("href"), "img": set("src alt width height"), "td": set("colspan rowspan"),
 	"th": set("colspan rowspan scope"), "ol": set("start"), "video": set("src poster"),
-	"audio": set("src"), "source": set("src type"), "time": set("datetime"),
+	"audio": set("src"), "source": set("src type"), "track": set("src kind srclang label"), "time": set("datetime"),
 }
 
 var global = set("id title lang dir")
@@ -119,6 +121,7 @@ func HTML(src string, rewrite Rewrite) Result {
 			continue
 		}
 		if !end && rawText[name] {
+			res.Script = res.Script || name == "script"
 			stop := indexFold(src[i:], "</"+name)
 			if stop < 0 {
 				stop = len(src) - i
