@@ -1,8 +1,8 @@
 {
   "id": "jobs",
   "name": "Jobs",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "A job board for work that needs doing and people looking for work. Listings end on their own.",
   "api": 1,
-  "permissions": ["storage", "search.provide", "share"]
+  "permissions": ["storage", "accounts", "search.provide", "share"]
 }

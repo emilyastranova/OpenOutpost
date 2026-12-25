@@ -61,6 +61,9 @@ func provenanceLine(p library.Provenance) (out string) {
 		return s
 	case library.Community:
 		s := "Community contribution by " + p.Author
+		if p.Guest {
+			s += " (guest)"
+		}
 		if p.Official {
 			s = "Official bulletin"
 		}

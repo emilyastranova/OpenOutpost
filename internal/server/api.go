@@ -65,7 +65,7 @@ func apiError(w http.ResponseWriter, r *http.Request, status int, msg string) {
 
 func (s *Server) apiStatus(w http.ResponseWriter, r *http.Request) {
 	_, cursor := s.db.Changes(1 << 62)
-	reply(w, r, 200, map[string]any{"name": s.config().Name, "software": "openoutpost", "version": s.opt.Version, "api": 1, "key": s.net.id.Key, "code": s.ownCode(), "time": time.Now().Unix(), "cursor": cursor})
+	reply(w, r, 200, map[string]any{"name": s.config().Name, "software": "openoutpost", "version": s.opt.Version, "api": 1, "guests": !s.config().AccountsOnly, "key": s.net.id.Key, "code": s.ownCode(), "time": time.Now().Unix(), "cursor": cursor})
 }
 
 func (s *Server) apiLibrary(w http.ResponseWriter, r *http.Request) {
@@ -179,7 +179,7 @@ func (s *Server) apiSearch(w http.ResponseWriter, r *http.Request) {
 
 func (p post) api() map[string]any {
 	c := p.content()
-	m := map[string]any{"id": p.ID, "kind": p.Kind, "title": p.Title, "markdown": p.Body, "html": c.HTML, "text": c.Text, "author": p.Author, "time": p.Time, "pinned": p.Pinned, "url": p.URL, "provenance": p.Prov}
+	m := map[string]any{"member": p.Member, "id": p.ID, "kind": p.Kind, "title": p.Title, "markdown": p.Body, "html": c.HTML, "text": c.Text, "author": p.Author, "time": p.Time, "pinned": p.Pinned, "url": p.URL, "provenance": p.Prov}
 	for k, v := range map[string]string{"category": p.Category, "parent": p.Parent, "replaces": p.Replaces} {
 		if v != "" {
 			m[k] = v
@@ -365,9 +365,9 @@ func (s *Server) apiCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in struct {
-		Kind, Title, Body, Author, Category, Parent, Replaces string
-		Images                                                []store.Image
-		Lat, Lon, Days                                        any // numbers, or text from a form
+		Kind, Title, Body, Author, Category, Parent, Replaces, Code string
+		Images                                                      []store.Image
+		Lat, Lon, Days                                              any // numbers, or text from a form
 	}
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
 		apiError(w, r, 400, "send a JSON object")
@@ -391,18 +391,26 @@ func (s *Server) apiCreate(w http.ResponseWriter, r *http.Request) {
 	if in.Kind == "" {
 		in.Kind = store.Post
 	}
-	rec, err := s.contribute(store.Record{Kind: in.Kind, Title: in.Title, Body: in.Body, Author: in.Author, Category: in.Category, Parent: in.Parent, Replaces: in.Replaces, Images: in.Images, Geo: point(text(in.Lat), text(in.Lon)), Expires: days})
+	rec, code, err := s.contributeAs(store.Record{Kind: in.Kind, Title: in.Title, Body: in.Body, Author: in.Author, Category: in.Category, Parent: in.Parent, Replaces: in.Replaces, Images: in.Images, Geo: point(text(in.Lat), text(in.Lon)), Expires: days}, s.actor(r, in.Code))
 	if err != nil {
 		apiError(w, r, 400, err.Error())
 		return
 	}
 	it, _ := s.db.Get(rec.ID)
-	reply(w, r, 201, s.present(it).api())
+	out := s.present(it).api()
+	if code != "" {
+		out["code"] = code // needed to change it later, and given only once
+	}
+	reply(w, r, 201, out)
 }
 
 func (s *Server) apiAddKey(w http.ResponseWriter, r *http.Request) {
 	if !s.limit.allow("post "+clientIP(r), 10, 6) {
 		apiError(w, r, 429, "too many posts, try again shortly")
+		return
+	}
+	if s.config().AccountsOnly && s.user(r) == nil && !s.isOperator(r) {
+		apiError(w, r, 403, errSignIn.Error())
 		return
 	}
 	var in struct {

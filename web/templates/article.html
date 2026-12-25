@@ -12,7 +12,7 @@
 <div class="after">
 {{if $a.Export}}<p><button type="button" data-save hidden>Save for offline</button> <span data-save-status role="status"></span></p>{{template "downloads" $a.Export}}{{end}}
 {{if $a.Original}}<p><a href="{{$a.Original}}" target="_blank" rel="noopener">Open the original layout</a>{{with $a.Archive}} <a href="/browse/{{.Name}}">Everything in {{.Title}}</a>{{end}}</p>{{end}}
-{{with $a.Page}}<p><a class="button" href="/community/{{$a.Root}}/edit">Edit this page</a></p>
+{{with $a.Page}}{{if $a.Access.CanTry}}<p><a class="button" href="/community/{{$a.Root}}/edit">Edit this page</a></p>{{else}}<p class="hint">Only the person who added this page, their helpers and the operator can change it.</p>{{end}}{{template "own" $a.Access}}
 {{if .Signed}}<p><a href="/signed/{{.ID}}">Signed original</a>, to check with your own copy of GnuPG</p>{{end}}
 {{if gt (len $a.Revs) 1}}<h2>Versions</h2><ul class="list">{{range $a.Revs}}<li class="item"><a href="/community/{{$a.Root}}?rev={{.ID}}">{{date .Time}}</a> by {{.Author}} {{template "tag" .Prov}}{{if .Hidden}} <span class="tag bad">Hidden</span>{{end}}</li>{{end}}</ul>{{end}}
 {{if $v.Operator}}{{template "moderate" args . $v.Here}}{{end}}{{end}}

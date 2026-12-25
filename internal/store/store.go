@@ -55,6 +55,7 @@ type Record struct {
 	Kind     string `json:"kind"`
 	Time     int64  `json:"time"`
 	Author   string `json:"author,omitempty"`
+	Member   bool   `json:"member,omitempty"` // the author signed in where this was written
 	Title    string `json:"title,omitempty"`
 	Body     string `json:"body,omitempty"`
 	Category string `json:"category,omitempty"`

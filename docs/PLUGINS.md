@@ -29,6 +29,7 @@ data/plugins/hello/
 | Permission | Allows |
 | --- | --- |
 | `storage` | `outpost.storage` |
+| `accounts` | `req.user` and `outpost.owner`, so people can own what they add |
 | `board.read` | `outpost.board.list`, the `post.created` event |
 | `board.write` | `outpost.board.create` |
 | `library.search` | `outpost.library.search` |
@@ -46,7 +47,7 @@ outpost.page("/", { title: "Hello", nav: true }, function (req) {
 
 The address is `/x/<id>` plus the path. `nav: true` adds it to the site menu. `offline: true` lists it on the Offline page, so people can save and download it. Paths match exactly.
 
-`req` has `method` ("GET" or "POST"), `path`, `query`, `form`, `body` (for JSON posts), `operator` (true if an operator is signed in) `download` (true if the page is going into a file, so forms are no use), and `from` and `to` (with `download`, the dates to include, in milliseconds, or 0 for no limit).
+`req` has `method` ("GET" or "POST"), `path`, `query`, `form`, `body` (for JSON posts), `operator` (true if an operator is signed in), `user` (with `accounts`: the `id` and `name` of the account signed in, or null), `download` (true if the page is going into a file, so forms are no use), and `from` and `to` (with `download`, the dates to include, in milliseconds, or 0 for no limit).
 
 Return a string of HTML, shown inside the site layout, or an object:
 
@@ -61,7 +62,32 @@ Return a string of HTML, shown inside the site layout, or an object:
 
 **Escape anything a person typed** with `outpost.escape(text)`. Inline scripts and styles are blocked. Use plain HTML, and the site's own look applies, including the e-ink view. Useful classes: `form`, `list`, `item`, `meta`, `hint`, `error`, `button`, `code`.
 
-Visitors have no accounts. To let someone change their own entry later, show them a code once and store its hash, as the directory does.
+## Who can change what
+
+Anyone can send your plugin a form, whatever buttons you show. Check every change. With the `accounts` permission, `outpost.owner` does this for accounts and guests alike. It keeps what it needs in the entry itself, so save the entry afterwards.
+
+```js
+var own = outpost.owner, code = own.claim(req, entry);   // when adding
+return "<h1>Added</h1>" + own.receipt(code, "the entry");
+
+if (!own.may(req, entry)) error = own.refusal(entry);    // when changing
+```
+
+| | |
+| --- | --- |
+| `claim(req, x)` | Makes whoever sent the form the owner. Returns a code for guests, and "" for others. |
+| `receipt(code, what)` | HTML that tells them how to change it later. The code cannot be shown again. |
+| `may(req, x)` | Whether they may change it: the operator, the owner, a helper, or the right `code` in the form |
+| `controls(req, x)` | The same without helpers, for removing it |
+| `possible(req, x)` | Whether to show a form for changing it at all |
+| `field(req, x)` | An input for the code, if this visitor needs one |
+| `only(x)` | A line for everyone else, saying who can change it |
+| `settings(req, x)`, `save(req, x)` | A form for choosing helpers, and what applies it when `req.form.action` is `"owner"`. `save` returns an error or "". |
+| `keep(from, to)` | Copies the owner when you replace an entry with a new object |
+| `label(x, name)` | The name to show, with guests marked |
+| `nameError(req, name)` | An error if a guest typed the name of an account |
+| `open(x)` | A copy without owner, helpers and code. Use it for JSON answers and for sharing. |
+| `list(fn)` | `fn(id)` returns what an account has added, as `{title, path, snippet}`, for their account page |
 
 ## Everything else
 
@@ -85,7 +111,7 @@ Visitors have no accounts. To let someone change their own entry later, show the
 
 ## Sharing with other outposts
 
-What a plugin shares goes along in every [parcel](CARRYING.md), signed by this outpost. Leave out anything private, such as code hashes. Treat what `others()` returns like something a stranger typed, even from a trusted outpost: check its type and escape it.
+What a plugin shares goes along in every [parcel](CARRYING.md), signed by this outpost. Leave out anything private, such as owners and code hashes. `outpost.owner.open` does that. Treat what `others()` returns like something a stranger typed, even from a trusted outpost: check its type and escape it.
 
 ## Limits
 

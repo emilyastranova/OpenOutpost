@@ -25,7 +25,7 @@
 <label>Use at most <input type="number" name="limit" min="0" max="100000" inputmode="numeric" placeholder="no limit"> MB <span class="hint">When it is full, the oldest pages go first.</span></label></form>
 <p><button type="button" data-sync>Sync now</button> <span data-sync-status role="status"></span></p>
 <h3>On this device</h3><p data-saved-total></p><details><summary>See each page</summary><ul class="list" data-saved></ul></details></section>
-<section data-insecure hidden><h2>Install the app</h2>
+<section id="secure" data-insecure hidden><h2>Install the app</h2>
 <p>Browsers only keep a site for offline use if it is secure. This outpost makes its own certificate, which your device has to accept once.</p>
 {{if $d.Secure}}<ol><li><a href="/outpost-ca.crt">Download the certificate</a>.</li>
 <li><strong>Android:</strong> open Settings, search for “CA certificate”, then choose the file.<br><strong>iPhone or iPad:</strong> open Settings, tap Profile Downloaded and install it. Then go to General, About, Certificate Trust Settings and turn it on.<br><strong>Computer:</strong> import it as an authority in your browser's certificate settings.</li>

@@ -20,6 +20,7 @@ import (
 	"syscall"
 	"time"
 
+	"openoutpost/internal/announce"
 	"openoutpost/internal/carry"
 	"openoutpost/internal/library"
 	"openoutpost/internal/plugins"
@@ -28,6 +29,8 @@ import (
 )
 
 var version = "dev"
+
+const announceName = "outpost.local" // the certificate has it too
 
 // Looked up at the start, because an update renames the running program.
 var program, programErr = os.Executable()
@@ -52,6 +55,7 @@ Options (put them after the command):
   -http ADDR     web address (default ":8080")
   -https ADDR    secure web address, "" to turn off (default ":8443")
   -name NAME     name of this outpost
+  -announce=false  do not answer for outpost.local on the network
 `
 
 func main() {
@@ -67,6 +71,7 @@ func main() {
 	httpAddr := fl.String("http", ":8080", "")
 	httpsAddr := fl.String("https", ":8443", "")
 	name := fl.String("name", "", "")
+	tell := fl.Bool("announce", true, "")
 	fl.Parse(args)
 	if *libDir == "" {
 		*libDir = filepath.Join(*data, "library")
@@ -75,7 +80,7 @@ func main() {
 	var err error
 	switch cmd {
 	case "serve":
-		err = serve(*data, *libDir, *httpAddr, *httpsAddr, *name)
+		err = serve(*data, *libDir, *httpAddr, *httpsAddr, *name, *tell)
 	case "password":
 		err = password(*data)
 	case "source":
@@ -167,6 +172,7 @@ func demo(data, libDir, what string) error {
 		if err := s.AddDemo(); err != nil {
 			return err
 		}
+
 		if s.FirstPassword != "" {
 			fmt.Println("Operator password (shown only once, write it down):", s.FirstPassword)
 		}
@@ -182,7 +188,7 @@ func demo(data, libDir, what string) error {
 	return nil
 }
 
-func serve(data, libDir, httpAddr, httpsAddr, name string) (err error) {
+func serve(data, libDir, httpAddr, httpsAddr, name string, tell bool) (err error) {
 	again := false
 	port := ""
 	if httpsAddr != "" {
@@ -237,13 +243,20 @@ func serve(data, libDir, httpAddr, httpsAddr, name string) (err error) {
 	fmt.Println("OpenOutpost is running. Open one of these:")
 	_, p, _ := net.SplitHostPort(l.Addr().String())
 	fmt.Printf("  http://localhost:%s\n", p)
-	if host, _, _ := net.SplitHostPort(httpAddr); host == "" {
+	host, _, _ := net.SplitHostPort(httpAddr)
+	ip := net.ParseIP(host)
+	if everywhere := host == "" || ip != nil && ip.IsUnspecified(); everywhere {
+		ip = nil
 		addrs, _ := net.InterfaceAddrs()
 		for _, a := range addrs {
 			if n, ok := a.(*net.IPNet); ok && n.IP.To4() != nil && !n.IP.IsLoopback() {
 				fmt.Printf("  http://%s:%s\n", n.IP, p)
 			}
 		}
+	}
+	if tell && httpsAddr != "" && (ip == nil && host != "localhost" || ip != nil && !ip.IsLoopback()) {
+		defer announce.Start(announceName, ip).Close()
+		fmt.Printf("  https://%s:%s (accept the certificate first, see the Offline page)\n", announceName, port)
 	}
 	if s.FirstPassword != "" {
 		fmt.Printf("\nOperator password (shown only once, write it down): %s\nChange it any time with: openoutpost password\n", s.FirstPassword)

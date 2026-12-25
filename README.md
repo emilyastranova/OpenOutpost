@@ -8,7 +8,8 @@ An offline knowledge hub for when the Internet is gone. Run it on almost any com
 - **Library.** Reads [Kiwix](https://kiwix.org) ZIM archives (Wikipedia, medical wikis, repair guides), Markdown, PDF, video and audio. Operators can download Wikipedia and other essentials from inside the site, with sizes shown before anything is fetched.
 - **Search inside everything.** Build an index to search every word at once, or save the space and let visitors run a slower deep search.
 - **Clear origins.** Every page says whether it is a backup, was added by the operator, or came from the community. Checksums catch changed files.
-- **Board and community pages.** Anyone can contribute without an account. Posts can have pictures, which are made small unless someone needs the full detail. Operators can pin, endorse, hide and remove. PGP signatures are optional.
+- **Board and community pages.** Anyone can contribute, with or without an account. Posts can have pictures, which are made small unless someone needs the full detail. Operators can pin, endorse, hide and remove. PGP signatures are optional.
+- **Accounts, if you want one.** A name and a password, with no email or phone number. Passkeys work too. Only you, the helpers you choose and the operator can change what you add. Guests get a code for each thing they add instead, and are marked as guests.
 - **News that travels by hand.** Runners carry signed parcels from outpost to outpost, in the app or as a file. Everything shows where it was written, and anything changed on the way is refused. New versions of OpenOutpost travel the same way. See [docs/CARRYING.md](docs/CARRYING.md).
 - **Maps.** Street maps that work offline, with wells, clinics, shelters and hazards marked by the people nearby. Operators cut out the area they need, and places can be exchanged with GPS units as .gpx.
 - **Video.** Plays Khan Academy, TED and other video archives from Kiwix, with subtitles.
@@ -73,6 +74,8 @@ Everything it saves goes in `data/`. Back up that folder and you have backed up 
 | `data/outposts.json` | Other outposts, and which ones you trust |
 | `data/incoming/` | Parcels waiting for the operator |
 | `data/config.json` | Name, contacts, password hash, enabled plugins |
+| `data/accounts.json` | Accounts, with hashes of passwords and recovery codes, and passkeys. Keep it private, and back it up. |
+| `data/owners.json` | Who may change which post, page or place. Without it, only the operator can. |
 
 To use files on another drive, pass `-library /path/to/files`.
 
@@ -90,9 +93,17 @@ Copy `dist/` to `data/kit/`. The outpost then offers programs for 15 platforms, 
 
 Browsers only allow offline web apps on secure sites, and public certificates need the Internet. OpenOutpost makes its own certificate authority, limited to its own names and private network addresses. Visitors who want the app accept it once, following the steps on the Offline page. Everyone else can use the downloads, which need no setup.
 
+## Accounts and passkeys
+
+People make an account on the sign-in page and get a recovery code to keep on paper. If they lose that too, the operator can give them a new one under Operator, **Accounts**. The same page can suspend an account, close sign-ups, or limit posting to people with an account.
+
+Browsers only allow passkeys on secure sites with a name, never at a number such as 192.168.1.5. So the outpost answers to `outpost.local` on the network. After accepting the certificate, visitors open `https://outpost.local:8443`. A password works everywhere. If another device should have that name, start the outpost with `-announce=false`.
+
+An account belongs to one outpost. Accounts, passwords and the list of who owns what never travel in parcels.
+
 ## Security
 
-- The plain HTTP address is not encrypted. Operators should sign in over HTTPS or on the outpost itself.
+- The plain HTTP address is not encrypted. Operators should sign in over HTTPS or on the outpost itself, and so should anyone with an account if they can.
 - Archive pages are stripped of scripts. The original layout opens in a sandbox that cannot act as the visitor.
 - Plugins are limited by permission and running time, but not by memory. Only turn on plugins you trust.
 - Where and when a photo was taken, and other details hidden in it, are removed when it is uploaded.
@@ -101,6 +112,8 @@ Browsers only allow offline web apps on secure sites, and public certificates ne
 
 ## Known limits
 
+- Things added before accounts existed, and pages from other outposts, can only be changed by the operator until they name an owner. A change made to a page at another outpost is shown as a suggestion until the operator endorses it.
+- Two outposts on the same network cannot both be `outpost.local`. The second one notices and stays quiet.
 - A deep search reads every article, so it is slow on large archives. An index avoids that, but building one needs about 300 MB of memory. On a small computer, build it elsewhere with `openoutpost index` and copy the `data/index/` folder over.
 - A PGP signature covers the words of a contribution, not its pictures.
 - Pictures can be JPEG, PNG or GIF. Browsers with scripts turned on convert other kinds first.

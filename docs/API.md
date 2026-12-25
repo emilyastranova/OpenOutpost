@@ -53,6 +53,7 @@ Everything readable has a `provenance` object. **Show it to the reader.**
 | `origin`, `retrieved`, `license` | For backups |
 | `integrity` | `verified`, `changed` or `checking`. Missing if no checksum was recorded. |
 | `author`, `endorsed` | For community items |
+| `guest` | `true` if the author was not signed in, so the name could be anyone's. Say so next to the name. |
 | `signature` | `signed` (valid, but the key's owner is unconfirmed) or `vouched` (the operator confirmed the owner) |
 | `fingerprint` | The signing key |
 
@@ -73,15 +74,18 @@ curl http://OUTPOST:8080/api/v1/posts -H 'Content-Type: application/json' \
 | `kind` | `post` (default), `reply`, `page` or `place` |
 | `title` | Needed for posts and pages, up to 140 characters |
 | `body` | Markdown, or a clearsigned PGP message. For signed posts and pages, the first signed line is the title. |
-| `author` | Optional |
+| `author` | Optional. Names that belong to an account are refused. |
 | `category` | Posts: `news`, `notice`, `need`, `offer` or `note`. Places: `water`, `food`, `health`, `shelter`, `power`, `radio`, `meeting`, `outpost`, `hazard`, `closed` or `other`. |
 | `lat`, `lon` | Places: the position in degrees |
 | `days` | Places: how long to show it, if not for good |
 | `parent` | Replies: the post's ID |
 | `replaces` | Pages and places: the ID of the one being changed |
+| `code` | The code for changing it, with `replaces` |
 | `images` | Up to 6 pictures, as `[{"id": "...", "caption": "..."}]` |
 
-The answer is the new item, with status 201. If the status is 429, wait and try again.
+The answer is the new item, with status 201. If it has a `code`, show it to the person and ask them to write it down. It is the only way for a guest to change the item later, and it is not given again. If the status is 429, wait and try again.
+
+Requests with an account's cookie post under that account, and get no code. An operator can turn guests away. `status` then has `"guests": false`, and posting needs an account.
 
 To add pictures, send each file first, then use the `id` from the answer:
 

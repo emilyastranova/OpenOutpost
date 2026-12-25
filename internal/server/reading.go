@@ -1,12 +1,14 @@
 package server
 
 import (
+	"bytes"
 	"fmt"
 	"html/template"
 	"io"
 	"net/http"
 	"net/url"
 	"path"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -75,6 +77,7 @@ type article struct {
 	Revs     []post
 	Root     string
 	Notice   string
+	Access   *access
 	App      bool // the page is a program, which only the original layout can run
 }
 
@@ -326,8 +329,6 @@ func loadArticle(z library.Archive, e zim.Entry) (clean.Result, error) {
 	return c, nil
 }
 
-// rawArticle serves archive files untouched. HTML runs in a sandbox with its
-// own origin, so scripts inside an archive cannot act as the visitor.
 // browse lists every page in an archive by title. It is the way in for
 // archives whose front page is a program, such as collections of videos, on
 // devices that cannot run it.
@@ -355,6 +356,30 @@ func (s *Server) browse(w http.ResponseWriter, r *http.Request) {
 	s.render(w, r, 200, "browse", z.Title, "library", d)
 }
 
+// Archives wrap their videos in players of their own, which some browsers block
+// or fail to start. Without scripts the browser's own player takes over, and
+// the page needs no sandbox.
+const stillCSP = "script-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'"
+
+var (
+	videoOpen = regexp.MustCompile(`(?i)<video\b`)
+	videoTag  = regexp.MustCompile(`(?is)<video\b[^>]*>.*?</video>`)
+	videoHead = regexp.MustCompile(`(?is)^<video\b[^>]*\scontrols\b[^>]*>`)
+	videoFile = regexp.MustCompile(`(?is)<(?:video|source)\b[^>]*\ssrc\s*=\s*["']?[^"'\s>]`)
+)
+
+// playsAlone reports whether a page has a video that works without scripts.
+func playsAlone(page []byte) bool {
+	for _, v := range videoTag.FindAll(page, -1) {
+		if videoHead.Match(v) && videoFile.Match(v) {
+			return true
+		}
+	}
+	return false
+}
+
+// rawArticle serves archive files as they are, apart from video pages. HTML runs in a sandbox with its
+// own origin, so scripts inside an archive cannot act as the visitor.
 func (s *Server) rawArticle(w http.ResponseWriter, r *http.Request) {
 	z, e, ok := s.findArticle(r)
 	if !ok {
@@ -377,7 +402,28 @@ func (s *Server) rawArticle(w http.ResponseWriter, r *http.Request) {
 	if !strings.HasPrefix(e.Mime, "application/pdf") {
 		h.Set("Content-Security-Policy", sandboxCSP)
 	}
-	http.ServeContent(w, r, "", z.Zim.ModTime(), c)
+	changed := z.Zim.ModTime()
+	if e.IsHTML() {
+		// Browsers keep the old policy when told that a page has not changed.
+		h.Set("Cache-Control", "no-cache")
+		changed = time.Time{}
+		page, err := io.ReadAll(c)
+		if err == nil {
+			_, err = c.Seek(0, io.SeekStart)
+		}
+		if err != nil {
+			http.Error(w, "This part of the archive could not be read.", http.StatusInternalServerError)
+			return
+		}
+		if playsAlone(page) {
+			h.Set("Content-Security-Policy", stillCSP)
+			// Inside a sandboxed frame, subtitles load only if asked for this way.
+			page = videoOpen.ReplaceAll(page, []byte(`<video crossorigin="anonymous"`))
+			http.ServeContent(w, r, "", changed, bytes.NewReader(page))
+			return
+		}
+	}
+	http.ServeContent(w, r, "", changed, c)
 }
 
 type hit struct {
@@ -491,12 +537,18 @@ func (s *Server) pluginPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	req := plugins.Request{Method: r.Method, Path: "/" + strings.Trim(file, "/"), Query: map[string]string{}, Form: map[string]string{}, Operator: s.isOperator(r)}
+	if u := s.user(r); u != nil && p.Can("accounts") {
+		req.User = &plugins.User{ID: u.ID, Name: u.Name}
+	}
 	for k := range r.URL.Query() {
 		req.Query[k] = r.URL.Query().Get(k)
 	}
 	if r.Method == http.MethodPost {
 		if !s.limit.allow("post "+clientIP(r), 20, 20) {
 			s.message(w, r, 429, "Slow down a little", tooFast)
+			return
+		}
+		if !s.memberOnly(w, r) {
 			return
 		}
 		if strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") {

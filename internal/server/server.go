@@ -23,6 +23,7 @@ import (
 	"sync"
 	"time"
 
+	"openoutpost/internal/accounts"
 	"openoutpost/internal/certs"
 	"openoutpost/internal/content"
 	"openoutpost/internal/library"
@@ -50,7 +51,10 @@ type Config struct {
 	SessionKey string          `json:"session_key"`
 	Plugins    map[string]bool `json:"plugins"`
 	Branding   Branding        `json:"branding"`
-	ImageLimit int             `json:"image_limit_mb,omitempty"` // space for contributed pictures
+	// Who may contribute, and whether people can make their own accounts.
+	AccountsOnly bool `json:"accounts_only,omitempty"`
+	NoSignUp     bool `json:"no_sign_up,omitempty"`
+	ImageLimit   int  `json:"image_limit_mb,omitempty"` // space for contributed pictures
 }
 
 type Server struct {
@@ -65,6 +69,7 @@ type Server struct {
 	limit     limiter
 	idx       *indexes
 	net       *network
+	acc       *accounts.Store
 	tiles     openMaps
 	cut       mapCut
 	shelf     appQueue
@@ -101,6 +106,9 @@ func New(opt Options) (*Server, error) {
 		log.Printf("community log: skipped %d damaged line(s)", s.db.Skipped)
 	}
 	if s.net, err = openNetwork(opt.DataDir); err != nil {
+		return nil, err
+	}
+	if s.acc, err = accounts.Open(opt.DataDir); err != nil {
 		return nil, err
 	}
 	s.db.Blocked = func(key string) bool { return s.net.get(key).Trust == blocked }
@@ -310,7 +318,10 @@ type view struct {
 	Site, Title, Section string
 	Here                 string // current address, for returning after a form
 	Eink, Operator       bool
-	Theme                string // "light", "dark" or "" to follow the device
+	Theme                string // "light", "dark" or "" if nothing was chosen
+	User                 *accounts.Account
+	Fresh                string // a code to show once
+	AccountsOnly         bool
 	Nav                  []plugins.NavLink
 	HasMap, HasApps      bool
 	V                    string
@@ -325,7 +336,7 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, page
 	v := view{
 		Brand: c.Branding, BrandV: c.Branding.version(),
 		Site: c.Name, Title: title, Section: section, Here: r.URL.RequestURI(),
-		Eink: wantsEink(r), Theme: theme(r), Operator: s.isOperator(r), Nav: s.plug.Nav(), HasMap: s.hasMap(), HasApps: s.hasKind("app"), V: s.assetHash,
+		Eink: wantsEink(r), Theme: theme(r), Operator: s.isOperator(r), User: s.user(r), Fresh: takeFresh(w, r), AccountsOnly: c.AccountsOnly, Nav: s.plug.Nav(), HasMap: s.hasMap(), HasApps: s.hasKind("app"), V: s.assetHash,
 		Rendered: time.Now().Unix(), Data: data,
 	}
 	if r.Method != http.MethodGet {
@@ -341,6 +352,9 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, page
 	h.Set("Content-Type", "text/html; charset=utf-8")
 	h.Set("Content-Security-Policy", pageCSP)
 	h.Set("Cache-Control", "no-cache")
+	if section == "account" || v.Fresh != "" {
+		h.Set("Cache-Control", "no-store")
+	}
 	send(w, r, status, buf.Bytes())
 }
 
@@ -475,6 +489,16 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("GET /community/{id}/edit", s.communityEdit)
 	m.HandleFunc("GET /signed/{id}", s.signedOriginal)
 	m.HandleFunc("GET /keys", s.keys)
+	m.HandleFunc("POST /own", s.own)
+	m.HandleFunc("GET /account", s.account)
+	m.HandleFunc("POST /account", s.accountChange)
+	m.HandleFunc("POST /account/new", s.accountNew)
+	m.HandleFunc("POST /account/sign-in", s.accountSignIn)
+	m.HandleFunc("POST /account/sign-out", s.accountSignOut)
+	m.HandleFunc("POST /account/recover", s.accountRecover)
+	m.HandleFunc("POST /account/passkey/{step}", s.passkey)
+	m.HandleFunc("GET /operator/accounts", s.requireOperator(s.accountsPage))
+	m.HandleFunc("POST /operator/accounts", s.requireOperator(s.accountsSave))
 	m.HandleFunc("POST /keys", s.keyAdd)
 
 	m.HandleFunc("GET /maps", s.mapsPage)

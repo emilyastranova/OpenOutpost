@@ -265,11 +265,12 @@ func (s *Server) placeSave(w http.ResponseWriter, r *http.Request) {
 	d.Lat, d.Lon = r.FormValue("lat"), r.FormValue("lon")
 	rec := store.Record{Kind: store.Place, Title: d.Title, Body: d.Body, Author: d.Author, Category: d.Category, Replaces: d.Replaces, Images: d.Images, Geo: point(d.Lat, d.Lon), Expires: expiry(r.FormValue("days"))}
 	if err == nil {
-		rec, err = s.contribute(rec)
+		rec, err = s.save(w, r, rec)
 	}
 	if err != nil {
 		d.Error = err.Error()
 		if d.Replaces != "" {
+			d.Access = s.accessTo(r, d.Replaces)
 			s.render(w, r, 400, "place", "Change a place", "maps", map[string]any{"Edit": true, "Kinds": PlaceKinds, "Draft": d})
 			return
 		}
@@ -299,15 +300,10 @@ func (s *Server) placePage(w http.ResponseWriter, r *http.Request) {
 		s.notFound(w, r)
 		return
 	}
-	cur := revs[0]
-	for _, p := range revs {
-		if !p.Hidden {
-			cur = p
-			break
-		}
-	}
+	cur := s.current(revs)
+	access := s.accessTo(r, cur.ID)
 	d := map[string]any{"Place": cur, "Revs": revs, "Kinds": PlaceKinds, "Edit": r.URL.Query().Get("edit") != "", "Root": root,
-		"Draft": draft{Title: cur.Title, Body: cur.Body, Category: cur.Category, Lat: cur.Lat(), Lon: cur.Lon(), Replaces: root, Images: cur.Images}}
+		"Draft": draft{Title: cur.Title, Body: cur.Body, Category: cur.Category, Lat: cur.Lat(), Lon: cur.Lon(), Replaces: root, Images: cur.Images, Access: access}, "Access": access}
 	s.render(w, r, 200, "place", cur.Title, "maps", d)
 }
 

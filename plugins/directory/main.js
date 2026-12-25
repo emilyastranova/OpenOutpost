@@ -1,11 +1,11 @@
-// White and yellow pages. Anyone can add an entry. Whoever adds one gets a
-// code for changing or removing it later, and the operator can change any.
+// White and yellow pages. Anyone can add an entry. Whoever adds one owns
+// it, through their account or a code, and the operator can change any.
 
 var KINDS = [["person", "Person"], ["business", "Business"], ["service", "Public service"]];
 var GROUPS = ["Food and farming", "Health", "Repairs and building", "Transport", "Power and radio", "Teaching and childcare", "Shops and trade", "Government", "Other"];
 var FIELDS = { name: 80, group: 40, does: 200, phone: 60, place: 120, hours: 80 };
 var MOST = 5000;
-var e = outpost.escape;
+var e = outpost.escape, own = outpost.owner;
 
 function all() { return outpost.storage.get("entries", []); }
 function save(list) {
@@ -19,14 +19,14 @@ function matches(i, q) {
   return q.toLowerCase().split(/\s+/).every(function (w) { return text.indexOf(w) >= 0; });
 }
 
-function show(i, plain) {
+function show(i, plain, req) {
   var phone = /^\+?[0-9][0-9 ().-]{2,20}$/.test(i.phone || "")
     ? '<a href="tel:' + e(i.phone.replace(/[^0-9+]/g, "")) + '">' + e(i.phone) + "</a>" : e(i.phone || "");
   return '<li class="item" id="' + e(i.id) + '"><strong>' + e(i.name) + "</strong> " +
-    (i.confirmed ? '<span class="tag outpost">Confirmed by operator</span>' : '<span class="tag community">Community</span>') +
+    (i.confirmed ? '<span class="tag outpost">Confirmed by operator</span>' : '<span class="tag community">' + (own.guest(i) ? "Guest" : "Community") + "</span>") +
     (i.does ? "<p>" + e(i.does) + "</p>" : "") + (phone ? '<p class="detail">' + phone + "</p>" : "") +
     '<p class="meta">' + [e(kindName(i.kind)), e(i.group), e(i.place), e(i.hours)].filter(Boolean).join(", ") + "</p>" +
-    (plain ? "" : '<p class="meta"><a href="' + e(outpost.url("/edit", { id: i.id })) + '" aria-label="Change ' + e(i.name) + '">Change</a></p>') + "</li>";
+    (plain || !own.possible(req, i) ? "" : '<p class="meta"><a href="' + e(outpost.url("/edit", { id: i.id })) + '" aria-label="Change ' + e(i.name) + '">Change</a></p>') + "</li>";
 }
 
 outpost.page("/", { title: "Directory", nav: true, offline: true }, function (req) {
@@ -41,7 +41,7 @@ outpost.page("/", { title: "Directory", nav: true, offline: true }, function (re
       '<button>Find</button></form><p><a class="button" href="' + e(outpost.url("/add")) + '">Add yourself or a business</a></p>';
   }
   if (!found.length) html += list.length ? "<p>No entries match that.</p>" : "<p>Nobody is listed yet.</p>";
-  else html += "<h2>" + found.length + (found.length === 1 ? " entry" : " entries") + '</h2><ul class="list">' + found.map(function (i) { return show(i, req.download); }).join("") + "</ul>";
+  else html += "<h2>" + found.length + (found.length === 1 ? " entry" : " entries") + '</h2><ul class="list">' + found.map(function (i) { return show(i, req.download, req); }).join("") + "</ul>";
   // Only businesses and public services travel to other outposts, never people.
   var far = outpost.share.others().filter(function (o) { var i = o.data; return (!kind || i.kind === kind) && (!group || i.group === group) && (!q || matches(i, q)); });
   if (far.length) html += '<h2>Near other outposts</h2><ul class="list">' + far.slice(0, 200).map(function (o) {
@@ -87,11 +87,11 @@ outpost.page("/add", { title: "Add to the directory" }, function (req) {
     var list = all();
     if (!error && list.length >= MOST) error = "The directory is full. Ask the operator to clear out old entries.";
     if (!error) {
-      var code = outpost.token();
-      v.id = outpost.token(); v.code = outpost.hash(code); v.time = Date.now(); v.confirmed = req.operator;
+      var code = own.claim(req, v);
+      v.id = outpost.token(); v.time = Date.now(); v.confirmed = req.operator;
       list.push(v); save(list);
-      return "<h1>You are listed</h1><p>Write down this code. You need it to change or remove the entry, and it is shown only once.</p>" +
-        '<p class="code">' + code + '</p><p><a class="button" href="' + e(outpost.url("/")) + "#" + e(v.id) + '">See the entry</a></p>';
+      return "<h1>You are listed</h1>" + own.receipt(code, "or remove the entry") +
+        '<p><a class="button" href="' + e(outpost.url("/")) + "#" + e(v.id) + '">See the entry</a></p>';
     }
   }
   return "<h1>Add to the directory</h1>" + alarm(error) + '<form method="post" class="form">' + fields(v) +
@@ -104,28 +104,31 @@ outpost.page("/edit", { title: "Change an entry" }, function (req) {
   if (at < 0) return { status: 404, html: "<h1>Not listed</h1><p>That entry has been removed.</p>" };
   var old = list[at], v = old;
   if (req.method === "POST") {
-    if (!req.operator && outpost.hash(tidy(req.form.code, 40).toLowerCase()) !== old.code) error = "That code does not belong to this entry.";
+    if (req.form.action === "owner") { error = own.save(req, old); if (!error) { save(list); return { redirect: "/edit?id=" + old.id }; } }
+    else if (!own.may(req, old)) error = own.refusal(old);
+    else if (req.form.action === "remove" && !own.controls(req, old)) error = "Only the person who added this can remove it.";
     else if (req.form.action === "remove") { list.splice(at, 1); save(list); return { redirect: "/" }; }
-    v = read(req.form); error = error || wrong(v);
+    if (req.form.action !== "owner") { v = read(req.form); error = error || wrong(v); }
     if (!error) {
-      v.id = old.id; v.code = old.code; v.time = Date.now(); if (old.sample) v.sample = true;
+      v.id = old.id; own.keep(old, v); v.time = Date.now();
       // What the operator confirmed is no longer what the entry says.
       v.confirmed = req.operator ? !!req.form.confirmed : false;
       list[at] = v; save(list);
       return { redirect: "/#" + v.id };
     }
   }
+  if (!own.possible(req, old)) return { status: req.method === "POST" ? 403 : 200, html: "<h1>" + e(old.name) + "</h1>" + alarm(error) + own.only(old) };
   return "<h1>Change an entry</h1>" + alarm(error) + '<form method="post" class="form">' + fields(v) +
-    (req.operator ? '<label class="radio"><input type="checkbox" name="confirmed" value="1"' + (old.confirmed ? " checked" : "") + "> <span>I have confirmed this entry</span></label>"
-      : '<label>Code <span class="hint">you got it when you added the entry. If it is lost, ask the operator.</span><input name="code" maxlength="40" autocomplete="off" required></label>') +
-    '<button>Save changes</button><button name="action" value="remove" class="quiet">Remove the entry</button></form>';
+    (req.operator ? '<label class="radio"><input type="checkbox" name="confirmed" value="1"' + (old.confirmed ? " checked" : "") + "> <span>I have confirmed this entry</span></label>" : own.field(req, old)) +
+    "<button>Save changes</button>" + (own.known(req, old) && !own.controls(req, old) ? "" : '<button name="action" value="remove" class="quiet">Remove the entry</button>') + "</form>" + own.settings(req, old);
 });
 
 // For other devices and apps: /x/directory/list
 outpost.page("/list", {}, function () {
-  return { json: { entries: all().map(function (i) { var o = {}; Object.keys(i).forEach(function (k) { if (k !== "code") o[k] = i[k]; }); return o; }) } };
+  return { json: { entries: all().map(own.open) } };
 });
 
+own.list(function (id) { return all().filter(function (i) { return i.owner === id; }).map(function (i) { return { title: i.name, path: "/edit?id=" + i.id, snippet: i.group }; }); });
 outpost.search.provide(function (q) {
   return all().filter(function (i) { return matches(i, q); }).slice(0, 10).map(function (i) {
     return { title: i.name, path: "/#" + i.id, snippet: [i.does, i.phone, i.place].filter(Boolean).join(", ") };

@@ -133,17 +133,36 @@
       return r.json().then(function (a) {
         var rest = load("outbox", []); rest.shift(); keep("outbox", rest);
         note(r.ok ? "Your saved " + (box[0].kind || "post") + " was sent." : "Your saved " + (box[0].kind || "post") + " was refused: " + a.error + ". Its text: " + (box[0].title || "") + " " + box[0].body);
+        if (r.ok && a.code) { // shown until the reader closes it, because it cannot be looked up again
+          var c = load("codes", []); c.push({ title: a.title, url: a.url, code: a.code }); keep("codes", c); codes();
+        }
         if (r.ok) flush();
       });
     }).catch(function () {});
   }
+  // A guest's code for something just added is shown on its page.
+  function fresh(a) { keep("codes", load("codes", []).concat([{ title: a.title, url: a.url, code: a.code }])); if (a.url.split("#")[0] === location.pathname) location.reload(); else location.href = a.url; }
+  function codes() {
+    var l = load("codes", []), old = $("[data-codes]"), main = $("#main");
+    if (old) old.parentNode.removeChild(old);
+    if (!l.length || !main) return;
+    var box = doc.createElement("div"); box.className = "wrap"; box.setAttribute("data-codes", "");
+    var in_ = doc.createElement("div"); in_.className = "receipt"; in_.setAttribute("role", "status"); box.appendChild(in_);
+    var line = function (t, c) { var p = doc.createElement("p"); p.textContent = t; if (c) p.className = c; in_.appendChild(p); };
+    line("Write this down. You need it to change or take down what you added, and it is shown only once.");
+    l.forEach(function (x) { if (l.length > 1 || x.url.split("#")[0] !== location.pathname) line((x.title || "Reply") + ":"); line(x.code, "code"); });
+    var b = doc.createElement("button"); b.type = "button"; b.textContent = "I have written it down";
+    b.onclick = function () { keep("codes", []); codes(); };
+    in_.appendChild(b); main.insertBefore(box, main.firstChild);
+  }
+  codes();
   function note(t) { var n = $("[data-saved-copy]"); n.hidden = false; n.textContent = t; }
 
   each("form[data-outbox]", function (f) {
     f.addEventListener("submit", function (ev) {
       ev.preventDefault();
       var g = function (n) { var e = f.elements[n]; return e ? e.value : ""; };
-      var p = { kind: f.getAttribute("data-outbox"), title: g("title"), body: g("body"), author: g("author"), category: g("category"), replaces: g("replaces"), parent: f.getAttribute("data-parent") || "", lat: g("lat"), lon: g("lon"), days: g("days") };
+      var p = { kind: f.getAttribute("data-outbox"), title: g("title"), body: g("body"), author: g("author"), category: g("category"), replaces: g("replaces"), code: g("code"), parent: f.getAttribute("data-parent") || "", lat: g("lat"), lon: g("lon"), days: g("days") };
       var out = f.querySelector("[data-outbox-status]"), btn = f.querySelector("button");
       var pick = f.querySelector("[type=file]"), files = pick ? pick.files : [], full = !!f.querySelector("[name=quality][value=full]:checked");
       p.images = [];
@@ -158,6 +177,7 @@
           btn.disabled = false;
           if (!r.ok) { out.textContent = "Not posted: " + a.error + "."; return; }
           f.reset();
+          if (a.code) { fresh(a); return; }
           if (a.url.split("#")[0] === location.pathname) { location.hash = a.id; location.reload(); } else location.href = a.url;
         });
       }).catch(function (e) {

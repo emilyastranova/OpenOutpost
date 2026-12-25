@@ -1,12 +1,9 @@
 :root{--ground:#e9eee9;--sheet:#fbfcfa;--ink:#14231e;--mute:#51635b;--line:#c6d0c8;--pine:#17342b;--pine-ink:#eef4ef;--blaze:#f3bd2e;
 --source:#1b568f;--outpost:#1f6049;--community:#a34a06;--bad:#a3201c;--link:#134f80;
---sans:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;--read:Charter,"Bitstream Charter","Sitka Text",Cambria,"Noto Serif",serif;color-scheme:light dark}
-@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--ground:#0e1814;--sheet:#15221d;--ink:#e3ebe5;--mute:#9db0a6;--line:#2c3e36;--pine:#0a120f;--pine-ink:#e3ebe5;
---source:#7fb7ea;--outpost:#7cc9a8;--community:#f0a060;--bad:#ff8d85;--link:#8fc3ee}}
-/* The same colours again, for people who choose dark themselves. */
+--sans:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;--read:Charter,"Bitstream Charter","Sitka Text",Cambria,"Noto Serif",serif;color-scheme:light}
+/* Light unless someone chooses dark with the button. */
 :root[data-theme=dark]{color-scheme:dark;--ground:#0e1814;--sheet:#15221d;--ink:#e3ebe5;--mute:#9db0a6;--line:#2c3e36;--pine:#0a120f;--pine-ink:#e3ebe5;
 --source:#7fb7ea;--outpost:#7cc9a8;--community:#f0a060;--bad:#ff8d85;--link:#8fc3ee}
-:root[data-theme=light]{color-scheme:light}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--ground);color:var(--ink);font:1.0625rem/1.55 var(--sans)}
@@ -37,9 +34,10 @@ h2{font-size:1.25rem;margin:2.2rem 0 .6rem}
 .top svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .theme button{background:none;border:0;color:inherit;padding:.6rem}.theme button:hover{color:var(--blaze)}
 .theme .to-light{display:none}
-@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .to-dark{display:none}:root:not([data-theme=light]) .to-light{display:block}}
 :root[data-theme=dark] .to-dark{display:none}:root[data-theme=dark] .to-light{display:block}
-@media(min-width:60.01rem){.menu-box{display:none}.theme{order:3}}
+@media(min-width:60.01rem){.menu-box{display:none}.theme{order:3}.who{order:4}}
+.top .who{padding:.6rem;border-radius:99px}.top .who:hover{color:var(--blaze)}.who .in{fill:var(--blaze);stroke:var(--blaze)}
+.own details{margin:.4rem 0}.as{margin:0}
 @media(max-width:60rem){
 .top .wrap{flex-wrap:wrap;gap:0 .2rem;position:relative}
 .menu-button{display:block}.menu-box{right:.5rem;top:.5rem}

@@ -40,7 +40,9 @@ Under **Bulletins**, an operator can publish notices that appear at the top of t
 - Library files, maps and apps that you choose
 - New versions of OpenOutpost, if ticked
 
-When you hide or remove something, that travels too. Pins, passwords, settings and sample content never do.
+When you hide or remove something, that travels too. Pins, accounts, passwords, codes, settings and sample content never do.
+
+What someone wrote can only be changed at the outpost where they wrote it. If a page is changed at another outpost, that arrives as a suggestion, and the operator can endorse it.
 
 ### Updating OpenOutpost by hand
 

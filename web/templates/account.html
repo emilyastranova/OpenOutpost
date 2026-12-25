@@ -1,0 +1,39 @@
+{{define "scripts"}}<script src="/static/account.js?v={{.V}}" defer></script>
+{{end}}
+{{define "long"}}<label class="radio"><input type="checkbox" name="long" value="1" checked> <span>Keep me signed in on this device. Untick it on a shared computer.</span></label>{{end}}
+{{define "content"}}{{$d := .Data}}<div class="wrap read">
+{{if $d.Code}}<h1>{{$d.CodeFor}}, write this down</h1>
+<div class="receipt" role="status"><p>This recovery code lets you back in if you forget your password. It is shown only once, and any older one no longer works.</p><p class="code">{{$d.Code}}</p>
+<p class="hint">Keep it on paper, somewhere safe. If you lose it too, the operator can give you a new one.</p></div>
+<p><a class="button" href="/account">I have written it down</a></p>
+{{else if $d.User}}<h1>{{$d.User.Name}}</h1>
+{{if $d.Error}}<p class="error" role="alert">{{$d.Error}}</p>{{end}}
+<p>You are signed in on {{count $d.Devices "device" "devices"}}. This account works only at {{.Site}}, and never leaves it.</p>
+<form method="post" action="/account/sign-out" class="row"><button>Sign out</button></form>
+<section><h2>What I added</h2>{{if or $d.Posts $d.Listed}}<ul class="list">{{range $d.Posts}}<li class="item"><a href="{{.URL}}"><strong>{{if .Title}}{{.Title}}{{else}}Reply{{end}}</strong></a><p class="meta">{{date .Time}}</p></li>{{end}}
+{{range $d.Listed}}<li class="item"><a href="{{.URL}}"><strong>{{.Title}}</strong></a><p class="meta">{{.Plugin}}{{if .Snippet}}, {{.Snippet}}{{end}}</p></li>{{end}}</ul>{{else}}<p>Nothing yet. If you added something as a guest, open it and use its code to move it here.</p>{{end}}</section>
+<section><h2>Passkeys</h2><p>Sign in with your fingerprint, face or screen lock instead of a password.</p>
+{{if $d.User.Passkeys}}<ul class="list">{{range $d.User.Passkeys}}<li class="item"><strong>{{.Name}}</strong><p class="meta">Works at {{.Site}}, added {{date .Added}}</p><form method="post" action="/account"><input type="hidden" name="key" value="{{.ID}}"><button name="do" value="passkey">Remove</button></form></li>{{end}}</ul>{{end}}
+{{template "keyhelp" $d}}{{if $d.Keys}}<form class="form" data-passkey-add hidden><label>Name for this passkey<input name="name" maxlength="60" placeholder="My phone"></label><button>Add a passkey</button> <span data-passkey-status role="status"></span></form>{{end}}</section>
+<section><h2>Security</h2>
+<details><summary>Change my password</summary><form method="post" action="/account" class="form"><label>Current password<input type="password" name="password" required autocomplete="current-password"></label><label>New password <span class="hint">at least 8 characters</span><input type="password" name="next" required minlength="8" autocomplete="new-password"></label><p class="hint">Other devices are signed out.</p><button name="do" value="password">Change it</button></form></details>
+<details><summary>Get a new recovery code</summary><form method="post" action="/account" class="form"><label>Password<input type="password" name="password" required autocomplete="current-password"></label><button name="do" value="recovery">Show a new code</button></form></details>
+<details><summary>Sign out other devices</summary><form method="post" action="/account" class="form"><p>Use this if you lost a phone or forgot to sign out somewhere.</p><button name="do" value="devices">Sign them out</button></form></details>
+<details><summary>Delete my account</summary><form method="post" action="/account" class="form"><p>What you added stays, and only the operator can change it afterwards. Take down anything you do not want to leave first.</p><label>Password<input type="password" name="password" required autocomplete="current-password"></label><label class="radio"><input type="checkbox" name="sure" value="1" required> <span>Delete it for good</span></label><button name="do" value="delete">Delete my account</button></form></details></section>
+{{else if $d.Recover}}<h1>Get back into your account</h1>
+{{if $d.Error}}<p class="error" role="alert">{{$d.Error}}</p>{{end}}{{template "plain" $d}}
+<form method="post" action="/account/recover" class="form"><label>Name<input name="name" required maxlength="60" value="{{$d.Name}}" autocomplete="username"></label><label>Recovery code<input name="recovery" required maxlength="40" autocomplete="off"></label><label>New password <span class="hint">at least 8 characters</span><input type="password" name="password" required minlength="8" autocomplete="new-password"></label><button>Set the new password</button></form>
+<p>No recovery code either? The operator can give you a new one.</p>
+{{else}}<h1>Sign in</h1>
+{{if $d.Error}}<p class="error" role="alert">{{$d.Error}}</p>{{end}}{{template "plain" $d}}
+{{if $d.Keys}}<div data-passkey-in hidden data-back="{{$d.Back}}"><p><button type="button">Sign in with a passkey</button> <span data-passkey-status role="status"></span></p></div>{{end}}
+<form method="post" action="/account/sign-in" class="form"><input type="hidden" name="back" value="{{$d.Back}}"><label>Name<input name="name" required maxlength="60" value="{{if not $d.New}}{{$d.Name}}{{end}}" autocomplete="username"></label><label>Password<input type="password" name="password" required autocomplete="current-password"></label>{{template "long"}}<button>Sign in</button></form>
+<p><a href="/account?recover=1">I forgot my password</a></p>
+<section id="new"><h2>Make an account</h2>
+{{if $d.NewError}}<p class="error" role="alert">{{$d.NewError}}</p>{{end}}
+{{if and $d.NoSignUp (not .Operator)}}<p>The operator has turned off new accounts. Ask them for one.</p>{{else}}
+<p>{{if .AccountsOnly}}You need one to post here.{{else}}You can post without one.{{end}} With an account, your name is yours alone, and only you, your helpers and the operator can change what you add. No email or phone number is needed.</p>
+<form method="post" action="/account/new" class="form"><label>Name <span class="hint">everyone can see it. It does not have to be your real name.</span><input name="name" required minlength="2" maxlength="40" value="{{if $d.New}}{{$d.Name}}{{end}}" autocomplete="username"></label><label>Password <span class="hint">at least 8 characters. A few random words are easy to remember.</span><input type="password" name="password" required minlength="8" autocomplete="new-password"></label>{{if .Operator}}<label class="radio"><input type="checkbox" name="for" value="1"> <span>This is for someone else, so do not sign me in</span></label>{{end}}{{template "long"}}<button>Make an account</button></form>{{end}}</section>{{end}}
+</div>{{end}}
+{{define "plain"}}{{if not .Secure}}<p class="notice">This connection is not encrypted, so others on the network could read your password. {{if .KeyAddress}}Use the <a href="{{.KeyAddress}}/account">secure address</a> if you can, and do{{else}}Do{{end}} not reuse a password from anywhere else.</p>{{end}}{{end}}
+{{define "keyhelp"}}{{if not .Keys}}<p class="notice">Passkeys do not work at this address, because browsers only allow them at a secure address with a name.{{if .KeyAddress}} <a href="/offline#secure">Accept this outpost's certificate</a>, then open <a href="{{.KeyAddress}}/account">{{.KeyAddress}}</a>.{{end}}</p>{{end}}{{end}}

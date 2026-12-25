@@ -39,16 +39,16 @@ func TestSupplies(t *testing.T) {
 		}
 		return
 	}
-	_, page := x.form("/x/supplies/holders", "name", "Clinic <b>", "kind", "Clinic", "locked", "1")
+	_, page := x.form("/x/supplies/holders", "name", "Clinic <b>", "kind", "Clinic")
 	code := secret(t, page)
 	clinic := read().Holders[0].ID
 
-	// Locked stock needs its code.
+	// Stock needs the code of its holder.
 	_, page = x.form("/x/supplies/", "name", "Bandages", "count", "9", "holder", clinic)
-	has(t, page, "locked by Clinic &lt;b&gt;")
+	has(t, page, "Enter the code for Clinic &lt;b&gt;")
 	x.form("/x/supplies/", "name", "Bandages", "count", "9", "holder", clinic, "code", code)
-	x.form("/x/supplies/", "name", "Water", "count", "100", "unit", "litres", "low", "20")
-	x.form("/x/supplies/", "name", "Rice", "count", "10,5", "unit", "kg")
+	x.form("/x/supplies/", "name", "Water", "count", "100", "unit", "litres", "low", "20", "open", "1")
+	x.form("/x/supplies/", "name", "Rice", "count", "10,5", "unit", "kg", "open", "1")
 	d := read()
 	if len(d.Items) != 3 || d.Items[1].Count != 10.5 {
 		t.Fatalf("%+v", d.Items)
@@ -57,15 +57,26 @@ func TestSupplies(t *testing.T) {
 	x.form("/x/supplies/", "id", bandages, "change", "-1")
 	x.form("/x/supplies/item?id="+bandages, "action", "move", "count", "3", "to", "", "code", "wrong")
 	if read().Items[0].Count != 9 {
-		t.Error("locked stock changed without its code")
+		t.Error("stock changed without its code")
 	}
-	x.form("/x/supplies/item?id="+bandages, "action", "move", "count", "3", "to", "", "code", code)
+	_, page = x.form("/x/supplies/item?id="+bandages, "action", "move", "count", "3", "to", "", "code", code)
+	shared := secret(t, page)
+	for _, i := range read().Items {
+		if i.Name == "Bandages" && i.Holder == "" {
+			x.form("/x/supplies/item?id="+i.ID, "name", "Bandages", "count", "3", "open", "1", "code", shared)
+		}
+	}
+	// Anyone may count open stock, but not rename or remove it.
+	x.form("/x/supplies/item?id="+water, "name", "Beer", "count", "1")
+	x.form("/x/supplies/item?id="+water, "action", "remove")
+	x.form("/x/supplies/item?id="+water, "action", "count", "count", "100")
 	if d = read(); len(d.Items) != 4 || d.Items[0].Count+d.Items[1].Count != 9 {
 		t.Errorf("handing over lost something: %+v", d.Items)
 	}
 
 	// Packing kits uses stock, and what is missing can be asked for.
-	x.form("/x/supplies/kits", "name", "Three days", "contents", "12 litres water\n- 2 kg of rice\nBandages", "ready", "0")
+	_, page = x.form("/x/supplies/kits", "name", "Three days", "contents", "12 litres water\n- 2 kg of rice\nBandages", "ready", "0")
+	kitCode := secret(t, page)
 	d = read()
 	if len(d.Kits) != 1 {
 		t.Fatal(d)
@@ -73,14 +84,18 @@ func TestSupplies(t *testing.T) {
 	kit := "/x/supplies/kit?id=" + d.Kits[0].ID
 	has(t, x.get(kit), "Stock is enough for 5 more")
 	x.form(kit, "action", "pack", "n", "2")
+	if read().Kits[0].Ready != 0 {
+		t.Error("a kit was packed without its code")
+	}
+	x.form(kit, "action", "pack", "n", "2", "code", kitCode)
 	d = read()
 	if d.Kits[0].Ready != 2 || d.Items[3].Count != 76 || d.Items[3].ID != water {
 		t.Errorf("%+v", d)
 	}
-	_, page = x.form(kit, "action", "pack", "n", "2")
+	_, page = x.form(kit, "action", "pack", "n", "2", "code", kitCode)
 	has(t, page, "only enough for 1")
-	x.form(kit, "action", "give", "n", "1", "to", "Ann")
-	_, page = x.form(kit, "action", "ask", "n", "10")
+	x.form(kit, "action", "give", "n", "1", "to", "Ann", "code", kitCode)
+	_, page = x.form(kit, "action", "ask", "n", "10", "code", kitCode)
 	has(t, page, "Water", "44 litres", "Rice")
 
 	// A request, a pledge, and closing it with the code.

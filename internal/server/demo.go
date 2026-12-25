@@ -126,7 +126,7 @@ func (s *Server) AddDemo() error {
 
 	now := time.Now()
 	entry := func(i int, kind, name, group, does, phone, place, hours string, ok bool) map[string]any {
-		return map[string]any{"id": fmt.Sprintf("sample-%02d", i), "code": randomHex(32), "time": now.Add(-time.Duration(i) * d).UnixMilli(), "sample": true,
+		return map[string]any{"id": fmt.Sprintf("sample-%02d", i), "time": now.Add(-time.Duration(i) * d).UnixMilli(), "sample": true,
 			"kind": kind, "name": name, "group": group, "does": does, "phone": phone, "place": place, "hours": hours, "confirmed": ok}
 	}
 	if err := s.demoData("directory", "entries", []map[string]any{
@@ -146,7 +146,7 @@ func (s *Server) AddDemo() error {
 		return err
 	}
 	job := func(i int, kind, title, details, pay, place, contact, name string, days int, filled bool) map[string]any {
-		return map[string]any{"id": fmt.Sprintf("sample-%02d", i), "code": randomHex(32), "sample": true, "kind": kind, "title": title, "details": details, "pay": pay, "place": place,
+		return map[string]any{"id": fmt.Sprintf("sample-%02d", i), "sample": true, "kind": kind, "title": title, "details": details, "pay": pay, "place": place,
 			"contact": contact, "name": name, "filled": filled, "time": now.Add(-time.Duration(i) * d).UnixMilli(), "ends": now.Add(time.Duration(days) * d).UnixMilli()}
 	}
 	if err := s.demoData("jobs", "jobs", []map[string]any{
@@ -160,12 +160,12 @@ func (s *Server) AddDemo() error {
 		return err
 	}
 	ms := func(ago time.Duration) int64 { return now.Add(-ago).UnixMilli() }
-	holder := func(id, name, kind, place, contact string, locked bool) map[string]any {
-		return map[string]any{"id": id, "name": name, "kind": kind, "place": place, "contact": contact, "locked": locked, "code": randomHex(32), "time": ms(9 * d), "sample": true}
+	holder := func(id, name, kind, place, contact string, open bool) map[string]any {
+		return map[string]any{"id": id, "name": name, "kind": kind, "place": place, "contact": contact, "open": open, "time": ms(9 * d), "sample": true}
 	}
 	if err := s.demoData("supplies", "holders", []map[string]any{
-		holder("sample-clinic", "Cedar Hollow Clinic", "Clinic", "12 Main Street", "555-0100", true),
-		holder("sample-hall", "Town Hall store", "Town store", "Basement, 1 Main Street", "555-0102", false),
+		holder("sample-clinic", "Cedar Hollow Clinic", "Clinic", "12 Main Street", "555-0100", false),
+		holder("sample-hall", "Town Hall store", "Town store", "Basement, 1 Main Street", "555-0102", true),
 		holder("sample-feed", "Alder Feed and Seed", "Business", "Mill Lane", "555-0110", false),
 		holder("sample-dee", "Dee", "Household", "Blue house, Mill Lane", "555-0125", false),
 	}); err != nil {
@@ -209,7 +209,7 @@ func (s *Server) AddDemo() error {
 		if pledges == nil {
 			pledges = []map[string]any{}
 		}
-		return map[string]any{"id": fmt.Sprintf("sample-r%d", i), "code": randomHex(32), "item": item, "count": count, "unit": unit, "when": when, "who": who, "place": place, "contact": contact, "why": why,
+		return map[string]any{"id": fmt.Sprintf("sample-r%d", i), "item": item, "count": count, "unit": unit, "when": when, "who": who, "place": place, "contact": contact, "why": why,
 			"time": ms(time.Duration(i) * 9 * h), "ends": now.Add(20 * d).UnixMilli(), "pledges": pledges, "sample": true}
 	}
 	if err := s.demoData("supplies", "requests", []map[string]any{
@@ -220,7 +220,7 @@ func (s *Server) AddDemo() error {
 		return err
 	}
 	deal := func(i int, kind, cat, title, details, price, swap, amount, place, contact, name, state string) map[string]any {
-		return map[string]any{"id": fmt.Sprintf("sample-%02d", i), "code": randomHex(32), "kind": kind, "cat": cat, "title": title, "details": details, "price": price, "swap": swap, "amount": amount, "place": place, "contact": contact, "name": name, "state": state,
+		return map[string]any{"id": fmt.Sprintf("sample-%02d", i), "kind": kind, "cat": cat, "title": title, "details": details, "price": price, "swap": swap, "amount": amount, "place": place, "contact": contact, "name": name, "state": state,
 			"time": ms(time.Duration(i) * 11 * h), "ends": now.Add(25 * d).UnixMilli(), "sample": true}
 	}
 	if err := s.demoData("market", "listings", []map[string]any{

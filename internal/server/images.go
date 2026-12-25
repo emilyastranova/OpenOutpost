@@ -263,6 +263,10 @@ func (s *Server) apiImage(w http.ResponseWriter, r *http.Request) {
 		apiError(w, r, 429, "too many pictures, try again shortly")
 		return
 	}
+	if s.config().AccountsOnly && s.user(r) == nil && !s.isOperator(r) {
+		apiError(w, r, 403, errSignIn.Error())
+		return
+	}
 	data, err := io.ReadAll(r.Body)
 	if err != nil {
 		apiError(w, r, 413, fmt.Sprintf("pictures can be up to %d MB", maxUpload>>20))

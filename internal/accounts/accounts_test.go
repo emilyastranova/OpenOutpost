@@ -1,0 +1,179 @@
+package accounts
+
+import (
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/sha256"
+	"crypto/tls"
+	"crypto/x509"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestAccounts(t *testing.T) {
+	dir := t.TempDir()
+	s, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ann, rec, err := s.Create("  Ann  Lee ", "correct horse")
+	if err != nil || ann.Name != "Ann Lee" {
+		t.Fatal(ann, err)
+	}
+	for _, bad := range [][2]string{{"ann-lee", "long enough"}, {"ＡＮＮ LEE", "long enough"}, {"A", "long enough"}, {"<b>", "long enough"}, {"Bo", "short"}, {"Bobby Tables", "bobby tables"}} {
+		if _, _, err := s.Create(bad[0], bad[1]); err == nil {
+			t.Error("accepted", bad)
+		}
+	}
+	if _, err := s.SignIn("ANN LEE", "correct horse"); err != nil {
+		t.Error(err)
+	}
+	for _, bad := range [][2]string{{"Ann Lee", "wrong"}, {"", "decoy"}, {"Nobody", "decoy"}} {
+		if a, err := s.SignIn(bad[0], bad[1]); err != ErrSignIn || a != nil {
+			t.Error("signed in as", bad, a)
+		}
+	}
+	one, _ := s.Start(ann.ID, true)
+	two, _ := s.Start(ann.ID, false)
+	if s.Session(one) == nil || s.Session(two).ID != ann.ID || s.Session(strings.Repeat("0", 64)) != nil {
+		t.Error("sessions are mixed up")
+	}
+	b, _ := os.ReadFile(filepath.Join(dir, "accounts.json"))
+	for _, secret := range []string{one, "correct horse", rec} {
+		if strings.Contains(string(b), secret) {
+			t.Error("a secret is stored as it is")
+		}
+	}
+	if s, err = Open(dir); err != nil || s.Session(one) == nil {
+		t.Fatal("not signed in after a restart", err)
+	}
+	if err := s.ChangePassword(ann.ID, "correct horse", "battery staple", one); err != nil || s.Session(one) == nil || s.Session(two) != nil {
+		t.Error("changing the password should sign out only other devices", err)
+	}
+	_, next, err := s.Recover("ann lee", strings.ToUpper(rec), "third password")
+	if err != nil || s.Session(one) != nil {
+		t.Error("recovery", err)
+	}
+	if _, _, err := s.Recover("ann lee", rec, "fourth password"); err != ErrRecovery {
+		t.Error("a recovery code worked twice")
+	}
+	if _, _, err := s.Recover("ann lee", next, "short"); err == nil {
+		t.Error("recovery took a weak password")
+	}
+	s.Suspend(ann.ID, true)
+	if _, err := s.SignIn("Ann Lee", "third password"); err != ErrSuspended {
+		t.Error(err)
+	}
+	if _, err := s.Start(ann.ID, true); err == nil {
+		t.Error("a suspended account got a session")
+	}
+}
+
+func TestRights(t *testing.T) {
+	s, _ := Open(t.TempDir())
+	ann, _, _ := s.Create("Ann", "long enough")
+	bo, _, _ := s.Create("Bo Berg", "long enough")
+	if c, _ := s.Claim("a", ann); c != "" {
+		t.Error("an account needs no code")
+	}
+	c, _ := s.Claim("b", nil)
+	s.Claim("c", nil)
+	for _, x := range []struct {
+		thing string
+		who   *Account
+		code  string
+		want  string
+	}{{"a", ann, "", Own}, {"a", bo, "", None}, {"a", nil, c, None}, {"b", nil, strings.ToUpper(c), ByCode}, {"b", nil, "", None}, {"c", nil, c, None}, {"unknown", ann, "x", None}} {
+		if got := s.Right(x.thing, x.who, x.code); got != x.want {
+			t.Errorf("%+v: %q", x, got)
+		}
+	}
+	ids, err := s.Helpers("bo berg, Ann")
+	if err != nil || len(ids) != 2 || s.Names(ids) != "Bo Berg, Ann" {
+		t.Error(ids, err)
+	}
+	if _, err := s.Helpers("Cy"); err == nil {
+		t.Error("an unknown helper was accepted")
+	}
+	s.SetOwner("a", func(o *Owner) { o.Helpers = ids })
+	if s.Right("a", bo, "") != Helper {
+		t.Error("a helper cannot help")
+	}
+	s.Delete(ann.ID)
+	if again, _, _ := s.Create("Ann", "long enough"); s.Right("a", again, "") != None {
+		t.Error("a new account took over an old one's things")
+	}
+}
+
+func TestPasskeys(t *testing.T) {
+	s, _ := Open(t.TempDir())
+	ann, _, _ := s.Create("Ann", "long enough")
+	bo, _, _ := s.Create("Bo", "long enough")
+	const site, origin = "outpost.local", "https://outpost.local:8443"
+	k, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	pub, _ := x509.MarshalPKIXPublicKey(&k.PublicKey)
+	id := []byte("credential")
+	auth := func(site string, flags byte, extra []byte) []byte {
+		h := sha256.Sum256([]byte(site))
+		return append(append(h[:], flags, 0, 0, 0, 0), extra...)
+	}
+	client := func(kind, ch, origin string) string {
+		return raw.EncodeToString([]byte(`{"type":"` + kind + `","challenge":"` + ch + `","origin":"` + origin + `"}`))
+	}
+	made := append(append(make([]byte, 16), 0, byte(len(id))), id...)
+	add := func(who, ch string) error {
+		return s.AddPasskey(who, Proof{ID: raw.EncodeToString(id), PublicKey: raw.EncodeToString(pub), ClientData: client("webauthn.create", ch, origin), AuthData: raw.EncodeToString(auth(site, 0x45, made))}, site, origin)
+	}
+	if add(bo.ID, s.Challenge(ann.ID)) == nil {
+		t.Error("someone else's challenge was accepted")
+	}
+	if err := add(ann.ID, s.Challenge(ann.ID)); err != nil {
+		t.Fatal(err)
+	}
+	if add(bo.ID, s.Challenge(bo.ID)) == nil {
+		t.Error("the same passkey was added twice")
+	}
+	sign := func(ch, kind, origin, at string, flags byte, signer *ecdsa.PrivateKey) (*Account, error) {
+		a, c := auth(at, flags, nil), client(kind, ch, origin)
+		cb, _ := raw.DecodeString(c)
+		sum := sha256.Sum256(cb)
+		m := sha256.Sum256(append(a[:len(a):len(a)], sum[:]...))
+		sig, _ := ecdsa.SignASN1(rand.Reader, signer, m[:])
+		return s.PasskeySignIn(Proof{ID: raw.EncodeToString(id), ClientData: c, AuthData: raw.EncodeToString(a), Signature: raw.EncodeToString(sig)}, site, origin1)
+	}
+	ch := s.Challenge("")
+	if a, err := sign(ch, "webauthn.get", origin, site, 5, k); err != nil || a.ID != ann.ID {
+		t.Fatal(a, err)
+	}
+	other, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	for name, f := range map[string]func() (*Account, error){
+		"replay":        func() (*Account, error) { return sign(ch, "webauthn.get", origin, site, 5, k) },
+		"made up":       func() (*Account, error) { return sign("AAAA", "webauthn.get", origin, site, 5, k) },
+		"wrong origin":  func() (*Account, error) { return sign(s.Challenge(""), "webauthn.get", "https://evil", site, 5, k) },
+		"wrong site":    func() (*Account, error) { return sign(s.Challenge(""), "webauthn.get", origin, "evil", 5, k) },
+		"wrong kind":    func() (*Account, error) { return sign(s.Challenge(""), "webauthn.create", origin, site, 5, k) },
+		"no check":      func() (*Account, error) { return sign(s.Challenge(""), "webauthn.get", origin, site, 1, k) },
+		"other key":     func() (*Account, error) { return sign(s.Challenge(""), "webauthn.get", origin, site, 5, other) },
+		"for adding it": func() (*Account, error) { return sign(s.Challenge(ann.ID), "webauthn.get", origin, site, 5, k) },
+	} {
+		if a, err := f(); err == nil || a != nil {
+			t.Error(name, "was accepted")
+		}
+	}
+}
+
+const origin1 = "https://outpost.local:8443"
+
+func TestPasskeySite(t *testing.T) {
+	for host, want := range map[string][2]string{"192.168.0.5:8443": {}, "[fe80::1]:8443": {}, "outpost.local:8443": {"", "outpost.local"}, "localhost:8080": {"localhost", "localhost"}} {
+		p, _, _ := PasskeySite(&http.Request{Host: host})
+		e, _, _ := PasskeySite(&http.Request{Host: host, TLS: &tls.ConnectionState{}})
+		if p != want[0] || e != want[1] {
+			t.Errorf("%s: %q %q", host, p, e)
+		}
+	}
+}

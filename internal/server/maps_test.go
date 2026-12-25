@@ -13,13 +13,17 @@ func TestPlaces(t *testing.T) {
 	if code, page := x.form("/maps/places", "title", "Nowhere", "lat", "91", "lon", "0"); code != 400 || !strings.Contains(page, "Not saved") {
 		t.Error("accepted a place off the earth", code)
 	}
-	x.form("/maps/places", "title", "Well <b>", "category", "water", "lat", "38.5750, -109.5520", "body", "Hand pump")
+	_, page := x.form("/maps/places", "title", "Well <b>", "category", "water", "lat", "38.5750, -109.5520", "body", "Hand pump")
 	l := x.s.places()
 	if len(l) != 1 || l[0].Geo.Lat != 38.575 || l[0].Geo.Lon != -109.552 {
 		t.Fatalf("%+v", l)
 	}
-	x.form("/maps/places", "title", "Well, closed", "category", "closed", "lat", "38.5750", "lon", "-109.5520", "replaces", l[0].ID, "days", "7")
-	page := x.get("/maps/place/" + l[0].ID)
+	code := secret(t, page)
+	if st, _ := x.form("/maps/places", "title", "Tampered", "lat", "1", "lon", "1", "replaces", l[0].ID); st != 400 {
+		t.Error("a place was changed without its code:", st)
+	}
+	x.form("/maps/places", "code", code, "title", "Well, closed", "category", "closed", "lat", "38.5750", "lon", "-109.5520", "replaces", l[0].ID, "days", "7")
+	page = x.get("/maps/place/" + l[0].ID)
 	has(t, page, "Well, closed", "Earlier versions", "Well &lt;b&gt;", "Until")
 	if n := len(x.s.places()); n != 1 {
 		t.Error("places:", n)

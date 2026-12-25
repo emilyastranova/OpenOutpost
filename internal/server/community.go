@@ -9,6 +9,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"openoutpost/internal/accounts"
 	"openoutpost/internal/carry"
 	"openoutpost/internal/clean"
 	"openoutpost/internal/library"
@@ -72,6 +73,7 @@ func (s *Server) present(it store.Item) post {
 	}
 	p.Prov = library.Provenance{Kind: library.Community, Author: it.Author, Endorsed: it.Endorsed}
 	p.Prov.Official = it.Kind == store.Bulletin
+	p.Prov.Guest = !it.Member && it.Kind != store.Bulletin && it.Fingerprint == ""
 	if f := it.From; f != nil {
 		p.Prov.From = &library.From{Outpost: f.Outpost, Code: carry.Code(f.Key), Trusted: s.net.trusts(f.Key), Endorsed: f.Endorsed, Via: via(f.Path)}
 	}
@@ -140,7 +142,7 @@ func (s *Server) communityPages() []post {
 func (s *Server) latest(kind string) []store.Item {
 	seen := map[string]bool{}
 	var out []store.Item
-	for _, i := range s.byTime(s.db.List(func(i store.Item) bool { return i.Kind == kind && !i.Hidden })) {
+	for _, i := range s.byTime(s.db.List(func(i store.Item) bool { return i.Kind == kind && !i.Hidden && s.counts(i) })) {
 		if !seen[rootOf(i.Record)] {
 			seen[rootOf(i.Record)] = true
 			out = append(out, i)
@@ -170,7 +172,44 @@ func (s *Server) allKeys() []store.Item {
 // contribute validates and stores a contribution. The web forms, the API and
 // plugins all go through it.
 func (s *Server) contribute(r store.Record) (store.Record, error) {
-	in := store.Record{
+	r.Member = r.Author != ""
+	out, _, err := s.contributeAs(r, actor{system: true})
+	return out, err
+}
+
+// contributeAs is contribute for a visitor. A guest gets back the code for
+// changing what they added.
+func (s *Server) contributeAs(r store.Record, by actor) (store.Record, string, error) {
+	if !by.system {
+		if s.config().AccountsOnly && by.user == nil && !by.operator {
+			return r, "", errSignIn
+		}
+		r.Member = by.user != nil || by.operator
+		if by.user != nil {
+			r.Author = by.user.Name
+		}
+		if r.Replaces != "" {
+			old, ok := s.db.Get(r.Replaces)
+			if ok && old.Kind == r.Kind {
+				if err := s.mayChange(rootOf(old.Record), by); err != nil {
+					return r, "", err
+				}
+			}
+		}
+	}
+	out, err := s.check(r, by)
+	if err != nil {
+		return out, "", err
+	}
+	code := ""
+	if out.Replaces == "" && (out.Kind != store.Reply || by.user != nil) {
+		code = s.claim(out.ID, by)
+	}
+	return out, code, nil
+}
+
+func (s *Server) check(r store.Record, by actor) (store.Record, error) {
+	in := store.Record{Member: r.Member,
 		Kind: r.Kind, Title: strings.Join(strings.Fields(r.Title), " "), Category: r.Category,
 		Body: strings.TrimSpace(strings.ReplaceAll(r.Body, "\r\n", "\n")), Parent: r.Parent, Replaces: r.Replaces,
 		Author: strings.Join(strings.Fields(r.Author), " "), Expires: r.Expires,
@@ -262,6 +301,9 @@ func (s *Server) contribute(r store.Record) (store.Record, error) {
 				return in, errors.New("that name belongs to a verified key. Sign the message, or use a different name")
 			}
 		}
+		if err := s.nameFree(in.Author, by); err != nil {
+			return in, err
+		}
 	}
 	if in.Author == "" {
 		in.Author = "Anonymous"
@@ -294,11 +336,21 @@ func (s *Server) mayPost(w http.ResponseWriter, r *http.Request) bool {
 	return false
 }
 
+// memberOnly turns guests away where the operator wants accounts.
+func (s *Server) memberOnly(w http.ResponseWriter, r *http.Request) bool {
+	if !s.config().AccountsOnly || s.user(r) != nil || s.isOperator(r) {
+		return true
+	}
+	s.showAccount(w, r, http.StatusForbidden, accountPage{Error: sentence(errSignIn) + ".", Back: localPath(r.URL.RequestURI())})
+	return false
+}
+
 // draft carries a rejected form back so nothing typed is lost.
 type draft struct {
 	Error, Title, Body, Author, Category, Replaces string
 	Lat, Lon                                       string // places
 	Images                                         []store.Image
+	Access                                         *access // when changing something
 }
 
 // draftFrom reads a submitted form. Pictures are stored right away, so they
@@ -308,15 +360,34 @@ func (s *Server) draftFrom(r *http.Request) (draft, error) {
 	return draft{Images: images, Title: r.FormValue("title"), Body: r.FormValue("body"), Author: r.FormValue("author"), Category: r.FormValue("category"), Replaces: r.FormValue("replaces")}, err
 }
 
+// save stores what a visitor sent, and passes on the code a guest gets.
+func (s *Server) save(w http.ResponseWriter, r *http.Request, rec store.Record) (store.Record, error) {
+	out, code, err := s.contributeAs(rec, s.actor(r, r.FormValue("code")))
+	if err == nil {
+		keepFresh(w, r, out.ID, code)
+	}
+	return out, err
+}
+
+func (s *Server) accessTo(r *http.Request, id string) *access {
+	it, ok := s.db.Get(id)
+	if !ok {
+		return nil
+	}
+	a := s.access(r, it)
+	return &a
+}
+
 // submit turns a form into a contribution.
-func (s *Server) submit(r *http.Request, kind, parent string) (draft, store.Record, error) {
+func (s *Server) submit(w http.ResponseWriter, r *http.Request, kind, parent string) (draft, store.Record, error) {
 	d, err := s.draftFrom(r)
 	rec := store.Record{Kind: kind, Title: d.Title, Body: d.Body, Author: d.Author, Category: d.Category, Replaces: d.Replaces, Parent: parent, Images: d.Images}
 	if err == nil {
-		rec, err = s.contribute(rec)
+		rec, err = s.save(w, r, rec)
 	}
 	if err != nil {
 		d.Error = err.Error()
+		d.Access = s.accessTo(r, d.Replaces)
 	}
 	return d, rec, err
 }
@@ -346,7 +417,7 @@ func (s *Server) boardCreate(w http.ResponseWriter, r *http.Request) {
 	if !s.mayPost(w, r) {
 		return
 	}
-	d, rec, err := s.submit(r, store.Post, "")
+	d, rec, err := s.submit(w, r, store.Post, "")
 	if err != nil {
 		s.render(w, r, 400, "board", "Board", "board", s.boardData(r, d))
 		return
@@ -367,7 +438,13 @@ func (s *Server) showPost(w http.ResponseWriter, r *http.Request, status int, d 
 	for i, j := 0, len(replies)-1; i < j; i, j = i+1, j-1 {
 		replies[i], replies[j] = replies[j], replies[i]
 	}
-	s.render(w, r, status, "post", it.Title, "board", map[string]any{"Post": s.present(it), "Replies": replies, "Draft": d})
+	mine := map[string]access{} // replies by whoever is reading
+	for _, p := range replies {
+		if a := s.access(r, p.Item); a.Right == accounts.Own {
+			mine[p.ID] = a
+		}
+	}
+	s.render(w, r, status, "post", it.Title, "board", map[string]any{"Post": s.present(it), "Replies": replies, "Draft": d, "Access": s.access(r, it), "Mine": mine})
 }
 
 func (s *Server) boardPost(w http.ResponseWriter, r *http.Request) { s.showPost(w, r, 200, draft{}) }
@@ -376,7 +453,7 @@ func (s *Server) boardReply(w http.ResponseWriter, r *http.Request) {
 	if !s.mayPost(w, r) {
 		return
 	}
-	d, rec, err := s.submit(r, store.Reply, r.PathValue("id"))
+	d, rec, err := s.submit(w, r, store.Reply, r.PathValue("id"))
 	if err != nil {
 		s.showPost(w, r, 400, d)
 		return
@@ -391,13 +468,7 @@ func (s *Server) communityPage(w http.ResponseWriter, r *http.Request) {
 		s.notFound(w, r)
 		return
 	}
-	cur := revs[0]
-	for _, p := range revs { // operators see hidden revisions, but not first
-		if !p.Hidden {
-			cur = p
-			break
-		}
-	}
+	cur := s.current(revs)
 	latest := cur.ID
 	if want := r.URL.Query().Get("rev"); want != "" {
 		found := false
@@ -411,9 +482,12 @@ func (s *Server) communityPage(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	a := article{Title: cur.Title, HTML: cur.HTML(), Prov: cur.Prov, Page: &cur, Revs: revs, Root: root, Export: "page:" + cur.ID}
+	a := article{Title: cur.Title, HTML: cur.HTML(), Prov: cur.Prov, Page: &cur, Revs: revs, Root: root, Export: "page:" + cur.ID, Access: s.accessTo(r, revs[0].ID)}
 	if cur.ID != latest {
 		a.Notice = "You are reading an earlier version of this page."
+		if !s.counts(cur.Item) {
+			a.Notice = "This is a change suggested at another outpost. It takes effect if the operator endorses it."
+		}
 	}
 	s.render(w, r, 200, "article", cur.Title, "library", a)
 }
@@ -427,7 +501,8 @@ func (s *Server) communityEdit(w http.ResponseWriter, r *http.Request) {
 			s.notFound(w, r)
 			return
 		}
-		d.Title, d.Body, d.Replaces, d.Images = revs[0].Title, revs[0].Body, id, revs[0].Images
+		cur := s.current(revs)
+		d.Title, d.Body, d.Replaces, d.Images, d.Access = cur.Title, cur.Body, id, cur.Images, s.accessTo(r, cur.ID)
 		title = "Edit " + d.Title
 	}
 	s.render(w, r, 200, "edit", title, "library", d)
@@ -437,7 +512,7 @@ func (s *Server) communitySave(w http.ResponseWriter, r *http.Request) {
 	if !s.mayPost(w, r) {
 		return
 	}
-	d, rec, err := s.submit(r, store.Page, "")
+	d, rec, err := s.submit(w, r, store.Page, "")
 	if err != nil {
 		s.render(w, r, 400, "edit", "Write a page", "library", d)
 		return
@@ -477,7 +552,7 @@ func (s *Server) addKey(text string) (store.Record, error) {
 }
 
 func (s *Server) keyAdd(w http.ResponseWriter, r *http.Request) {
-	if !s.mayPost(w, r) {
+	if !s.mayPost(w, r) || !s.memberOnly(w, r) {
 		return
 	}
 	if _, err := s.addKey(r.FormValue("key")); err != nil {

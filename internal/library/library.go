@@ -49,6 +49,7 @@ type Provenance struct {
 	License   string `json:"license,omitempty"`
 	Integrity string `json:"integrity,omitempty"`
 	Author    string `json:"author,omitempty"`
+	Guest     bool   `json:"guest,omitempty"` // the author typed any name they liked
 	Endorsed  bool   `json:"endorsed,omitempty"`
 	// From is the outpost that sent it here, if it was not added here.
 	From     *From `json:"from,omitempty"`

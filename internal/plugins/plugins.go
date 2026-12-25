@@ -10,6 +10,7 @@ package plugins
 import (
 	"crypto/rand"
 	"crypto/sha256"
+	_ "embed"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -38,6 +39,9 @@ const (
 	maxStorage = 8 << 20
 )
 
+//go:embed owner.js
+var ownerJS string
+
 // Permissions a manifest can request, in the words shown to the operator.
 var Permissions = map[string]string{
 	"storage":         "Keep its own data on this outpost",
@@ -45,6 +49,7 @@ var Permissions = map[string]string{
 	"board.write":     "Post to the board",
 	"library.search":  "Search the library",
 	"search.provide":  "Add its own results to search",
+	"accounts":        "See the name of the account someone is signed in with, and let people own what they add",
 	"share":           "Send its entries to other outposts, and show theirs",
 	"browser.scripts": "Run its own scripts in visitors' browsers, which gives it full control of the pages they see",
 }
@@ -64,6 +69,9 @@ type Host interface {
 	PluginCreatePost(plugin, title, body, category string) (string, error)
 	PluginSearch(q string, limit int) []map[string]any
 	PluginShared(plugin string) []map[string]any // entries from other outposts
+	PluginAccounts(names string) ([]string, error)
+	PluginNames(ids []string) string
+	PluginNameFree(name string, user, operator bool) error
 }
 
 type Page struct {
@@ -248,15 +256,37 @@ func (m *Manager) Search(q string) []Result {
 			log.Printf("plugin %s: search: %v", p.ID, err)
 			continue
 		}
-		items, _ := v.([]any)
-		for i, it := range items {
-			o, _ := it.(map[string]any)
-			if o == nil || i >= 10 {
-				continue
-			}
-			// Results can only point into the plugin's own pages.
-			out = append(out, Result{str(o["title"]), "/x/" + p.ID + "/" + strings.TrimLeft(str(o["path"]), "/"), str(o["snippet"]), p.Name})
+		out = append(out, p.results(v, 10)...)
+	}
+	return out
+}
+
+func (p *Plugin) results(v any, most int) (out []Result) {
+	items, _ := v.([]any)
+	for i, it := range items {
+		o, _ := it.(map[string]any)
+		if o == nil || i >= most {
+			continue
 		}
+		// Results can only point into the plugin's own pages.
+		out = append(out, Result{str(o["title"]), "/x/" + p.ID + "/" + strings.TrimLeft(str(o["path"]), "/"), str(o["snippet"]), p.Name})
+	}
+	return
+}
+
+// Mine collects what an account has added in plugins.
+func (m *Manager) Mine(account string) []Result {
+	var out []Result
+	for _, p := range m.List() {
+		if p.run == nil || p.run.mine == nil {
+			continue
+		}
+		v, err := p.run.call(p.run.mine, account)
+		if err != nil {
+			log.Printf("plugin %s: list: %v", p.ID, err)
+			continue
+		}
+		out = append(out, p.results(v, 200)...)
 	}
 	return out
 }
@@ -323,9 +353,16 @@ type Request struct {
 	Form     map[string]string `json:"form"`
 	Body     string            `json:"body"`
 	Operator bool              `json:"operator"`
+	User     *User             `json:"user"`     // the account signed in, with the "accounts" permission
 	Download bool              `json:"download"` // the page is going into a file, so leave out forms
 	From     int64             `json:"from"`     // with download: only what was added between these
 	To       int64             `json:"to"`       // moments, in milliseconds. 0 means no limit
+}
+
+// User is an account as plugins see it.
+type User struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
 }
 
 type Response struct {
@@ -407,6 +444,7 @@ type instance struct {
 	events   map[string][]goja.Callable
 	search   goja.Callable
 	share    goja.Callable
+	mine     goja.Callable
 	data     map[string]json.RawMessage
 	dataFile string
 }
@@ -596,6 +634,36 @@ func (m *Manager) start(p *Plugin) (*instance, error) {
 		return in.js(m.host.PluginShared(p.ID))
 	})
 	api.Set("share", share)
+
+	if p.Can("accounts") {
+		v, err := vm.RunScript("owner.js", ownerJS)
+		if err != nil {
+			return nil, err
+		}
+		host := vm.NewObject()
+		host.Set("find", func(names string) goja.Value {
+			ids, err := m.host.PluginAccounts(names)
+			if err != nil {
+				return in.js(map[string]string{"error": strings.ToUpper(err.Error()[:1]) + err.Error()[1:] + "."})
+			}
+			return in.js(map[string]any{"ids": append([]string{}, ids...)})
+		})
+		host.Set("names", func(ids []string) string { return m.host.PluginNames(ids) })
+		host.Set("nameFree", func(name string, user, operator bool) string {
+			if err := m.host.PluginNameFree(name, user, operator); err != nil {
+				return strings.ToUpper(err.Error()[:1]) + err.Error()[1:] + "."
+			}
+			return ""
+		})
+		setup, _ := goja.AssertFunction(v)
+		if _, err := setup(goja.Undefined(), api, host); err != nil {
+			return nil, err
+		}
+		api.Get("owner").ToObject(vm).Set("list", func(c goja.FunctionCall) goja.Value {
+			in.mine = fnArg(c.Argument(0))
+			return goja.Undefined()
+		})
+	}
 
 	if p.Can("storage") {
 		if b, err := os.ReadFile(in.dataFile); err == nil {

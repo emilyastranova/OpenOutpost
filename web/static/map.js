@@ -80,7 +80,7 @@
   function colours() {
     if (doc.querySelector('link[href*="eink.css"]')) return PAPER;
     var t = doc.documentElement.getAttribute("data-theme");
-    return (t ? t === "dark" : window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches) ? DARK : LIGHT;
+    return t === "dark" ? DARK : LIGHT;
   }
 
   function decode(buf) {
