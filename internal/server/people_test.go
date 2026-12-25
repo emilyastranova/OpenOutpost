@@ -108,15 +108,15 @@ func TestGuests(t *testing.T) {
 	has(t, guest.get("/board/"+id), "Cy, a guest")
 	for _, v := range []*site{ann, guest} {
 		v.form("/code", "code", "guess-wrong")
-		hasNot(t, v.get("/board/"+id), "Take it down", "/own", "Move it to my account")
+		hasNot(t, v.get("/board/"+id), "/delete/", "/own", "Move it to my account")
 	}
-	if _, page := guest.form("/code", "code", code); !strings.Contains(page, "Lost dog") || !strings.Contains(page, "Take it down") {
+	if _, page := guest.form("/code", "code", code); !strings.Contains(page, "Lost dog") || !strings.Contains(page, "/delete/") {
 		t.Error("the code did not lead to what it is for")
 	}
 	hasNot(t, guest.get("/board/"+id), code)
-	hasNot(t, ann.get("/board/"+id), "Take it down")
+	hasNot(t, ann.get("/board/"+id), "/delete/")
 	guest.form("/code", "do", "forget")
-	hasNot(t, guest.get("/board/"+id), "Take it down")
+	hasNot(t, guest.get("/board/"+id), "/delete/")
 	if strings.Contains(guest.get("/api/v1/posts"), code) {
 		t.Error("the code is public")
 	}

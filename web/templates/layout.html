@@ -75,7 +75,7 @@
 {{define "handle"}}{{with .Prov.Handle}} <span class="handle">{{.}}</span>{{end}}{{end}}
 
 {{define "byline"}}<div class="byline">{{if .Face}}<img class="face" src="{{.Face}}" alt="" width="44" height="44" loading="lazy">{{end}}<div><p class="by"><strong>{{if .Person}}<a href="/people/{{.Person}}">{{.Author}}</a>{{else}}{{.Author}}{{end}}</strong>{{if .Prov.Pronouns}} ({{.Prov.Pronouns}}){{end}}</p>
-<p class="meta">{{if .Prov.Handle}}<span class="handle">{{.Prov.Handle}}</span> {{else if and .Person (ne .Person .Author)}}<span class="handle">@{{.Person}}</span> {{end}}<span class="when">{{if ne .Kind "reply"}}<span class="cat">{{.Label}}</span>, {{end}}{{date .Time}}</span><span class="marks">{{template "tag" .Prov}}{{if .Hidden}} <span class="tag bad">Hidden</span>{{end}}</span></p></div></div>{{end}}
+<p class="meta">{{if .Prov.Handle}}<span class="handle">{{.Prov.Handle}}</span> {{else if and .Person (ne .Person .Author)}}<span class="handle">@{{.Person}}</span> {{end}}<span class="when">{{if ne .Kind "reply"}}<span class="cat">{{.Label}}</span>, {{end}}{{date .Time}}{{if .Edited}}, <a href="/history/{{.ID}}" title="Changed {{date .Edited}}">edited</a>{{end}}</span><span class="marks">{{template "tag" .Prov}}{{if .Hidden}} <span class="tag bad">Hidden</span>{{end}}</span></p></div></div>{{end}}
 
 {{define "row"}}<li class="item{{if .Hidden}} hidden-item{{end}}"><a href="{{.URL}}"><strong>{{.Title}}</strong></a>
 <p class="meta"><span class="cat">{{.Label}}</span> {{.Author}}{{template "handle" .}}, {{date .Time}}{{if .Replies}}, {{count .Replies "reply" "replies"}}{{end}}{{if .Images}}, {{count .ImageCount "picture" "pictures"}}{{end}} {{template "tag" .Prov}}{{if .Hidden}} <span class="tag bad">Hidden</span>{{end}}</p></li>{{end}}
@@ -118,7 +118,16 @@
 <label class="radio"><input type="checkbox" name="open" value="1"{{if .Open}} checked{{end}}> <span>Anyone may change it. Earlier versions are kept.</span></label>
 <button name="do" value="share">Save</button></form></details>{{end}}
 {{if and .SignedIn .ByCode}}<form method="post" action="/own"><input type="hidden" name="thing" value="{{.Thing}}"><button name="do" value="adopt">Move it to my account</button></form>{{end}}
-{{if not .Operator}}<details><summary>Take it down</summary><form method="post" action="/own" class="form"><input type="hidden" name="thing" value="{{.Thing}}"><label class="radio"><input type="checkbox" name="sure" value="1" required> <span>Remove it for good, with its pictures{{if .Shares}} and earlier versions{{end}}</span></label><button name="do" value="remove">Take it down</button></form></details>{{end}}</div>{{end}}{{end}}
+{{if and (eq .Kind "page") (not .Operator)}}<p><a href="/delete/{{.Thing}}">Delete this page</a></p>{{end}}</div>{{end}}{{end}}
+
+{{/* What the reader may do with a post, reply or place, behind three dots. */}}
+{{define "dots"}}{{$p := index . 0}}{{$a := index . 1}}{{$v := index . 2}}{{if or $a.Mine $v.Operator}}<details class="dots"><summary title="More"><span aria-hidden="true">•••</span><span class="sr"> More</span></summary><div class="menu">
+{{if $a.Mine}}{{if ne $p.Kind "place"}}<a href="/board/{{$p.ID}}/edit">Edit</a>{{end}}<a href="/delete/{{$a.Thing}}">Delete</a>
+{{if and $a.SignedIn $a.ByCode (ne $p.Kind "place")}}<form method="post" action="/own"><input type="hidden" name="thing" value="{{$a.Thing}}"><button name="do" value="adopt">Move it to my account</button></form>{{end}}{{end}}
+{{if $v.Operator}}{{if eq $p.Kind "post"}}{{if $p.Pinned}}{{template "act" args $p.ID "unpin" "Unpin" $v.Here}}{{else}}{{template "act" args $p.ID "pin" "Pin to top" $v.Here}}{{end}}{{end}}
+{{if $p.Endorsed}}{{template "act" args $p.ID "unendorse" "Withdraw endorsement" $v.Here}}{{else}}{{template "act" args $p.ID "endorse" "Endorse" $v.Here}}{{end}}
+{{if $p.Hidden}}{{template "act" args $p.ID "unhide" "Show again" $v.Here}}{{else}}{{template "act" args $p.ID "hide" "Hide" $v.Here}}{{end}}
+{{if not $a.Mine}}{{template "act" args $p.ID "remove" "Remove for good" $v.Here}}{{end}}{{end}}</div></details>{{end}}{{end}}
 
 {{define "guestlink"}}{{if .HasCode}} If you added it as a guest, <a href="/code">use your code</a>.{{end}}{{end}}
 

@@ -1,4 +1,7 @@
 {{define "content"}}{{$i := .Data.Item}}<div class="wrap read"><h1>Remove for good?</h1>
-<p>“{{if $i.Title}}{{$i.Title}}{{else}}{{$i.Author}}{{end}}” will be erased from this outpost. This cannot be undone. Copies people have already saved are not affected. Hiding it instead keeps it here where only operators can see it.</p>
+<p>“{{if $i.Title}}{{$i.Title}}{{else}}{{$i.Author}}{{end}}” will be erased from this outpost, with its pictures{{if or (eq $i.Kind "post") (eq $i.Kind "reply")}} and earlier versions{{end}}.{{if or (eq $i.Kind "page") (eq $i.Kind "place")}} Only this version goes. If there is an earlier one, people see that again.{{end}} Copies people have already saved are not affected.</p>
+{{if $i.From}}<p>It came from {{$i.From.Outpost}}. If a parcel brings it again, this outpost refuses it. You can change that later in the list of removed posts on the Operator page.</p>
+{{else}}<p>This cannot be undone.</p>{{end}}
+<p>Hiding it instead keeps it here where only operators can see it, and you can show it again at any time.</p>
 <div class="moderate"><form method="post" action="/operator/moderate"><input type="hidden" name="target" value="{{$i.ID}}"><input type="hidden" name="sure" value="1"><input type="hidden" name="back" value="/operator"><button name="action" value="remove">Remove for good</button></form>
 {{template "act" args $i.ID "hide" "Hide instead" "/operator"}}</div><p><a href="{{.Data.Back}}">Go back</a></p></div>{{end}}

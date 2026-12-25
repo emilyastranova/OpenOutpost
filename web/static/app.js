@@ -848,12 +848,12 @@
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
 })();
 
-/* The menu behind the picture closes like any other menu. */
+/* The menus behind the picture and the dots close like any other menu. */
 (function () {
   "use strict";
-  var who = document.querySelector("details.who");
-  if (!who) return;
-  document.addEventListener("click", function (e) { if (!who.contains(e.target)) who.open = false; });
-  who.addEventListener("focusout", function (e) { if (e.relatedTarget && !who.contains(e.relatedTarget)) who.open = false; });
-  who.addEventListener("keydown", function (e) { if (e.key === "Escape" && who.open) { who.open = false; who.querySelector("summary").focus(); } });
+  Array.prototype.forEach.call(document.querySelectorAll("details.who,details.dots"), function (menu) {
+    document.addEventListener("click", function (e) { if (!menu.contains(e.target)) menu.open = false; });
+    menu.addEventListener("focusout", function (e) { if (e.relatedTarget && !menu.contains(e.relatedTarget)) menu.open = false; });
+    menu.addEventListener("keydown", function (e) { if (e.key === "Escape" && menu.open) { menu.open = false; menu.querySelector("summary").focus(); } });
+  });
 })();

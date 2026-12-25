@@ -7,6 +7,7 @@ package store
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
@@ -15,6 +16,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"sync"
 	"time"
@@ -41,6 +43,7 @@ const (
 	Pin       = "pin"
 	Unpin     = "unpin"
 	Remove    = "remove"   // erases the content from disk
+	Allow     = "allow"    // lets something erased come back in a parcel
 	withdraw  = "withdraw" // the outpost it came from took it back
 )
 
@@ -61,7 +64,7 @@ type Record struct {
 	Body     string `json:"body,omitempty"`
 	Category string `json:"category,omitempty"`
 	Parent   string `json:"parent,omitempty"`   // replies: the post
-	Replaces string `json:"replaces,omitempty"` // pages: the first revision
+	Replaces string `json:"replaces,omitempty"` // the first version of the same thing
 	// Signed is the original PGP message. Body and Title come from inside it.
 	Signed      string  `json:"signed,omitempty"`
 	Fingerprint string  `json:"fingerprint,omitempty"`
@@ -146,16 +149,50 @@ type Item struct {
 	// Touched is the Seq of the last change to this item.
 	Touched int64
 
+	// Edited is when a post or reply got the text it has now, or 0 if it was
+	// never changed, and Edit is the ID of that version.
+	Edited int64
+	Edit   string
+
 	withdrawn bool
 	stamp     int64 // of the newest word from its own outpost
 }
 
-// view is an item as others should see it.
-func (s *Store) view(i *Item) Item {
+// raw is an item with the decisions about it, but without later versions.
+func (s *Store) raw(i *Item) Item {
 	x := *i
 	x.Hidden = x.Hidden || x.withdrawn || x.From != nil && s.Blocked != nil && s.Blocked(x.From.Key)
 	return x
 }
+
+// view is an item as others should see it. A post or reply that was changed
+// keeps its ID, author, date and place, and has the text of its last version.
+// An endorsement is only for the version the operator saw.
+func (s *Store) view(i *Item) Item {
+	x := s.raw(i)
+	var last *Item
+	for _, id := range s.edits[i.ID] {
+		e := s.items[id]
+		if e == nil {
+			continue
+		}
+		x.Touched = max(x.Touched, e.Touched)
+		if e.Origin() == i.Origin() && e.Kind == i.Kind && !s.raw(e).Hidden && (last == nil || e.Time >= last.Time) {
+			last = e
+		}
+	}
+	if last != nil {
+		x.Title, x.Body, x.Category, x.Images = last.Title, last.Body, last.Category, last.Images
+		x.Signed, x.Fingerprint, x.SignedAt = last.Signed, last.Fingerprint, last.SignedAt
+		x.From, x.Endorsed, x.Edited, x.Edit = last.From, last.Endorsed, last.Time, last.ID
+	}
+	return x
+}
+
+// IsEdit reports whether a record is a later version of a post or reply. Those
+// are only listed by All, Raw, Versions and Changes. Other kinds list every
+// version, and callers choose one.
+func (r Record) IsEdit() bool { return r.Replaces != "" && (r.Kind == Post || r.Kind == Reply) }
 
 // Origin is the key of the outpost an item was written at, or "" for here.
 func (i Item) Origin() string {
@@ -173,6 +210,9 @@ type Gone struct {
 	ID      string
 	Foreign bool
 	Touched int64
+	// What is known about something from another outpost, to accept it again.
+	Title, Author, Outpost, Root string
+	Time                         int64
 }
 
 type Store struct {
@@ -182,6 +222,7 @@ type Store struct {
 	log   []Record
 	items map[string]*Item
 	order []string
+	edits map[string][]string // later versions of posts and replies, by the first
 	gone  map[string]Gone
 	seq   int64
 	// Skipped counts unreadable lines found at start-up.
@@ -196,7 +237,7 @@ func Open(path string) (*Store, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return nil, err
 	}
-	s := &Store{path: path, items: map[string]*Item{}, gone: map[string]Gone{}, Now: time.Now}
+	s := &Store{path: path, items: map[string]*Item{}, edits: map[string][]string{}, gone: map[string]Gone{}, Now: time.Now}
 	f, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE|os.O_APPEND, 0o644)
 	if err != nil {
 		return nil, err
@@ -250,16 +291,27 @@ func (s *Store) apply(r Record) {
 				s.items[r.ID].stamp = r.From.Stamp
 			}
 			s.order = append(s.order, r.ID)
+			if r.IsEdit() {
+				s.edits[r.Replaces] = append(s.edits[r.Replaces], r.ID)
+			}
 		} else if it.From != nil && r.From != nil && it.From.Key == r.From.Key { // a newer copy
 			it.Record, it.Touched, it.stamp, it.withdrawn = r, r.Seq, r.From.Stamp, false
 		}
 		return
 	}
+	if r.Action == Allow {
+		delete(s.gone, r.Target)
+		return
+	}
 	it := s.items[r.Target]
-	if it == nil {
-		if r.Action == Remove { // its content is gone from the file already
-			s.gone[r.Target] = Gone{r.Target, r.Category == foreign, r.Seq}
+	if r.Action == Remove { // on starting up, its content is gone from the file already
+		g := Gone{ID: r.Target, Foreign: r.Category == foreign, Touched: r.Seq, Title: r.Title, Author: r.Author, Root: r.Replaces, Time: r.Time}
+		if r.From != nil {
+			g.Outpost = r.From.Outpost
 		}
+		s.gone[r.Target] = g
+	}
+	if it == nil {
 		return
 	}
 	it.Touched = r.Seq
@@ -279,8 +331,10 @@ func (s *Store) apply(r Record) {
 	case Unpin:
 		it.Pinned = false
 	case Remove:
-		s.gone[r.Target] = Gone{r.Target, it.From != nil, r.Seq}
 		delete(s.items, r.Target)
+		if it.IsEdit() {
+			s.edits[it.Replaces] = slices.DeleteFunc(s.edits[it.Replaces], func(id string) bool { return id == r.Target })
+		}
 		for i, id := range s.order {
 			if id == r.Target {
 				s.order = append(s.order[:i], s.order[i+1:]...)
@@ -293,6 +347,14 @@ func (s *Store) apply(r Record) {
 func (s *Store) write(r Record) (Record, error) {
 	r.Seq = s.seq + 1
 	r.Time = s.Now().Unix()
+	if r.IsEdit() { // the newest version wins, even if the clock was set back
+		if old := s.items[r.Replaces]; old != nil {
+			r.Time = max(r.Time, old.Time+1)
+		}
+		for _, id := range s.edits[r.Replaces] {
+			r.Time = max(r.Time, s.items[id].Time+1)
+		}
+	}
 	salt := make([]byte, 8)
 	rand.Read(salt)
 	b, _ := json.Marshal(r)
@@ -358,6 +420,9 @@ func (s *Store) Import(list []Arrival) ([]string, error) {
 			old = it.stamp
 		}
 		_, gone := s.gone[id]
+		if a.Record != nil && a.Record.IsEdit() && !gone {
+			_, gone = s.gone[a.Record.Replaces]
+		}
 		switch {
 		case gone:
 			out[i] = Refused
@@ -401,6 +466,43 @@ func (s *Store) Erased(id string) bool {
 	return gone
 }
 
+// Removed lists what came from other outposts and was erased here, newest
+// first. Later versions are left out.
+func (s *Store) Removed() []Gone {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	var out []Gone
+	for _, g := range s.gone {
+		if _, with := s.gone[g.Root]; g.Foreign && !with {
+			out = append(out, g)
+		}
+	}
+	slices.SortFunc(out, func(a, b Gone) int { return cmp.Compare(b.Touched, a.Touched) })
+	return out
+}
+
+// Accept lets something that was erased here arrive again, with all its
+// versions.
+func (s *Store) Accept(id string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if g, ok := s.gone[id]; !ok || !g.Foreign {
+		return ErrNotFound
+	}
+	var ids []string
+	for _, g := range s.gone {
+		if g.Foreign && (g.ID == id || g.Root == id) {
+			ids = append(ids, g.ID)
+		}
+	}
+	for _, x := range ids {
+		if _, err := s.write(Record{Kind: mod, Target: x, Action: Allow}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // GoneSince lists contributions erased after a cursor.
 func (s *Store) GoneSince(since int64) []Gone {
 	s.mu.RLock()
@@ -434,8 +536,12 @@ func (s *Store) Moderate(target, action string) error {
 		return ErrNotFound
 	}
 	r := Record{Kind: mod, Target: target, Action: action}
-	if action == Remove && s.items[target].From != nil {
-		r.Category = foreign
+	if it := s.items[target]; action == Remove && it.From != nil {
+		r.Category, r.Title, r.Author, r.Replaces = foreign, s.view(it).Title, it.Author, it.Replaces
+		r.From = &From{Key: it.From.Key, Outpost: it.From.Outpost}
+		if on := s.items[it.Parent]; it.Kind == Reply && on != nil {
+			r.Title = "Reply to " + s.view(on).Title
+		}
 	}
 	if _, err := s.write(r); err != nil {
 		return err
@@ -485,14 +591,56 @@ func (s *Store) Get(id string) (Item, bool) {
 	return s.view(it), true
 }
 
+// Raw is Get without later versions, as it was written.
+func (s *Store) Raw(id string) (Item, bool) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	it := s.items[id]
+	if it == nil {
+		return Item{}, false
+	}
+	return s.raw(it), true
+}
+
+// Versions lists the later versions of a post or reply, oldest first.
+func (s *Store) Versions(id string) []Item {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	var out []Item
+	root := s.items[id]
+	if root == nil {
+		return nil
+	}
+	for _, e := range s.edits[id] {
+		if it := s.items[e]; it != nil && it.Origin() == root.Origin() && it.Kind == root.Kind {
+			out = append(out, s.raw(it))
+		}
+	}
+	slices.SortStableFunc(out, func(a, b Item) int { return cmp.Compare(a.Time, b.Time) })
+	return out
+}
+
 // List returns items the filter accepts, newest first. Order follows arrival,
 // not the clock, because an outpost may have no reliable time source.
-func (s *Store) List(keep func(Item) bool) []Item {
+func (s *Store) List(keep func(Item) bool) []Item { return s.list(false, keep) }
+
+// All is List with every version of posts and replies as it was written.
+func (s *Store) All(keep func(Item) bool) []Item { return s.list(true, keep) }
+
+func (s *Store) list(all bool, keep func(Item) bool) []Item {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	var out []Item
 	for i := len(s.order) - 1; i >= 0; i-- {
-		if it := s.view(s.items[s.order[i]]); keep(it) {
+		p := s.items[s.order[i]]
+		if p.IsEdit() && !all {
+			continue
+		}
+		it := s.raw(p)
+		if !all {
+			it = s.view(p)
+		}
+		if keep(it) {
 			out = append(out, it)
 		}
 	}

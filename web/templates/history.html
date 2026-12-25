@@ -1,0 +1,11 @@
+{{define "parts"}}{{range .}}{{if eq .Op 43}}<ins>{{.Text}}</ins>{{else if eq .Op 45}}<del>{{.Text}}</del>{{else}}{{.Text}}{{end}}{{end}}{{end}}
+{{define "pics"}}{{range .}}<li><a href="/images/{{.ID}}.jpg">{{if .Caption}}{{.Caption}}{{else}}Picture without a caption{{end}}</a></li>{{end}}{{end}}
+{{define "content"}}{{$n := .Data.Now}}<div class="wrap read"><p class="crumb"><a href="{{$n.URL}}">{{if $n.Title}}{{$n.Title}}{{else}}Back to the reply{{end}}</a></p>
+<h1>What changed</h1>
+<p>{{if eq (len .Data.Versions) 1}}This was never changed.{{else}}Newest first. <ins>Underlined</ins> was added and <del>crossed out</del> was taken away.{{end}}</p>
+{{range .Data.Versions}}<section class="sheet reply{{if .Hidden}} hidden-item{{end}}"><p class="meta"><strong>{{if .First}}First version{{else}}Changed{{end}}</strong> {{date .Time}} by {{.Author}}{{template "handle" .}} {{template "tag" .Prov}}{{if .Hidden}} <span class="tag bad">Hidden</span>{{end}}</p>
+{{if .First}}{{if .Title}}<p><strong>{{.Title}}</strong></p>{{end}}<div class="prose">{{.HTML}}</div>
+{{else}}{{if .NewTitle}}<p class="change"><strong>{{template "parts" .NewTitle}}</strong></p>{{end}}{{if .NewBody}}<div class="change">{{template "parts" .NewBody}}</div>{{end}}
+{{with .NewKind}}<p>Now under <strong>{{.}}</strong>.</p>{{end}}{{if .Moved}}<p>Moved to {{.Lat}}, {{.Lon}}.</p>{{end}}
+{{if .Came}}<p>Pictures added:</p><ul>{{template "pics" .Came}}</ul>{{end}}{{if .Went}}<p>Pictures taken out:</p><ul>{{template "pics" .Went}}</ul>{{end}}
+{{if .Unchanged}}<p>Only details such as captions or dates.</p>{{end}}{{end}}</section>{{end}}</div>{{end}}

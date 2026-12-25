@@ -91,7 +91,7 @@ func (s *Server) imageUse() (n int64) {
 // left alone, because someone may still be writing the post they belong to.
 func (s *Server) sweepImages(age time.Duration) {
 	used := map[string]bool{}
-	for _, it := range s.db.List(func(i store.Item) bool { return len(i.Images) > 0 }) {
+	for _, it := range s.db.All(func(i store.Item) bool { return len(i.Images) > 0 }) {
 		for _, im := range it.Images {
 			used[im.ID] = true
 		}
@@ -110,7 +110,7 @@ func (s *Server) sweepImages(age time.Duration) {
 }
 
 func (s *Server) imageVisible(id string, operator bool) bool {
-	return len(s.db.List(func(i store.Item) bool {
+	return len(s.db.All(func(i store.Item) bool {
 		if i.Hidden && !operator {
 			return false
 		}

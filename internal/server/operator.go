@@ -195,6 +195,7 @@ func (s *Server) showOperator(w http.ResponseWriter, r *http.Request, status int
 			}
 		}
 		d["Plugins"], d["Problems"], d["Changed"] = s.plug.List(), s.lib.Problems(), changed
+		d["Removed"], d["Accepted"] = s.db.Removed(), r.URL.Query().Get("accepted") != ""
 		d["Hidden"] = s.presentAll(s.db.List(func(i store.Item) bool { return i.Hidden }))
 		d["Keys"] = s.allKeys()
 		// Machines without a clock battery start up in the past.
@@ -214,6 +215,14 @@ func (s *Server) moderate(w http.ResponseWriter, r *http.Request) {
 		s.render(w, r, 200, "remove", "Remove for good?", "", map[string]any{"Item": s.present(it), "Back": r.FormValue("back")})
 		return
 	}
+	if r.FormValue("action") == store.Allow {
+		if err := s.acceptAgain(r.FormValue("target")); err != nil {
+			s.message(w, r, 400, "That did not work", err.Error())
+			return
+		}
+		http.Redirect(w, r, "/operator?accepted=1#removed", http.StatusSeeOther)
+		return
+	}
 	if err := s.moderateItem(r.FormValue("target"), r.FormValue("action")); err != nil {
 		s.message(w, r, 400, "That did not work", err.Error())
 		return
@@ -222,9 +231,23 @@ func (s *Server) moderate(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) moderateItem(id, action string) error {
-	it, _ := s.db.Get(id)
+	it, _ := s.db.Raw(id)
+	if (action == store.Endorse || action == store.Unendorse) && !it.IsEdit() { // only the version that is shown
+		if x, _ := s.db.Get(id); x.Edit != "" {
+			id = x.Edit
+		}
+	}
+	var versions []store.Item
+	if action == store.Remove && !it.IsEdit() {
+		versions = s.db.All(func(i store.Item) bool { return i.IsEdit() && i.Replaces == id })
+	}
 	if err := s.db.Moderate(id, action); err != nil {
 		return err
+	}
+	for _, v := range versions {
+		if err := s.moderateItem(v.ID, action); err != nil {
+			return err
+		}
 	}
 	if action == store.Remove { // erase its pictures too, unless something else shows them
 		for _, im := range it.Images {
@@ -237,6 +260,21 @@ func (s *Server) moderateItem(id, action string) error {
 			}
 		}
 	}
+	return nil
+}
+
+// acceptAgain lets a post from elsewhere come back after it was removed. The
+// other outposts think it arrived, so this one also stops telling them so. The
+// next parcel made for it then has everything in it.
+func (s *Server) acceptAgain(id string) error {
+	if err := s.db.Accept(id); err != nil {
+		return err
+	}
+	s.net.change(func() {
+		for _, n := range s.net.Outposts {
+			n.Got = 0
+		}
+	})
 	return nil
 }
 

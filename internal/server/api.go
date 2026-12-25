@@ -194,6 +194,9 @@ func (p post) api() map[string]any {
 	if p.Expires > 0 {
 		m["expires"] = p.Expires
 	}
+	if p.Edited > 0 {
+		m["edited"], m["history_url"] = p.Edited, "/history/"+p.ID
+	}
 	images := []map[string]any{}
 	for _, im := range p.Images {
 		i := map[string]any{"id": im.ID, "caption": im.Caption, "width": im.Width, "height": im.Height, "bytes": im.Bytes, "url": "/images/" + im.ID + ".jpg"}
@@ -234,6 +237,12 @@ func (s *Server) apiPost(w http.ResponseWriter, r *http.Request) {
 		apiError(w, r, 404, "no such post")
 		return
 	}
+	if it.IsEdit() { // the address of a version leads to what it is a version of
+		if it, ok = s.db.Get(it.Replaces); !ok || it.Hidden {
+			apiError(w, r, 404, "no such post")
+			return
+		}
+	}
 	p := s.present(it)
 	if f := r.URL.Query().Get("format"); f != "" && f != "json" {
 		document(w, r, p.Title, p.content(), p.Body, p.Prov)
@@ -262,8 +271,17 @@ func (s *Server) apiChanges(w http.ResponseWriter, r *http.Request) {
 	since, _ := strconv.ParseInt(r.URL.Query().Get("since"), 10, 64)
 	ids, cursor := s.db.Changes(since)
 	items, removed := []map[string]any{}, []string{}
+	seen := map[string]bool{}
 	for _, id := range ids {
 		it, ok := s.db.Get(id)
+		if ok && it.IsEdit() { // give the post or reply with its new text
+			id = it.Replaces
+			it, ok = s.db.Get(id)
+		}
+		if seen[id] {
+			continue
+		}
+		seen[id] = true
 		if !ok || it.Hidden {
 			removed = append(removed, id)
 		} else if it.Kind != store.Key {
@@ -401,6 +419,9 @@ func (s *Server) apiCreate(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		apiError(w, r, 400, err.Error())
 		return
+	}
+	if rec.IsEdit() {
+		rec.ID = rec.Replaces
 	}
 	it, _ := s.db.Get(rec.ID)
 	out := s.present(it).api()

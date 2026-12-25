@@ -143,7 +143,10 @@ func (a access) May() bool      { return a.Right != accounts.None }
 func (a access) Controls() bool { return controls(a.Right) }
 func (a access) Operator() bool { return a.Right == right }
 func (a access) ByCode() bool   { return a.Right == accounts.ByCode }
-func (a access) Shares() bool   { return a.Kind == store.Page || a.Kind == store.Place }
+
+// Mine reports whether the reader added it, rather than helps with it.
+func (a access) Mine() bool   { return a.Right == accounts.Own || a.Right == accounts.ByCode }
+func (a access) Shares() bool { return a.Kind == store.Page || a.Kind == store.Place }
 
 func (s *Server) access(r *http.Request, i store.Item) access {
 	thing, by := rootOf(i.Record), s.actor(r, "")

@@ -90,7 +90,7 @@ curl http://OUTPOST:8080/api/v1/posts -H 'Content-Type: application/json' \
 | `lat`, `lon` | Places: the position in degrees |
 | `days` | Places: how long to show it, if not for good |
 | `parent` | Replies: the post's ID |
-| `replaces` | Pages and places: the ID of the one being changed |
+| `replaces` | The ID of the one being changed. Send everything it should have, not only what is new. Only the author can change a post or reply, and the answer is the same post with its new text. `edited` says when it last changed, and `history_url` is a page with every version. |
 | `code` | The code for changing it, with `replaces` |
 | `images` | Up to 6 pictures, as `[{"id": "...", "caption": "..."}]` |
 

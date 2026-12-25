@@ -1,0 +1,11 @@
+{{define "content"}}{{$d := .Data.Draft}}{{$p := .Data.Post}}{{$v := .}}<div class="wrap read"><p class="crumb"><a href="{{$p.URL}}">Go back without changing it</a></p>
+<h1>{{if eq $p.Kind "reply"}}Edit your reply{{else}}Edit your post{{end}}</h1>
+{{if not .Data.Mine}}<p class="notice">Only the person who wrote this can edit it.{{if .Data.HasCode}} If you wrote it as a guest, <a href="/code">use your code</a>.{{else if not .User}} <a href="/account?back={{.Here}}">Sign in</a>{{end}}</p>
+{{else}}<p>Everyone can see what you changed, and the earlier versions. The change also goes to other outposts with the next parcel.</p>
+{{if $d.Error}}<p class="error" role="alert">Not saved: {{$d.Error}}.</p>{{end}}
+<form method="post" action="/board/{{$p.ID}}/edit" enctype="multipart/form-data" class="form">
+{{if eq $p.Kind "post"}}<label>Title<input name="title" maxlength="140" value="{{$d.Title}}"></label>{{end}}
+<label>{{if eq $p.Kind "reply"}}Your reply{{else}}Details{{end}}<textarea name="body" data-md rows="{{if eq $p.Kind "reply"}}5{{else}}10{{end}}">{{$d.Body}}</textarea></label>{{mdhelp}}
+{{if eq $p.Kind "post"}}<fieldset><legend>Type</legend>{{range .Data.Categories}}<label class="radio"><input type="radio" name="category" value="{{.ID}}"{{if eq .ID $d.Category}} checked{{end}}> {{.Name}}</label>{{end}}</fieldset>{{end}}
+{{template "pictures" $d.Images}}
+<button>Save changes</button></form>{{end}}</div>{{end}}

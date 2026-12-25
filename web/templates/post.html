@@ -1,16 +1,13 @@
 {{define "content"}}{{$d := .Data}}{{$v := .}}{{$p := $d.Post}}<article class="wrap read">
 <p class="crumb"><a href="/board">Board</a></p>
-<div class="sheet"><h1>{{$p.Title}}</h1>
+<div class="sheet">{{template "dots" args $p $d.Access $v}}<h1>{{$p.Title}}</h1>
 {{template "byline" $p}}
 <div class="prose">{{$p.HTML}}</div>
 {{if $p.Signed}}<p class="meta">Signed {{date $p.SignedAt}}. <a href="/signed/{{$p.ID}}">Signed original</a></p>{{end}}
 {{template "source" $p.Prov}}</div>
-{{template "own" $d.Access}}
-{{if $v.Operator}}{{template "moderate" args $p $v.Here}}{{end}}
 <section><h2>Replies</h2>
-{{range $d.Replies}}<div class="sheet reply{{if .Hidden}} hidden-item{{end}}" id="{{.ID}}">{{template "byline" .}}<div class="prose">{{.HTML}}</div>
-{{if .Signed}}<p class="meta">Signed {{date .SignedAt}}. <a href="/signed/{{.ID}}">Signed original</a></p>{{end}}
-{{with index $d.Mine .ID}}{{if .Thing}}{{template "own" .}}{{end}}{{end}}{{if $v.Operator}}{{template "moderate" args . $v.Here}}{{end}}</div>{{else}}<p>No replies yet.</p>{{end}}
+{{range $d.Replies}}<div class="sheet reply{{if .Hidden}} hidden-item{{end}}" id="{{.ID}}">{{template "dots" args . (index $d.Mine .ID) $v}}{{template "byline" .}}<div class="prose">{{.HTML}}</div>
+{{if .Signed}}<p class="meta">Signed {{date .SignedAt}}. <a href="/signed/{{.ID}}">Signed original</a></p>{{end}}</div>{{else}}<p>No replies yet.</p>{{end}}
 <h3 id="reply">Reply</h3>
 {{if $d.Draft.Error}}<p class="error" role="alert">Not posted: {{$d.Draft.Error}}.</p>{{end}}
 <form method="post" action="/board/{{$p.ID}}" enctype="multipart/form-data" class="form" data-outbox="reply" data-parent="{{$p.ID}}">

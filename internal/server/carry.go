@@ -96,7 +96,7 @@ func (s *Server) lines(since int64) ([]carry.Line, []store.Image, int64, error) 
 		all = append(all, k)
 	}
 	for _, id := range ids {
-		if it, ok := s.db.Get(id); ok && it.Kind != store.Key && !sample[id] && !sample[it.Parent] {
+		if it, ok := s.db.Raw(id); ok && it.Kind != store.Key && !sample[id] && !sample[it.Parent] && !sample[it.Replaces] {
 			all = append(all, it)
 		}
 	}

@@ -202,7 +202,15 @@ func (s *Server) contributeAs(r store.Record, by actor) (store.Record, string, e
 		}
 		if r.Replaces != "" {
 			old, ok := s.db.Get(r.Replaces)
-			if ok && old.Kind == r.Kind {
+			if ok && r.IsEdit() && old.Kind == r.Kind {
+				if first, there := s.db.Get(rootOf(old.Record)); there {
+					old = first
+				}
+				if err := s.mayEdit(old, by); err != nil {
+					return r, "", err
+				}
+				r = asEdit(r, old.Record)
+			} else if ok && old.Kind == r.Kind {
 				if err := s.mayChange(rootOf(old.Record), by); err != nil {
 					return r, "", err
 				}
@@ -254,14 +262,13 @@ func (s *Server) check(r store.Record, by actor) (store.Record, error) {
 	default:
 		return in, errors.New("kind must be post, reply, page or place")
 	}
-	if in.Kind != store.Page && in.Kind != store.Bulletin && in.Kind != store.Place {
-		in.Replaces = ""
-	} else if in.Replaces != "" {
-		old, ok := s.db.Get(in.Replaces)
-		if !ok || old.Kind != in.Kind {
-			return in, errors.New("the page you are editing is no longer here")
+	var before store.Item
+	if in.Replaces != "" {
+		var ok bool
+		if before, ok = s.db.Get(in.Replaces); !ok || before.Kind != in.Kind {
+			return in, errors.New("what you are editing is no longer here")
 		}
-		in.Replaces = rootOf(old.Record)
+		in.Replaces = rootOf(before.Record)
 	}
 	if in.Kind == store.Post {
 		known := false
@@ -301,7 +308,7 @@ func (s *Server) check(r store.Record, by actor) (store.Record, error) {
 			first, rest, _ := strings.Cut(in.Body, "\n")
 			in.Title, in.Body = strings.TrimSpace(strings.TrimLeft(first, "# ")), strings.TrimSpace(rest)
 		}
-		again := s.db.List(func(i store.Item) bool {
+		again := s.db.All(func(i store.Item) bool {
 			return i.Fingerprint == in.Fingerprint && i.SignedAt == in.SignedAt && i.Kind != store.Key && i.Title+i.Body == in.Title+in.Body
 		})
 		if len(again) > 0 {
@@ -313,7 +320,7 @@ func (s *Server) check(r store.Record, by actor) (store.Record, error) {
 				return in, errors.New("that name belongs to a verified key. Sign the message, or use a different name")
 			}
 		}
-		if err := s.nameFree(in.Author, by); err != nil {
+		if err := s.nameFree(in.Author, by); err != nil && !in.IsEdit() {
 			return in, err
 		}
 	}
@@ -332,8 +339,11 @@ func (s *Server) check(r store.Record, by actor) (store.Record, error) {
 	case len(in.Body) > 100<<10:
 		return in, errors.New("that is too long. Split it into parts under 100 KB")
 	}
+	if in.IsEdit() && in.Title == before.Title && in.Body == before.Body && in.Category == before.Category && in.Signed == before.Signed && sameImages(in.Images, before.Images) {
+		return before.Record, errSame
+	}
 	out, err := s.db.Add(in)
-	if err == nil && in.Kind == store.Post && !strings.HasSuffix(in.Author, "(plugin)") {
+	if err == nil && in.Kind == store.Post && !in.IsEdit() && !strings.HasSuffix(in.Author, "(plugin)") {
 		p := s.present(store.Item{Record: out})
 		s.plug.Emit("post.created", map[string]any{"id": p.ID, "title": p.Title, "text": p.Text(), "author": p.Author, "category": p.Category, "url": p.URL})
 	}
@@ -442,6 +452,10 @@ func (s *Server) showPost(w http.ResponseWriter, r *http.Request, status int, d 
 	it, ok := s.db.Get(r.PathValue("id"))
 	if !ok || it.Kind != store.Post || (it.Hidden && !op) {
 		s.notFound(w, r)
+		return
+	}
+	if it.IsEdit() {
+		http.Redirect(w, r, "/board/"+it.Replaces, http.StatusSeeOther)
 		return
 	}
 	replies := s.hides(r).posts(s.presentAll(s.db.List(func(i store.Item) bool {

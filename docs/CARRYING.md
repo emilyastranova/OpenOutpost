@@ -45,9 +45,13 @@ Under **Bulletins**, an operator can publish notices that appear at the top of t
 - Library files, maps and apps that you choose
 - New versions of OpenOutpost, and the dev kit, if ticked
 
-When you hide or remove something, that travels too. Pins, passwords, passkeys, contact methods, codes, settings and sample content never do.
+Edits travel with all earlier versions, so people elsewhere can see what changed too. When you hide or delete something, that travels as well, and other outposts stop showing it. Pins, passwords, passkeys, contact methods, codes, settings and sample content never do.
 
 People who wrote something that travels are described along with it: username, display name, pronouns, bio and, if pictures are ticked, their picture. They are shown as `ana@longmont`. If two outposts have the same name, part of the code is added, as in `ana@longmont-jnhrl`. Changes follow with the next parcel. Anyone can keep their pronouns, bio and picture at home, under **My account**. Listings from plugins show only the name they were given.
+
+### Removing something from elsewhere
+
+**Hide** keeps a post where only operators can see it, and can be undone at any time. **Remove for good** erases it, and the outpost refuses it whenever a parcel brings it again. If you change your mind, press **Accept it again** in the list of removed posts on the Operator page. The post comes back with the next parcel that has it. That is one made for **Any outpost**, or one made for yours after a runner has taken a new parcel from you to there.
 
 ### Hiding an outpost
 
