@@ -15,10 +15,15 @@
 {{block "scripts" .}}{{end}}</head>
 <body data-rendered="{{.Rendered}}" data-outpost="{{.Outpost}}" data-name="{{.Site}}"{{if .Hide}} data-hide="{{.Hide}}"{{end}}>
 <a class="skip" href="#main">Skip to content</a>
-<header class="top"><div class="wrap">
+<header class="top{{if .Operator}} operating{{end}}"><div class="wrap">
 <a class="brand" href="/">{{if .Brand.Logo}}<img class="seal" src="/branding/{{.Brand.Logo}}" alt="" height="44">{{else}}<span class="mark" aria-hidden="true"></span>{{end}}{{.Site}}</a>
-{{if not .Eink}}<a class="bell" href="/new" aria-label="What's new" title="What's new" data-bell><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15ZM10 21h4"/></svg><span class="badge" data-unread hidden></span></a><a class="who" href="/account{{if and (not .User) (ne .Here "/")}}?back={{.Here}}{{end}}" aria-label="{{if .User}}My account, {{.User.Shown}}{{else}}Sign in{{end}}" title="{{if .User}}{{.User.Shown}}{{else}}Sign in{{end}}">{{if .Face}}<img class="face" src="{{.Face}}" alt="" width="28" height="28">{{else}}<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"{{if .User}} class="in"{{end}}><circle cx="12" cy="8" r="4"/><path d="M4 21c.6-4.4 3.8-7 8-7s7.4 2.6 8 7"/></svg>{{end}}</a>
-<input type="checkbox" id="menu" class="menu-box" aria-label="Menu"><label for="menu" class="menu-button" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24"><path d="M3 6h18M3 12h18M3 18h18"/></svg></label>
+{{if not .Eink}}<a class="bell" href="/new" aria-label="What's new" title="What's new" data-bell><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15ZM10 21h4"/></svg><span class="badge" data-unread hidden></span></a>{{if .User}}<details class="who"><summary aria-label="{{.User.Shown}}{{if .CanOperate}}, viewing as {{if .Operator}}operator{{else}}normal user{{end}}{{end}}" title="{{.User.Shown}}">{{if .Face}}<img class="face" src="{{.Face}}" alt="" width="28" height="28">{{else}}<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"{{if .User}} class="in"{{end}}><circle cx="12" cy="8" r="4"/><path d="M4 21c.6-4.4 3.8-7 8-7s7.4 2.6 8 7"/></svg>{{end}}{{if and .CanOperate .Waiting}}<span class="badge">{{.Waiting}}</span>{{end}}</summary>
+<div class="who-menu"><p><strong>{{.User.Shown}}</strong>{{if ne .User.Shown .User.Username}}<br><span class="handle">@{{.User.Username}}</span>{{end}}</p>
+<a href="/account">My account</a><a href="/people/{{.User.Username}}">My page</a>
+{{if .CanOperate}}{{template "viewas" .}}{{if .Waiting}}<a href="/operator/outposts#waiting">{{count .Waiting "parcel is" "parcels are"}} waiting for you</a>{{end}}{{end}}
+<form method="post" action="/account/sign-out"><button>Sign out</button></form></div></details>
+{{else}}<a class="who" href="/account{{if ne .Here "/"}}?back={{.Here}}{{end}}" aria-label="Sign in" title="Sign in">{{if .Face}}<img class="face" src="{{.Face}}" alt="" width="28" height="28">{{else}}<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"{{if .User}} class="in"{{end}}><circle cx="12" cy="8" r="4"/><path d="M4 21c.6-4.4 3.8-7 8-7s7.4 2.6 8 7"/></svg>{{end}}</a>
+{{end}}<input type="checkbox" id="menu" class="menu-box" aria-label="Menu"><label for="menu" class="menu-button" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24"><path d="M3 6h18M3 12h18M3 18h18"/></svg></label>
 <form method="post" action="/view" class="theme" data-theme-form><input type="hidden" name="back" value="{{.Here}}">
 <button name="theme" value="dark" class="to-dark" aria-label="Switch to dark colours" title="Dark colours"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z"/></svg></button>
 <button name="theme" value="light" class="to-light" aria-label="Switch to light colours" title="Light colours"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1"/></svg></button></form>
@@ -30,20 +35,19 @@
 {{end}}{{range .Nav}}<a href="{{.URL}}"{{if eq $.Here .URL}} class="on"{{end}}>{{.Title}}</a>
 {{end}}<a href="/offline"{{if eq .Section "offline"}} class="on"{{end}}>Offline</a>
 {{if .Eink}}<a href="/new"{{if eq .Section "new"}} class="on"{{end}}>What's new</a>
-{{end}}{{if .Operator}}<a href="/operator"{{if eq .Section "operator"}} class="on"{{end}}>Operator</a>{{end}}
+{{end}}{{if .Operator}}<a href="/operator"{{if eq .Section "operator"}} class="on"{{end}}>Operator{{if .Waiting}} ({{.Waiting}}){{end}}</a>{{end}}
 {{if .Eink}}<a href="/account"{{if eq .Section "account"}} class="on"{{end}}>{{if .User}}My account{{else}}Sign in{{end}}</a>{{end}}
 </nav>
 </div></header>
-{{if or .CanOperate (and .Operator .Waiting)}}<div class="viewas{{if .Operator}} operating{{end}}"><div class="wrap">{{if .CanOperate}}<form method="post" action="/operator/view"><input type="hidden" name="back" value="{{.Here}}"><span>View as</span> <button name="as" value="normal" aria-pressed="{{not .Operator}}">Normal user</button> <button name="as" value="operator" aria-pressed="{{.Operator}}">Operator</button></form>{{end}}
-{{if .Waiting}}<a href="/operator/outposts#waiting">{{count .Waiting "parcel is" "parcels are"}} waiting for you</a>{{end}}</div></div>
-{{end}}<p class="saved-copy" data-elsewhere role="status" hidden></p><p class="saved-copy" data-saved-copy hidden></p>
+<p class="saved-copy" data-elsewhere role="status" hidden></p><p class="saved-copy" data-saved-copy hidden></p>
 <main id="main">
-{{if .Fresh}}<div class="wrap"><div class="receipt" role="status"><p>Write down this code. You need it to change or take down what you added, and it is shown only once.</p><p class="code">{{.Fresh}}</p><p class="hint">With an <a href="/account?new=1">account</a> you do not need codes.</p></div></div>{{end}}
+{{if .Fresh}}<div class="wrap"><div class="receipt" role="status"><p>Write down this code. You need it to change or take down what you added, and it is shown only once.</p><p class="code">{{.Fresh}}</p><p class="hint"><a href="/code">Use the code</a> when you want to change something. With an <a href="/account?new=1">account</a> you do not need codes.</p></div></div>{{end}}
 {{template "content" .}}
 </main>
 <footer><div class="wrap">
 <form method="post" action="/view"><input type="hidden" name="back" value="{{.Here}}">
 {{if .Eink}}<button name="view" value="standard">Switch to the standard view</button>{{else}}<button name="view" value="eink">Switch to the e-ink view</button>{{end}}</form>
+{{if and .Eink .CanOperate}}{{template "viewas" .}}{{end}}
 <nav aria-label="More pages"><a href="/bulletins">Bulletins</a> <a href="/carry">Carry updates</a> <a href="/outposts">Outposts</a> {{if .Brand.HasContacts}}<a href="/contacts">Official contacts</a> {{end}}<a href="/keys">Signing keys</a> <a href="/kit">Dev kit and guides</a> <a href="/operator">Operator</a></nav>
 </div></footer>
 {{if .Eink}}<div class="pager" data-pager hidden><button type="button" data-turn="-1">Previous screen</button><button type="button" data-turn="1">Next screen</button></div>{{end}}
@@ -68,7 +72,7 @@
 {{define "handle"}}{{with .Prov.Handle}} <span class="handle">{{.}}</span>{{end}}{{end}}
 
 {{define "byline"}}<div class="byline">{{if .Face}}<img class="face" src="{{.Face}}" alt="" width="44" height="44" loading="lazy">{{end}}<div><p class="by"><strong>{{if .Person}}<a href="/people/{{.Person}}">{{.Author}}</a>{{else}}{{.Author}}{{end}}</strong>{{if .Prov.Pronouns}} ({{.Prov.Pronouns}}){{end}}</p>
-<p class="meta">{{if .Prov.Handle}}<span class="handle">{{.Prov.Handle}}</span> {{else if and .Person (ne .Person .Author)}}<span class="handle">@{{.Person}}</span> {{end}}<span class="when">{{if ne .Kind "reply"}}<span class="cat">{{.Label}}</span>, {{end}}{{date .Time}}</span></p></div></div>{{end}}
+<p class="meta">{{if .Prov.Handle}}<span class="handle">{{.Prov.Handle}}</span> {{else if and .Person (ne .Person .Author)}}<span class="handle">@{{.Person}}</span> {{end}}<span class="when">{{if ne .Kind "reply"}}<span class="cat">{{.Label}}</span>, {{end}}{{date .Time}}</span><span class="marks">{{template "tag" .Prov}}{{if .Hidden}} <span class="tag bad">Hidden</span>{{end}}</span></p></div></div>{{end}}
 
 {{define "row"}}<li class="item{{if .Hidden}} hidden-item{{end}}"><a href="{{.URL}}"><strong>{{.Title}}</strong></a>
 <p class="meta"><span class="cat">{{.Label}}</span> {{.Author}}{{template "handle" .}}, {{date .Time}}{{if .Replies}}, {{count .Replies "reply" "replies"}}{{end}}{{if .Images}}, {{count .ImageCount "picture" "pictures"}}{{end}} {{template "tag" .Prov}}{{if .Hidden}} <span class="tag bad">Hidden</span>{{end}}</p></li>{{end}}
@@ -104,16 +108,18 @@
 
 {{define "author"}}{{$v := index . 1}}{{if $v.User}}<p class="as">Posting as <strong>{{$v.User.Shown}}</strong></p>{{else}}{{if and $v.AccountsOnly (not $v.Operator)}}<p class="notice">Only people with an account can post here. <a href="/account?back={{$v.Here}}">Sign in or make one</a></p>{{end}}<label>Your name <span class="hint">optional</span><input name="author" maxlength="60" value="{{index . 0}}" autocomplete="nickname" data-remember="author"></label>{{end}}{{end}}
 
-{{define "codefield"}}{{if .}}{{if .AskCode}}<label>Code <span class="hint">given when this was added. If it is lost, ask the operator.</span><input name="code" maxlength="40" autocomplete="off" required></label>{{end}}{{end}}{{end}}
-
-{{define "own"}}{{if .CanTry}}<div class="own">
-{{if and .Shares (or .Controls .AskCode)}}<details><summary>Who can change this</summary><form method="post" action="/own" class="form"><input type="hidden" name="thing" value="{{.Thing}}">
+{{define "own"}}{{if or .Controls .ByCode}}<div class="own">
+{{if .Shares}}<details><summary>Who can change this</summary><form method="post" action="/own" class="form"><input type="hidden" name="thing" value="{{.Thing}}">
 <label>Helpers <span class="hint">usernames, separated by commas</span><input name="helpers" maxlength="800" value="{{.Helpers}}"></label>
 {{if .Operator}}<label>Owner <span class="hint">a username</span><input name="owner" maxlength="60" value="{{.Owner}}"></label>{{end}}
 <label class="radio"><input type="checkbox" name="open" value="1"{{if .Open}} checked{{end}}> <span>Anyone may change it. Earlier versions are kept.</span></label>
-{{template "codefield" .}}<button name="do" value="share">Save</button></form></details>{{end}}
-{{if and .SignedIn .HasCode}}<details><summary>Move it to my account</summary><form method="post" action="/own" class="form"><input type="hidden" name="thing" value="{{.Thing}}"><label>Code <span class="hint">you will not need it afterwards</span><input name="code" maxlength="40" autocomplete="off" required></label><button name="do" value="adopt">Move it</button></form></details>{{end}}
-{{if or (and .Controls (not .Operator)) .AskCode}}<details><summary>Take it down</summary><form method="post" action="/own" class="form"><input type="hidden" name="thing" value="{{.Thing}}">{{template "codefield" .}}<label class="radio"><input type="checkbox" name="sure" value="1" required> <span>Remove it for good, with its pictures{{if .Shares}} and earlier versions{{end}}</span></label><button name="do" value="remove">Take it down</button></form></details>{{end}}</div>{{end}}{{end}}
+<button name="do" value="share">Save</button></form></details>{{end}}
+{{if and .SignedIn .ByCode}}<form method="post" action="/own"><input type="hidden" name="thing" value="{{.Thing}}"><button name="do" value="adopt">Move it to my account</button></form>{{end}}
+{{if not .Operator}}<details><summary>Take it down</summary><form method="post" action="/own" class="form"><input type="hidden" name="thing" value="{{.Thing}}"><label class="radio"><input type="checkbox" name="sure" value="1" required> <span>Remove it for good, with its pictures{{if .Shares}} and earlier versions{{end}}</span></label><button name="do" value="remove">Take it down</button></form></details>{{end}}</div>{{end}}{{end}}
+
+{{define "guestlink"}}{{if .HasCode}} If you added it as a guest, <a href="/code">use your code</a>.{{end}}{{end}}
+
+{{define "viewas"}}<form method="post" action="/operator/view" class="viewas"><input type="hidden" name="back" value="{{.Here}}"><span>View as</span> <button name="as" value="normal" aria-pressed="{{not .Operator}}">Normal user</button> <button name="as" value="operator" aria-pressed="{{.Operator}}">Operator</button></form>{{end}}
 
 {{define "bulletin"}}<article class="bulletin{{if .Urgent}} urgent{{end}}" id="{{.ID}}"><h3>{{if .Urgent}}<span class="tag bad">Urgent</span> {{end}}{{.Title}}</h3>{{.HTML}}
 <p class="meta">{{with .Prov.From}}{{if .Trusted}}From <strong>{{.Outpost}}</strong>{{else}}Says it is from {{.Outpost}}, not confirmed{{end}}{{if .Via}}, passed on by {{.Via}}{{end}}{{else}}From <strong>this outpost</strong>{{end}}, {{date .Time}}{{if .Expires}}. Ends {{date .Expires}}{{end}}</p></article>{{end}}
@@ -130,5 +136,5 @@
 <p class="hint" data-place-hint>You can paste both numbers into the first box.</p>
 <label>Details <span class="hint">optional, such as opening times or what to bring</span><textarea name="body" data-md rows="4">{{.Body}}</textarea></label>{{mdhelp}}
 <label>Show it for<select name="days"><option value="0">Until someone changes it</option><option value="1">1 day</option><option value="7">1 week</option><option value="30">1 month</option></select></label>
-{{template "pictures" .Images}}{{template "codefield" .Access}}{{template "author" args .Author $v}}
+{{template "pictures" .Images}}{{template "author" args .Author $v}}
 <button>Save place</button> <span data-outbox-status role="status"></span></form>{{end}}{{end}}

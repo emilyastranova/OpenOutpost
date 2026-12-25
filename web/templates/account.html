@@ -28,7 +28,7 @@
 <p class="crop-turn"><button class="main">Save picture</button> <button type="button" data-crop-cancel>Cancel</button></p></div>
 <div data-plain><button>Save picture</button></div><p data-crop-status role="status"></p></form></section>
 <section><h2>What I added</h2>{{if or $d.Posts $d.Listed}}<ul class="list">{{range $d.Posts}}<li class="item"><a href="{{.URL}}"><strong>{{if .Title}}{{.Title}}{{else}}Reply{{end}}</strong></a><p class="meta">{{date .Time}}</p></li>{{end}}
-{{range $d.Listed}}<li class="item"><a href="{{.URL}}"><strong>{{.Title}}</strong></a><p class="meta">{{.Plugin}}{{if .Snippet}}, {{.Snippet}}{{end}}</p></li>{{end}}</ul>{{else}}<p>Nothing yet. If you added something as a guest, open it and use its code to move it here.</p>{{end}}</section>
+{{range $d.Listed}}<li class="item"><a href="{{.URL}}"><strong>{{.Title}}</strong></a><p class="meta">{{.Plugin}}{{if .Snippet}}, {{.Snippet}}{{end}}</p></li>{{end}}</ul>{{else}}<p>Nothing yet. If you added something as a guest, <a href="/code">use its code</a> to move it here.</p>{{end}}</section>
 <section id="unconfirmed"><h2>Unconfirmed news</h2><p>{{if $d.User.Unconfirmed}}You see what outposts send before the operator here has confirmed them.{{else}}You do not see what outposts send until the operator here has confirmed them.{{end}} <a href="/unconfirmed">Change this</a></p></section>
 <section id="outposts"><h2>Other outposts</h2><p>{{if $d.User.Hidden}}You hide {{count (len $d.User.Hidden) "outpost" "outposts"}}.{{else}}You see news from every outpost.{{end}} <a href="/outposts">Choose which ones you see</a></p></section>
 <section id="security"><h2>Passkeys and password</h2><p>With a passkey you sign in with your fingerprint, face or screen lock.{{if not $d.User.Password}} Your account has no password, so nobody can guess or steal one.{{end}}</p>
@@ -56,7 +56,7 @@
 <div class="key-first" data-with-key hidden><button type="button" class="main">Sign in with a passkey</button></div>
 <div data-with-password><label>Username<input name="username" required maxlength="60" value="{{if not $d.New}}{{$d.Name}}{{end}}" autocapitalize="none" spellcheck="false" autocomplete="username"></label><label>Password<input type="password" name="password" required autocomplete="current-password"></label><button>Sign in</button></div>
 {{template "long"}}<p data-status role="status" hidden></p><button type="button" class="plain" data-switch hidden></button></form>
-{{if $d.Keys}}{{template "own" $d}}{{end}}<p><a href="/account?recover=1">I can't sign in</a></p>
+{{if $d.Keys}}{{template "own" $d}}{{end}}<p><a href="/account?recover=1">I can't sign in</a></p><p><a href="/code">I added something as a guest</a></p>
 <section id="new"><h2>Make an account</h2>
 {{if $d.NewError}}<p class="error" role="alert">{{$d.NewError}}</p>{{end}}
 {{if and $d.NoSignUp (not .Operator)}}<p>The operator has turned off new accounts. Ask them for one.</p>{{else}}

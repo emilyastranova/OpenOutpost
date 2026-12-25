@@ -104,7 +104,19 @@ func TestGuests(t *testing.T) {
 	}
 	_, p := guest.post(map[string]string{"title": "Lost dog", "body": "Brown", "author": "Cy"})
 	id, code := p["id"].(string), p["code"].(string)
-	has(t, guest.get("/board/"+id), "Cy, a guest", "Take it down")
+	// Nobody is offered to take down what a guest wrote, except that guest.
+	has(t, guest.get("/board/"+id), "Cy, a guest")
+	for _, v := range []*site{ann, guest} {
+		v.form("/code", "code", "guess-wrong")
+		hasNot(t, v.get("/board/"+id), "Take it down", "/own", "Move it to my account")
+	}
+	if _, page := guest.form("/code", "code", code); !strings.Contains(page, "Lost dog") || !strings.Contains(page, "Take it down") {
+		t.Error("the code did not lead to what it is for")
+	}
+	hasNot(t, guest.get("/board/"+id), code)
+	hasNot(t, ann.get("/board/"+id), "Take it down")
+	guest.form("/code", "do", "forget")
+	hasNot(t, guest.get("/board/"+id), "Take it down")
 	if strings.Contains(guest.get("/api/v1/posts"), code) {
 		t.Error("the code is public")
 	}
@@ -181,6 +193,11 @@ func TestListingsHaveOwners(t *testing.T) {
 				other = e["id"].(string)
 			}
 		}
+		third := x.visitor()
+		hasNot(t, third.get(at+c.edit+other), "<textarea", "Remove ")
+		third.form("/code", "code", code)
+		has(t, third.get(at+c.edit+other), "Remove ")
+		hasNot(t, third.get(at+c.edit+id), "Remove ")
 		bo.form(at+c.edit+other, "action", "owner", "adopt", "1", "code", code)
 		guest.form(at+c.edit+other, append([]string{"action", "remove", "code", code}, c.change...)...)
 		if len(read()) != 2 {

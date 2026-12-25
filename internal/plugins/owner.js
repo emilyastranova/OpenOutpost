@@ -6,7 +6,9 @@
   "use strict";
   var e = o.escape;
   function typed(form, field) { return String((form || {})[field || "code"] || "").replace(/\s+/g, "").toLowerCase().slice(0, 40); }
-  function byCode(req, x, field) { var c = typed(req.form, field); return !!(x.code && c && o.hash(c) === x.code); }
+  // entered: they gave the code on the page for guest codes.
+  function entered(req, x) { return !!(x.code && req.guest && req.guest === x.code); }
+  function byCode(req, x, field) { if (entered(req, x)) return true; var c = typed(req.form, field); return !!(x.code && c && o.hash(c) === x.code); }
   function owns(req, x) { return !!(req.user && x.owner && req.user.id === x.owner); }
   function helps(req, x) { return !!(req.user && (x.helpers || []).indexOf(req.user.id) >= 0); }
   var own = {
@@ -22,10 +24,10 @@
     may: function (req, x, field) { return !!(req.operator || owns(req, x) || helps(req, x) || byCode(req, x, field)); },
     controls: function (req, x, field) { return !!(req.operator || owns(req, x) || byCode(req, x, field)); },
     // known: allowed already, without typing a code.
-    known: function (req, x) { return !!(req.operator || owns(req, x) || helps(req, x)); },
-    possible: function (req, x) { return own.known(req, x) || !!x.code; },
+    known: function (req, x) { return !!(req.operator || owns(req, x) || helps(req, x) || entered(req, x)); },
+    possible: function (req, x) { return own.may(req, x); },
     refusal: function (x) { return x.code ? "That code does not belong to this." : "Only the person who added this, their helpers and the operator can change it."; },
-    only: function (x, who) { return '<p class="hint">Only ' + (who || "the person who added this") + ", their helpers and the operator can change it." + (x.owner ? " If that is you, sign in." : "") + "</p>"; },
+    only: function (x, who) { return '<p class="hint">Only ' + (who || "the person who added this") + ", their helpers and the operator can change it." + (x.owner ? " If that is you, sign in." : x.code ? ' If that is you, <a href="/code">use your code</a>.' : "") + "</p>"; },
     field: function (req, x, label, name) {
       if (own.known(req, x) || !x.code) return "";
       return "<label>" + (label || "Code") + ' <span class="hint">given when it was added. If it is lost, ask the operator.</span><input name="' + (name || "code") + '" maxlength="40" autocomplete="off" required></label>';
@@ -33,7 +35,7 @@
     receipt: function (code, what) {
       if (!code) return "<p>It belongs to your account, so you can change it whenever you are signed in.</p>";
       return "<p>Write down this code. You need it to change " + (what || "this") + ', and it is shown only once.</p><p class="code">' + code + "</p>" +
-        '<p class="hint">With an <a href="/account">account</a> you do not need codes.</p>';
+        '<p class="hint"><a href="/code">Use the code</a> when you want to change something. With an <a href="/account">account</a> you do not need codes.</p>';
     },
     guest: function (x) { return !x.owner && !x.staff && !x.sample; },
     // label is the name to show. Guests can type any name, so they are marked.

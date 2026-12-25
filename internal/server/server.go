@@ -455,11 +455,15 @@ func (s *Server) setView(w http.ResponseWriter, r *http.Request) {
 
 // back returns to the page a form came from, never to another site.
 func back(w http.ResponseWriter, r *http.Request) {
-	to := r.FormValue("back")
+	http.Redirect(w, r, local(r.FormValue("back")), http.StatusSeeOther)
+}
+
+// local is an address at this outpost, whatever a form asked for.
+func local(to string) string {
 	if !strings.HasPrefix(to, "/") || strings.HasPrefix(to, "//") || strings.ContainsAny(to, "\\\r\n\t") {
-		to = "/"
+		return "/"
 	}
-	http.Redirect(w, r, to, http.StatusSeeOther)
+	return to
 }
 
 func (s *Server) static(w http.ResponseWriter, r *http.Request) {
@@ -529,6 +533,8 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("GET /signed/{id}", s.signedOriginal)
 	m.HandleFunc("GET /keys", s.keys)
 	m.HandleFunc("POST /own", s.own)
+	m.HandleFunc("GET /code", s.useCode)
+	m.HandleFunc("POST /code", s.useCode)
 	m.HandleFunc("GET /account", s.account)
 	m.HandleFunc("GET /people/{username}", s.person)
 	m.HandleFunc("GET /people/{username}/picture", s.face)

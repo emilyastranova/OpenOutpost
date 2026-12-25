@@ -719,6 +719,19 @@ func (s *Store) Right(thing string, a *Account, secret string) string {
 	return None
 }
 
+// ByCode finds what a guest's code belongs to, or "".
+func (s *Store) ByCode(secret string) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	secret = tidyCode(secret)
+	for thing, o := range s.owners {
+		if o.Code != "" && hmac.Equal([]byte(o.Code), []byte(digest("thing "+thing, secret))) {
+			return thing
+		}
+	}
+	return ""
+}
+
 func (s *Store) Owner(thing string) Owner {
 	s.mu.Lock()
 	defer s.mu.Unlock()

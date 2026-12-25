@@ -81,8 +81,8 @@ if (!own.may(req, entry)) error = own.refusal(entry);    // when changing
 | `receipt(code, what)` | HTML that tells them how to change it later. The code cannot be shown again. |
 | `may(req, x)` | Whether they may change it: the operator, the owner, a helper, or the right `code` in the form |
 | `controls(req, x)` | The same without helpers, for removing it |
-| `possible(req, x)` | Whether to show a form for changing it at all |
-| `field(req, x)` | An input for the code, if this visitor needs one |
+| `possible(req, x)` | Whether to show a form for changing it at all. Guests see it once they enter their code on the page `/code`. |
+| `field(req, x)` | An input for the code, if this visitor sent one with the form. Usually "". |
 | `only(x)` | A line for everyone else, saying who can change it |
 | `settings(req, x)`, `save(req, x)` | A form for choosing helpers, and what applies it when `req.form.action` is `"owner"`. `save` returns an error or "". |
 | `keep(from, to)` | Copies the owner when you replace an entry with a new object |

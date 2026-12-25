@@ -863,3 +863,13 @@
   else window.addEventListener("resize", again);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
 })();
+
+/* The menu behind the picture closes like any other menu. */
+(function () {
+  "use strict";
+  var who = document.querySelector("details.who");
+  if (!who) return;
+  document.addEventListener("click", function (e) { if (!who.contains(e.target)) who.open = false; });
+  who.addEventListener("focusout", function (e) { if (e.relatedTarget && !who.contains(e.relatedTarget)) who.open = false; });
+  who.addEventListener("keydown", function (e) { if (e.key === "Escape" && who.open) { who.open = false; who.querySelector("summary").focus(); } });
+})();

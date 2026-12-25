@@ -539,7 +539,7 @@ func (s *Server) pluginPage(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	req := plugins.Request{Method: r.Method, Path: "/" + strings.Trim(file, "/"), Query: map[string]string{}, Form: map[string]string{}, Operator: s.isOperator(r), Hide: s.hides(r)}
+	req := plugins.Request{Method: r.Method, Path: "/" + strings.Trim(file, "/"), Query: map[string]string{}, Form: map[string]string{}, Operator: s.isOperator(r), Hide: s.hides(r), Code: s.guestCode(r)}
 	if u := s.user(r); u != nil && p.Can("accounts") {
 		req.User = pluginUser(u)
 	}

@@ -446,6 +446,8 @@ type Request struct {
 	Download bool              `json:"download"` // the page is going into a file, so leave out forms
 	From     int64             `json:"from"`     // with download: only what was added between these
 	To       int64             `json:"to"`       // moments, in milliseconds. 0 means no limit
+	Code     string            `json:"-"`        // a guest's code, which plugins see only as a hash:
+	Guest    string            `json:"guest"`    // the same as outpost.hash(code)
 	Hide     map[string]bool   `json:"-"`        // codes of outposts the visitor does not want to see
 }
 
@@ -470,10 +472,19 @@ type Response struct {
 }
 
 // Handle runs the plugin page matching the request path.
+// hash is how a plugin keeps a code. It differs from plugin to plugin.
+func (p *Plugin) hash(s string) string {
+	h := sha256.Sum256([]byte(p.ID + "\x00" + s))
+	return hex.EncodeToString(h[:])
+}
+
 func (p *Plugin) Handle(r Request) (Response, error) {
 	h, ok := p.run.handlers[r.Path]
 	if !ok {
 		return Response{Status: 404}, nil
+	}
+	if r.Code != "" {
+		r.Guest = p.hash(strings.ToLower(r.Code))
 	}
 	v, err := p.run.callFor(h.fn, r, r.Hide)
 	if err != nil {
@@ -661,8 +672,7 @@ func (m *Manager) start(p *Plugin) (*instance, error) {
 		return string(b[:5]) + "-" + string(b[5:])
 	})
 	api.Set("hash", func(s string) string {
-		h := sha256.Sum256([]byte(p.ID + "\x00" + s))
-		return hex.EncodeToString(h[:])
+		return p.hash(s)
 	})
 	api.Set("asset", func(name string) string {
 		if strings.ContainsAny(name, `/\`) {

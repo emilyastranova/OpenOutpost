@@ -43,6 +43,9 @@ func (s *Server) user(r *http.Request) *accounts.Account {
 }
 
 func (s *Server) actor(r *http.Request, code string) actor {
+	if strings.TrimSpace(code) == "" {
+		code = s.guestCode(r)
+	}
 	return actor{user: s.user(r), operator: s.isOperator(r), code: code}
 }
 
@@ -131,7 +134,7 @@ func (s *Server) mayChange(thing string, by actor) error {
 // access is what a page shows about changing the thing on it.
 type access struct {
 	Thing, Kind, Right string
-	HasCode, Open      bool // it has a guest's code; anyone may change it
+	HasCode, Open      bool // it has a guest's code, whoever is reading; anyone may change it
 	SignedIn           bool
 	Owner, Helpers     string
 }
@@ -139,15 +142,14 @@ type access struct {
 func (a access) May() bool      { return a.Right != accounts.None }
 func (a access) Controls() bool { return controls(a.Right) }
 func (a access) Operator() bool { return a.Right == right }
-func (a access) CanTry() bool   { return a.May() || a.HasCode }
-func (a access) AskCode() bool  { return !a.May() && a.HasCode }
+func (a access) ByCode() bool   { return a.Right == accounts.ByCode }
 func (a access) Shares() bool   { return a.Kind == store.Page || a.Kind == store.Place }
 
 func (s *Server) access(r *http.Request, i store.Item) access {
 	thing, by := rootOf(i.Record), s.actor(r, "")
 	o := s.acc.Owner(thing)
 	x := access{Thing: thing, Kind: i.Kind, Right: s.rightTo(thing, by), HasCode: o.Code != "", Open: o.Open, SignedIn: by.user != nil}
-	if x.Controls() || x.HasCode {
+	if x.Controls() {
 		x.Helpers = s.acc.Usernames(o.Helpers)
 	}
 	if x.Operator() {
@@ -189,6 +191,56 @@ func (s *Server) claim(id string, by actor) string {
 		return ""
 	}
 	return code
+}
+
+// A guest enters their code once, on a page of its own. Until then nothing they
+// added looks any different to them than to everyone else.
+const guestCookie = "guest"
+
+func (s *Server) guestCode(r *http.Request) string {
+	if c, err := r.Cookie(s.cookie(guestCookie)); err == nil && len(c.Value) <= 40 {
+		return c.Value
+	}
+	return ""
+}
+
+func (s *Server) useCode(w http.ResponseWriter, r *http.Request) {
+	d := struct {
+		Back, Error string
+		Set         bool
+	}{Back: local(r.FormValue("back"))}
+	show := func(status int) { s.render(w, r, status, "code", "Use a guest code", "account", d) }
+	if r.Method != http.MethodPost {
+		show(http.StatusOK)
+		return
+	}
+	if r.FormValue("do") == "forget" {
+		setCookie(w, r, s.cookie(guestCookie), "", -1, true)
+		http.Redirect(w, r, "/code", http.StatusSeeOther)
+		return
+	}
+	if !s.limit.allow("own "+clientIP(r), 20, 10) {
+		s.message(w, r, http.StatusTooManyRequests, "Slow down a little", tooFast)
+		return
+	}
+	code := strings.Map(func(c rune) rune {
+		if c == '-' || c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' {
+			return c
+		}
+		return -1
+	}, r.FormValue("code"))
+	if code == "" || len(code) > 40 {
+		d.Error = "Enter the code you got when you added it."
+		show(http.StatusBadRequest)
+		return
+	}
+	setCookie(w, r, s.cookie(guestCookie), code, 3600, true)
+	if it, ok := s.db.Get(s.acc.ByCode(code)); ok {
+		http.Redirect(w, r, s.present(it).URL, http.StatusSeeOther)
+		return
+	}
+	d.Set = true // it may be for something in an app, which checks it itself
+	show(http.StatusOK)
 }
 
 // The code reaches the visitor on the next page, and only once.

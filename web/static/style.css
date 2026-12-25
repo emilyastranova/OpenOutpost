@@ -159,13 +159,24 @@ input[type=file]{padding:.5rem}
 figure{margin:1.2rem 0}figcaption{color:var(--mute);font-size:.95rem}
 .after{margin-top:2.5rem;padding-top:.6rem;border-top:1px solid var(--line)}
 .downloads a{margin-left:.8rem}
-.reply{padding:.6rem 0;border-top:1px solid var(--line)}.reply:target{background:var(--sheet);box-shadow:0 0 0 .6rem var(--sheet)}
+/* What someone wrote is on a sheet of its own, apart from the page. Headings in
+   it are smaller than those of the page. */
+.sheet{background:var(--sheet);border:1px solid var(--line);border-radius:.5rem;padding:1.5rem 1.7rem 1.1rem;margin:1rem 0 1.6rem}.sheet h1{margin:0 0 .6rem}
+.sheet .prose h2{font-size:1.25rem;margin:1.3rem 0 .4rem}.sheet .prose h3{font-size:1.12rem;margin:1.2rem 0 .3rem}.sheet .prose h4{font-size:1rem;margin:1.1rem 0 .3rem}.sheet .prose>:first-child{margin-top:.4rem}.sheet .prose>:last-child{margin-bottom:.4rem}
+.sheet>.prov{margin:1.3rem 0 0;font-size:.9rem;color:var(--mute)}
+.sheet.reply{padding:.9rem 1.2rem .8rem;margin:.8rem 0}.reply .prose{font-size:1.06rem}.reply:target{border-color:var(--ink)}
+@media(max-width:40rem){.sheet{padding:1.1rem 1.1rem .9rem}}
 .moderate{display:flex;flex-wrap:wrap;gap:.5rem;margin:.8rem 0}.moderate button{padding:.35rem .7rem;font-size:.92rem}
 .hidden-item{opacity:.65}
 .filter a{margin-right:1rem;padding:.4rem 0;display:inline-block;text-decoration:none}.filter .on{font-weight:700;border-bottom:3px solid var(--blaze);color:var(--ink)}
 .error,.notice{border:2px solid var(--bad);padding:.7rem 1rem;background:var(--sheet)}.notice{border-color:var(--blaze)}
-.viewas{background:var(--sheet);border-bottom:1px solid var(--line)}.viewas .wrap{display:flex;flex-wrap:wrap;gap:.4rem 1.2rem;align-items:center;padding-top:.45rem;padding-bottom:.45rem}.viewas form{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;margin:0}
-.viewas button{padding:.3rem .8rem;min-height:2.4rem;background:none;color:var(--ink);border:1px solid var(--line);font-weight:400}.viewas button[aria-pressed=true]{background:var(--pine);color:var(--pine-ink);border-color:var(--pine);font-weight:600}.viewas.operating{border-bottom:3px solid var(--blaze)}:root[data-theme=dark] .viewas button[aria-pressed=true]{background:var(--ink);color:var(--ground);border-color:var(--ink)}
+/* The menu behind the picture. */
+.top .who>summary{list-style:none;cursor:pointer;margin:0;font-weight:400}.who>summary::-webkit-details-marker{display:none}.who>summary::marker{content:""}
+.top details.who{position:relative;margin:0;padding:0}.top .who>summary{padding:.6rem;min-width:2.75rem;box-sizing:border-box;display:flex;justify-content:center}.top.operating{border-bottom:3px solid var(--blaze)}.operating .who .face{box-shadow:0 0 0 2px var(--pine),0 0 0 4px var(--blaze)}
+.who-menu{position:absolute;right:0;top:100%;z-index:6;width:min(17rem,calc(100vw - 6rem));padding:.4rem 0;background:var(--sheet);color:var(--ink);border:1px solid var(--line);border-radius:3px;box-shadow:0 .4rem 1rem rgba(0,0,0,.3)}
+.who-menu p{margin:0;padding:.4rem 1rem .6rem;overflow-wrap:anywhere;line-height:1.35}.top .who-menu a,.who-menu>form:last-child button{display:block;width:100%;padding:.65rem 1rem;text-align:left;background:none;border:0;border-top:1px solid var(--line);border-radius:0;color:var(--ink);font:inherit}.top .who-menu a:hover,.who-menu>form:last-child button:hover{background:var(--ground)}
+.who-menu form{margin:0}.viewas{display:flex;flex-wrap:wrap;gap:.3rem 0}.viewas span{flex-basis:100%}.who-menu .viewas{padding:.6rem 1rem .8rem;border-top:1px solid var(--line)}
+.viewas button{flex:1;padding:.3rem .5rem;min-height:2.6rem;background:none;color:var(--ink);border:1px solid var(--line);border-radius:0;font-weight:400;white-space:nowrap}.viewas button[aria-pressed=true]{background:var(--pine);color:var(--pine-ink);border-color:var(--pine);font-weight:600}:root[data-theme=dark] .viewas button[aria-pressed=true]{background:var(--ink);color:var(--ground);border-color:var(--ink)}
 .held h2{margin:.2rem 0 .4rem;font-size:1.2rem}.held .kind{display:block;font-size:.85rem;font-weight:600;color:var(--mute)}.held .prose{overflow-wrap:anywhere}.held.just-in{padding-left:.9rem}
 .handle{color:var(--mute);font-weight:400;overflow-wrap:anywhere}.saved-copy a{color:inherit}.saved-copy button{margin-left:.6rem}.saved-copy+.saved-copy:not([hidden]){border-top:1px solid #1d1703}.item h2{margin:0;font-size:1.15rem}
 .saved-copy{margin:0;padding:.6rem 1.1rem;background:var(--blaze);color:#1d1703;text-align:center}

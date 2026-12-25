@@ -452,7 +452,7 @@ func (s *Server) showPost(w http.ResponseWriter, r *http.Request, status int, d 
 	}
 	mine := map[string]access{} // replies by whoever is reading
 	for _, p := range replies {
-		if a := s.access(r, p.Item); a.Right == accounts.Own {
+		if a := s.access(r, p.Item); a.Right == accounts.Own || a.Right == accounts.ByCode {
 			mine[p.ID] = a
 		}
 	}
