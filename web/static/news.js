@@ -315,19 +315,20 @@
   // --- Out of range -----------------------------------------------------------
   // Links to pages that are not saved here are greyed out, and so are buttons
   // that need the outpost.
-  var WAITS = "[data-later],[data-outbox],[data-theme-form],[data-rules],[data-carried] form";
+  var WAITS = (secure ? "form[action='/search'],[data-find]," : "") + "[data-later],[data-outbox],[data-theme-form],[data-rules],[data-carried] form";
   function saved(u) { return secure ? caches.match(u, { ignoreVary: true }).then(function (x) { return !!x; }, function () { return false; }) : Promise.resolve(false); }
   function leave() {
     var known = {};
-    frames(false);
+    frames(false); all(".inside").forEach(function (e) { e.parentNode.removeChild(e); }); insideArchives();
     all("a[href]").forEach(function (a) {
+      if (a.hasAttribute("data-was")) return;
       var u; try { u = new URL(a.href); } catch (e) { return; }
       if (u.origin !== location.origin || /^(blob|mailto|tel|data):/.test(u.protocol)) return;
       var k = u.pathname + u.search;
       if (k === location.pathname + location.search) return;
       (known[k] = known[k] || saved(k)).then(function (yes) {
         if (root.getAttribute("data-range") !== "out" || yes) return;
-        a.classList.add("away"); a.setAttribute("aria-disabled", "true"); if (!a.title) { a.title = "Not saved on this device"; a.setAttribute("data-untitle", ""); }
+        a.classList.add("away"); a.setAttribute("aria-disabled", "true"); if (a.parentNode.matches("li.item")) a.parentNode.classList.add("not-here"); if (!a.title) { a.title = "Not saved on this device"; a.setAttribute("data-untitle", ""); }
       });
     });
     all("form").forEach(function (f) {
@@ -336,10 +337,34 @@
     });
     all("[data-save]:not([data-kept]),[data-carry-take]").forEach(function (b) { if (!b.disabled) { b.disabled = true; b.setAttribute("data-away", ""); } });
   }
+  // An archive is too large to keep, but pages saved from it are shown with it.
+  function insideArchives() {
+    if (!secure) return;
+    var mine = load("saved", {}), urls = Object.keys(mine), maps = load("maps", {});
+    // A map saved on this device opens on the map page.
+    Object.keys(maps).forEach(function (path) {
+      var u = path.split("/").map(encodeURIComponent).join("/");
+      all("li.item>a[href^='/library/']").forEach(function (a) { var k = a.getAttribute("href"); if (decodeURIComponent(k) === "/library/" + path) { a.setAttribute("data-was", k); a.href = "/maps#map=" + u; } });
+    });
+    all("li.item>a[href^='/read/'],li.item>a[data-was]").forEach(function (a) {
+      var k = a.getAttribute("data-was") || a.getAttribute("href"), li = a.parentNode, l = urls.filter(function (u) { return u.indexOf(k) === 0 && u !== k; });
+      if (!/^\/read\/[^\/]+\/$/.test(k) || !l.length) return;
+      var box = el("div", "", "inside"), ul = el("ul"), more = "/offline#in=" + k.split("/")[2];
+      box.appendChild(el("p", many(l.length, "page", "pages") + " from here on this device:"));
+      l.slice(0, 6).forEach(function (u) { var i = el("li"), x = el("a", mine[u].title || mine[u]); x.href = u; i.appendChild(x); ul.appendChild(i); });
+      if (l.length > 6) { var i = el("li"), x = el("a", "All " + l.length); x.href = more; i.appendChild(x); ul.appendChild(i); }
+      box.appendChild(ul); li.appendChild(box);
+      a.setAttribute("data-was", k); a.href = more;
+      saved(k).then(function (yes) { if (yes) { a.href = k; a.removeAttribute("data-was"); } });
+    });
+  }
   // Archive programs run in a frame that saved copies cannot reach.
   function frames(on) { all("[data-frame-note]").forEach(function (n) { n.hidden = on; }); all("iframe.original").forEach(function (f) { f.hidden = !on; }); }
   function back() {
     if ($("iframe.original[hidden]")) { frames(true); all("iframe.original").forEach(function (f) { f.src = f.getAttribute("src"); }); }
+    all(".inside,.not-saved").forEach(function (e) { e.parentNode.removeChild(e); });
+    all("a[data-was]").forEach(function (a) { a.href = a.getAttribute("data-was"); a.removeAttribute("data-was"); });
+    all(".not-here").forEach(function (e) { e.classList.remove("not-here"); });
     all("a.away").forEach(function (a) { a.classList.remove("away"); a.removeAttribute("aria-disabled"); if (a.hasAttribute("data-untitle")) { a.removeAttribute("title"); a.removeAttribute("data-untitle"); } });
     all("[data-away]").forEach(function (b) { b.disabled = false; b.removeAttribute("data-away"); });
   }
@@ -347,7 +372,12 @@
     var a = ev.target.closest && ev.target.closest("a.away");
     if (!a) return;
     ev.preventDefault();
-    var old = $(".told.missing"); if (old) old.parentNode.removeChild(old);
+    all(".told.missing,.not-saved").forEach(function (e) { e.parentNode.removeChild(e); });
+    var li = a.closest("li.item");
+    if (li) { // say so right there, and keep the place in the list
+      var p = el("p", "This is not saved on this device. In range, open it and press “Save for offline”.", "not-saved"); p.setAttribute("role", "status");
+      li.appendChild(p); return;
+    }
     tell("“" + a.textContent.trim() + "” is not saved on this device. You can open it in range."); $(".told").className += " missing"; window.scrollTo(0, 0);
   });
   var ranged = false;

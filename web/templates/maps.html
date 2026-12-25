@@ -1,10 +1,24 @@
 {{define "scripts"}}<script src="/static/map.js?v={{.V}}" defer></script>
+<script src="/static/mapprint.js?v={{.V}}" defer></script>
 {{end}}
 {{define "content"}}{{$d := .Data}}{{$v := .}}<div class="wrap"><h1>Map</h1>
-{{if $d.Maps}}<div class="map-tools"><label>Map<select data-map-pick>{{range $d.Maps}}<option value="{{.Path}}">{{.Title}}</option>{{end}}</select></label> <button type="button" data-map-save hidden>Save this map on this device</button> <span data-map-status role="status"></span></div>{{else}}<p>There is no street map here yet.{{if .Operator}} <a href="/operator/content#maps">Get one while you have Internet</a>.{{end}} Places still work, and show how far apart they are.</p>{{end}}
+{{if $d.Maps}}<div class="map-tools"><label>Map<select data-map-pick>{{range $d.Maps}}<option value="{{.Path}}">{{.Title}}</option>{{end}}</select></label> <label>Show<select data-map-style><option value="street">Streets</option><option value="trail">Trails</option></select></label> <button type="button" data-map-print-open aria-expanded="false" hidden>Print a map</button> <button type="button" data-map-save hidden>Save this map on this device</button> <span data-map-status role="status"></span></div>{{else}}<p>There is no street map here yet.{{if .Operator}} <a href="/operator/content#maps">Get one while you have Internet</a>.{{end}} Places still work, and show how far apart they are.</p>{{end}}
 <div class="map" data-map data-maps="{{$d.JSON}}" hidden><canvas tabindex="0" role="application" aria-label="Map. Arrow keys move it, plus and minus zoom. The places on it are also listed below."></canvas><div class="map-marks" data-map-marks></div>
 <div class="map-buttons"><button type="button" data-zoom="1" aria-label="Zoom in">+</button><button type="button" data-zoom="-1" aria-label="Zoom out">−</button><button type="button" data-locate hidden aria-label="Show where I am">◎</button></div>
 <p class="map-scale" data-map-scale></p><p class="map-credit" data-map-credit></p></div>
+<form class="form map-print" data-map-print hidden><h2>Print a map</h2>
+<p>Drag the corners of the frame on the map around the area you want. <button type="button" class="quiet" data-print-here>Bring the frame here</button></p>
+<div class="print-options"><label>Scale<select name="scale"><option value="0">Fit it on one sheet</option><option value="12000">1:12,000, very close</option><option value="24000">1:24,000, for hiking</option><option value="50000">1:50,000, for long routes</option><option value="100000">1:100,000, for driving</option><option value="250000">1:250,000, for a whole region</option></select></label>
+<label>Paper<select name="paper"><option value="letter">Letter</option><option value="legal">Legal</option><option value="tabloid">Tabloid, 11 by 17</option><option value="a4">A4</option><option value="a3">A3</option></select></label>
+<label>Direction<select name="turn"><option value="auto">Whichever fits best</option><option value="up">Upright</option><option value="across">Sideways</option></select></label>
+<label>Grid<select name="grid"><option value="utm">UTM, as on most GPS units</option><option value="degrees">Latitude and longitude</option><option value="none">None</option></select></label></div>
+<label>Title<input name="title" maxlength="60"></label>
+<label class="radio"><input type="checkbox" name="places" checked> <span>Show places marked by people here</span></label>
+<label class="radio"><input type="checkbox" name="black"> <span>Black and white</span></label>
+<p data-print-plan aria-live="polite"></p>
+<p><button class="main" data-print-make>Make the sheets</button> <button type="button" data-print-go hidden>Print</button> <span data-print-status role="status"></span></p>
+<p class="hint">In the print window, choose 100% or “Actual size”, or the scale will be off. The scale bars stay right either way. To keep a file, choose “Save as PDF” there.</p>
+<div class="print-sheets" data-print-sheets></div></form>
 <div class="map-picked" data-map-picked hidden></div>
 <noscript><p class="notice">Drawing the map needs scripts. The places below work without them.</p></noscript>
 <section id="places"><h2>Places</h2>

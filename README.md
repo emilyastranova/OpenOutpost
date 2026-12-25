@@ -11,7 +11,7 @@ An offline knowledge hub for when the Internet is gone. Run it on almost any com
 - **Board and community pages.** Anyone can contribute, with or without an account. Posts can have pictures, which are made small unless someone needs the full detail. Operators can pin, endorse, hide and remove. PGP signatures are optional.
 - **Accounts, if you want one.** A username and a passkey, or a password if you prefer, with no email or phone number. People can add a picture, a display name, pronouns and any way to reach them, from a Meshtastic node to a bench at noon on Sundays. Only you, the helpers you choose and the operator can change what you add. Guests get a code for each thing they add instead, and are marked as guests.
 - **News that travels by hand.** Runners carry signed parcels from outpost to outpost, in the app or as a file. Everything shows where it was written, and anything changed on the way is refused. New versions of OpenOutpost travel the same way. See [docs/CARRYING.md](docs/CARRYING.md).
-- **Maps.** Street maps that work offline, with wells, clinics, shelters and hazards marked by the people nearby. Operators cut out the area they need, and places can be exchanged with GPS units as .gpx.
+- **Maps.** Street and trail maps that work offline, with wells, clinics, shelters and hazards marked by the people nearby. Tap a trail for its name and length. Any area can be printed to scale, over several sheets if needed, with a grid, a key and scale bars. Operators cut out the area they need, and places can be exchanged with GPS units as .gpx.
 - **Video.** Plays Khan Academy, TED and other video archives from Kiwix, with subtitles.
 - **Calendar.** Events with a place, a host, a way to reach them and repeats, from every day to the last Friday of the month. People answer Going, Maybe or Can't come, with a waiting list when it is full. Events and answers travel to other outposts, and any event can be copied to a phone's own calendar.
 - **What's new.** One page with everything that was added or arrived since you last looked, ready to read from top to bottom. Each device remembers what it has read, and the outpost never knows.
@@ -20,7 +20,7 @@ An offline knowledge hub for when the Internet is gone. Run it on almost any com
 - **Games.** Word of the day, crossword, sudoku and more, as one file to keep or a sheet to print.
 - **App shelf.** Installers for offline maps, messengers and readers, ready to hand to anyone with an Android phone or a computer.
 - **Your own name on it.** Towns, clinics and clubs can add their seal, colour and official contacts.
-- **Works out of range.** The app keeps chosen collections up to date on a phone, with rules for how long to keep what. Links to pages that are not on the phone are greyed out, and posts, events and answers written out there are sent on the next visit. Or download them as a web page, e-book or plain text, with or without pictures. A .zip adds video and sound.
+- **Works out of range.** The app keeps chosen collections up to date on a phone, with rules for how long to keep what. The library, the board and the other pages in the menu always open, with links to what is not on the phone greyed out. Pages saved from an archive are listed with it, and a search looks through everything saved. Posts, events and answers written out there are sent on the next visit. Or download them as a web page, e-book or plain text, with or without pictures. A .zip adds video and sound.
 - **E-ink view** for e-readers, without needing scripts.
 - **Plugins** in plain JavaScript, written with nothing but a text editor. See [docs/PLUGINS.md](docs/PLUGINS.md).
 - **HTTP API** for apps on unusual devices. See [docs/API.md](docs/API.md).
@@ -32,6 +32,7 @@ An offline knowledge hub for when the Internet is gone. Run it on almost any com
 | ![A street map with wells, a clinic and a closed bridge marked](docs/images/map.png) | ![Supplies, with what is needed and what is running low](docs/images/supplies.png) |
 | ![A month in the calendar](docs/images/calendar.png) | ![What is new since the last visit](docs/images/new.png) |
 | ![The same outpost on an e-reader](docs/images/eink.png) | ![A community page with a picture, on a phone](docs/images/phone.png) |
+| ![One of four printed map sheets, with trails, a grid, a key and scale bars](docs/images/print.png) | |
 
 ## Run it
 
@@ -127,11 +128,15 @@ An account belongs to one outpost. Accounts, passwords, profile pictures, contac
 - Many e-readers cannot show the WebP pictures that Kiwix archives use.
 - A parcel carries what is on the board now. It does not merge two outposts' settings, pins or plugin data beyond the listings each plugin shares.
 - Handing over a parcel from the app needs a browser that lets it open a second window. Where that fails, save the parcel as a file and upload it.
+- Maps have no contour lines or hillshading yet. Peaks show their height where OpenStreetMap has it. Trails, their names and trailheads need a map saved with the most detail.
+- A trail's length is measured on the flat, along the lines in OpenStreetMap, and counts every branch with the same name.
+- Printed maps keep their scale only at 100% in the print window. One print run is at most 30 sheets.
 - Maps are drawn by the browser and need scripts. Without them, places are still listed with their coordinates.
 - iPhones only install apps from Apple, so the app shelf is of no use to them.
 - Notifications need the app open and in range. Without the Internet nothing can wake a phone, though some browsers let an installed app check now and then. For an event that matters, add it to the phone's own calendar.
 - Archive pages that are small programs, such as the front page of a TED archive, only work in range. The talks and articles inside can be saved one by one, with their video.
 - Reminders, read marks and greyed-out links need scripts. Greying out also needs the offline app, so HTTPS.
+- Pages in the menu are refreshed on the phone at most every ten minutes while in range.
 
 ## License
 

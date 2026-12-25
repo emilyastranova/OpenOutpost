@@ -49,3 +49,11 @@ func TestPlaces(t *testing.T) {
 		t.Error(len(g.Features))
 	}
 }
+
+// The app keeps the menu's pages and reads the names of archives and shelves
+// from the library page.
+func TestOfflineShell(t *testing.T) {
+	x := start(t)
+	has(t, x.get("/offline"), "data-saved", "data-find", "data-in-range", "Choose what to keep")
+	has(t, x.get("/library"), `<li class="item"><a href="/library/`, `<nav aria-label="Main">`)
+}

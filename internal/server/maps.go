@@ -114,6 +114,7 @@ type mapInfo struct {
 	Lon     float64    `json:"lon"`
 	Box     [4]float64 `json:"box"`
 	Credit  string     `json:"credit"`
+	Date    string     `json:"date,omitempty"`
 }
 
 func (s *Server) maps() []mapInfo {
@@ -129,7 +130,7 @@ func (s *Server) maps() []mapInfo {
 		}
 		i := m.Info()
 		out = append(out, mapInfo{d.Path, d.Title, d.Size, strconv.FormatInt(d.Modified().Unix(), 36), i.MaxZoom, i.Zoom, i.Lat, i.Lon,
-			[4]float64{i.Box.West, i.Box.South, i.Box.East, i.Box.North}, clean.HTML(i.Credit, nil).Text})
+			[4]float64{i.Box.West, i.Box.South, i.Box.East, i.Box.North}, clean.HTML(i.Credit, nil).Text, d.Prov.Retrieved})
 	}
 	return out
 }

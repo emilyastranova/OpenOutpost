@@ -1,7 +1,7 @@
 /* Serves saved pages when the outpost is out of range. Pages are only stored
    when someone asks for them, so nothing private is kept by accident. */
 var SHELL = "shell-__VERSION__", V = "?v=__VERSION__";
-var FILES = ["/static/style.css" + V, "/static/eink.css" + V, "/static/app.js" + V, "/static/news.js" + V, "/static/carry.js" + V, "/static/map.js" + V, "/static/icon.svg", "/static/icon-192.png", "/manifest.webmanifest"];
+var FILES = ["/static/style.css" + V, "/static/eink.css" + V, "/static/app.js" + V, "/static/news.js" + V, "/static/carry.js" + V, "/static/map.js" + V, "/static/mapprint.js" + V, "/static/icon.svg", "/static/icon-192.png", "/manifest.webmanifest"];
 
 self.addEventListener("install", function (e) {
   e.waitUntil(caches.open(SHELL).then(function (c) {

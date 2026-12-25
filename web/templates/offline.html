@@ -1,7 +1,22 @@
 {{define "content"}}{{$d := .Data}}<div class="wrap read">
 <h1>Offline</h1>
-<p>Take a copy with you, so you can read it when you are out of range.</p>
-<section><h2>Download a file</h2>
+<p data-in-range>Take a copy with you, so you can read it when you are out of range.</p>
+<section data-app hidden><h2>On this device</h2>
+<form data-find class="search" role="search" hidden><input type="search" name="q" aria-label="Search what is saved on this device" placeholder="Search what is saved"><button>Search</button></form>
+<div data-found-box hidden><p data-found-status role="status"></p><ul class="list" data-found></ul></div>
+<div data-saved></div>
+<p class="hint" data-saved-total></p><p><button type="button" class="quiet" data-edit hidden>Delete some</button></p></section>
+<section data-app hidden data-in-range><h2>Choose what to keep</h2>
+<p>Pick collections to keep on this device. They are brought up to date whenever you open the site in range, and open when you are not. The Library, the Board and the other pages in the menu are always kept, so you can look around. Only what changed is fetched.</p>
+<form data-rules class="rules"><div data-packs></div>
+<fieldset><legend>Keep these, however old they are</legend>
+<label class="radio"><input type="checkbox" name="official" checked> Pinned or endorsed by the operator</label>
+{{range $d.Categories}}<label class="radio"><input type="checkbox" name="category" value="{{.ID}}"> {{.Name}} posts</label>{{end}}
+<p class="hint">Pages you save one by one with “Save for offline” are always kept too.</p></fieldset>
+<label>Use at most <input type="number" name="limit" min="0" max="100000" inputmode="numeric" placeholder="no limit"> MB <span class="hint">When it is full, the oldest pages go first.</span></label></form>
+<p><button type="button" data-sync>Sync now</button> <span data-sync-status role="status"></span></p>
+</section>
+<section data-in-range><h2>Download a file</h2>
 <p>Works on any device.</p>
 <form action="/export" class="form"><label>What to take<select name="what"><option value="all">Everything</option>{{range $d.Packs}}<option value="{{.ID}}"{{if eq .ID $d.What}} selected{{end}}>{{.Title}}</option>{{end}}</select></label>
 <label>Added<select name="days"><option value="">At any time</option><option value="1">In the last day</option><option value="7">In the last week</option><option value="30">In the last month</option><option value="90">In the last 3 months</option><option value="365">In the last year</option></select></label>
@@ -15,17 +30,7 @@
 <button>Download</button></form>
 <p class="hint">Taking news to another outpost? <a href="/carry">Carry a parcel</a> instead. Single pages have download links at the bottom.</p>
 {{if $d.Archives}}<h3>Whole archives</h3><p>These open in the free Kiwix app, if you already have it.</p><ul class="list">{{range $d.Archives}}<li class="item"><a href="/archive/{{.Name}}.zim">{{.Title}}</a><p class="meta">{{size .Size}}, .zim</p></li>{{end}}</ul>{{end}}</section>
-<section data-app hidden><h2>Sync with this device</h2>
-<p>Choose what to keep on this device. It is brought up to date whenever you open the site in range, and opens from here when you are not. Only what changed is fetched.</p>
-<form data-rules class="rules"><div data-packs></div>
-<fieldset><legend>Keep these, however old they are</legend>
-<label class="radio"><input type="checkbox" name="official" checked> Pinned or endorsed by the operator</label>
-{{range $d.Categories}}<label class="radio"><input type="checkbox" name="category" value="{{.ID}}"> {{.Name}} posts</label>{{end}}
-<p class="hint">Pages you save one by one with “Save for offline” are always kept too.</p></fieldset>
-<label>Use at most <input type="number" name="limit" min="0" max="100000" inputmode="numeric" placeholder="no limit"> MB <span class="hint">When it is full, the oldest pages go first.</span></label></form>
-<p><button type="button" data-sync>Sync now</button> <span data-sync-status role="status"></span></p>
-<h3>On this device</h3><p data-saved-total></p><details><summary>See each page</summary><ul class="list" data-saved></ul></details></section>
-<section id="secure" data-insecure hidden><h2>Install the app</h2>
+<section id="secure" data-insecure data-in-range hidden><h2>Install the app</h2>
 <p>Browsers only keep a site for offline use if it is secure. This outpost makes its own certificate, which your device has to accept once.</p>
 {{if $d.Secure}}<ol><li><a href="/outpost-ca.crt">Download the certificate</a>.</li>
 <li><strong>Android:</strong> open Settings, search for “CA certificate”, then choose the file.<br><strong>iPhone or iPad:</strong> open Settings, tap Profile Downloaded and install it. Then go to General, About, Certificate Trust Settings and turn it on.<br><strong>Computer:</strong> import it as an authority in your browser's certificate settings.</li>
