@@ -26,7 +26,7 @@ To leave out what came from certain outposts, send their codes in an `X-Hide` he
 | `GET pages` | Community pages |
 | `GET keys` | PGP public keys, and whether the operator has confirmed them |
 | `GET changes?since=CURSOR` | What is new. See below. |
-| `GET news` | What the What's new page lists, newest first: `key`, `version`, `kind`, `title`, `url`, `changed` (when it was added or arrived here) and `from`, if it came from another outpost. Something is unread if you have not seen that `key` with that `version`. Send `If-None-Match` to ask again cheaply. With an operator's cookie it also lists parcels that wait, and for people who chose to see unconfirmed news, that too. |
+| `GET news` | What the What's new page lists, newest first: `key`, `version`, `kind`, `title`, `url`, `changed` (when it was added or arrived here) and `from`, if it came from another outpost. `mine` is there if the person asking is signed in and wrote it. Anything else is unread if you have not seen that `key` with that `version`. Send `If-None-Match` to ask again cheaply. With an operator's cookie it also lists parcels that wait, and for people who chose to see unconfirmed news, that too. |
 | `GET packs` | Sets of page addresses for offline copies. In `pages`, each address has a `version` that changes with the page, and `time`, `category` and `keep` for deciding what to store. |
 | `GET bulletins` | Official notices, from here and from trusted outposts |
 | `GET places` | Places on the map, as GeoJSON |

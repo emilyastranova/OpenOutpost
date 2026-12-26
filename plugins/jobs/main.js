@@ -130,7 +130,7 @@ outpost.search.provide(function (q) {
 outpost.news.provide(function () {
   function one(j, o) {
     var html = outpost.markdown(j.details || "") + "<p>" + [j.pay, j.place, j.contact].filter(Boolean).map(e).join("<br>") + "</p>";
-    return { id: o ? o.code + "~" + o.id : j.id, kind: j.kind === "work" ? "Looking for work" : "Job", title: j.title, path: o ? "/" : "/#" + j.id, changed: o ? o.received : j.time, from: o ? o.from : "", trusted: !o || o.trusted, text: [j.pay, j.place].filter(Boolean).join(", "), html: html };
+    return { id: o ? o.code + "~" + o.id : j.id, kind: j.kind === "work" ? "Looking for work" : "Job", title: j.title, path: o ? "/" : "/#" + j.id, changed: o ? o.received : j.time, by: o ? "" : j.owner, from: o ? o.from : "", trusted: !o || o.trusted, text: [j.pay, j.place].filter(Boolean).join(", "), html: html };
   }
   return load().filter(open).map(function (j) { return one(j); }).concat(outpost.share.others().filter(function (o) { return o.data.ends > Date.now(); }).map(function (o) { return one(o.data, o); }));
 });

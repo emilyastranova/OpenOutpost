@@ -333,6 +333,7 @@ type News struct {
 	Changed                           int64 // when it was added, changed or arrived, in seconds
 	From                              string
 	Trusted                           bool
+	By                                string // the account that added it, if any
 }
 
 func (m *Manager) News(hide map[string]bool) []News {
@@ -342,7 +343,7 @@ func (m *Manager) News(hide map[string]bool) []News {
 			continue
 		}
 		for _, o := range p.objects(p.run.news, "news", hide) {
-			n := News{Key: "x:" + p.ID + ":" + str(o["id"]), Kind: str(o["kind"]), Title: str(o["title"]), URL: p.link(o["path"]), Text: str(o["text"]), HTML: str(o["html"]), Changed: number(o["changed"]) / 1000, From: str(o["from"])}
+			n := News{Key: "x:" + p.ID + ":" + str(o["id"]), Kind: str(o["kind"]), Title: str(o["title"]), URL: p.link(o["path"]), Text: str(o["text"]), HTML: str(o["html"]), Changed: number(o["changed"]) / 1000, From: str(o["from"]), By: str(o["by"])}
 			n.Trusted, _ = o["trusted"].(bool)
 			if n.Kind == "" {
 				n.Kind = p.Name

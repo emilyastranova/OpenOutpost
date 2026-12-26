@@ -44,6 +44,21 @@
     // The service worker cannot see localStorage.
     if (secure) outpost.cache("state").then(function (c) { return c.put("/local/state", new Response(JSON.stringify({ read: read, hide: doc.body.getAttribute("data-hide") || "", reminders: load("reminders", []) }))); }).catch(function () {});
   }
+  // claim marks what someone wrote themselves as read. The outpost knows for
+  // accounts, and this device knows what was sent from it.
+  function claim(list) {
+    var w = load("wrote", []), n = w.length;
+    if (!read) return;
+    list.forEach(function (x) {
+      var sent = w.filter(function (y) { return y.id && y.id === x.key || y.url && y.url === x.url; });
+      if (x.mine || sent.length && (x.changed || !read[x.key])) read[x.key] = x.version;
+      // It counts once, as someone else may change the same thing later. A
+      // page can be an old copy, so only the outpost's own list settles it.
+      if (sent.length && x.changed) w = w.filter(function (y) { return sent.indexOf(y) < 0; });
+    });
+    w = w.filter(function (y) { return y.at > Date.now() - 2 * 86400000; });
+    if (w.length !== n) keep("wrote", w);
+  }
   function learn(list) {
     items = list; keep("news", list);
     if (!read) { // on a new device, only the last week counts as new
@@ -52,7 +67,7 @@
     }
     var still = {}; // forget what is no longer listed
     list.forEach(function (n) { if (read[n.key]) still[n.key] = read[n.key]; });
-    read = still; saveRead();
+    read = still; claim(list); saveRead();
   }
   function bare(u) { return u.split("#")[0].replace(/\/$/, ""); }
   var here = bare(location.pathname + location.search);
@@ -99,6 +114,7 @@
     function origin(r) { var h = r.parentNode.querySelector("h2 .hint"); return h ? h.textContent.replace(/^brought from /, "").replace(/, which.*/, "") : ""; }
     function seen(r) { return only[kind(r)] || !Object.keys(only).length; }
     function setRead(r, on) { if (on) read[key(r)] = version(r); else delete read[key(r)]; saveRead(); draw(); mark(); }
+    claim(rows.map(function (r) { return { key: key(r), version: version(r), url: r.getAttribute("data-url"), mine: r.hasAttribute("data-mine") }; }));
     draw = function () {
       if (!read) return;
       if (!start) { // what was new when the page opened stays in view
@@ -152,7 +168,7 @@
     checking = outpost.ask("/api/v1/news").then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (a) {
       var had = {}; items.forEach(function (n) { had[n.key] = n.version; });
       var first = !read, more = a.items.filter(function (n) { return had[n.key] !== n.version; });
-      learn(a.items); keep("newsAt", Date.now());
+      learn(a.items); keep("newsAt", Date.now()); more = more.filter(isNew);
       visit(); mark(); draw();
       if (!first && doc.hidden && more.length) shout(many(more.length, "new thing", "new things") + " at " + $(".brand").textContent.trim(), more.slice(0, 3).map(function (n) { return n.title; }).join("\n"), "/new", "news");
       // This page was made before the newest things arrived.
@@ -260,7 +276,7 @@
       else {
         tell("Your saved " + p.what + " was sent. " + (a.message || ""), a.url);
         if (p.spot) keepCode(p, a);
-        else if (a.code) { tell("Write down this code. You need it to change " + a.title + ": " + a.code); }
+        else { if (a.url) outpost.wrote(a.url); if (a.code) tell("Write down this code. You need it to change " + a.title + ": " + a.code); }
       }
       sendLater();
     }).catch(function () {});
@@ -292,7 +308,7 @@
         if (a.wait) { out.textContent = "The outpost is busy. Try again in a moment."; return; }
         if (a.error) { out.textContent = "Not sent: " + a.error + "."; return; }
         if (spot && f.elements.name) keepCode(p, a);
-        else if (a.code) keep("codes", load("codes", []).concat([{ title: a.title, url: a.url, code: a.code }]));
+        else { if (a.url && !spot) outpost.wrote(a.url); if (a.code) keep("codes", load("codes", []).concat([{ title: a.title, url: a.url, code: a.code }])); }
         try { sessionStorage.setItem("told", a.message); } catch (e) {}
         if (bare(a.url) === here) { location.hash = a.url.split("#")[1] || ""; location.reload(); } else location.href = a.url;
       }).catch(function () {

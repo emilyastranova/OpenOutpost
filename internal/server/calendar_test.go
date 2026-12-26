@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -310,4 +311,51 @@ func TestCalendarCarried(t *testing.T) {
 	a.form("/x/calendar/edit?id="+id, "action", "cancel")
 	b.drop(a.parcel(""))
 	has(t, b.get("/new"), "Cancelled: Valley fair")
+}
+
+// What people wrote themselves is not news to them, on any of their devices.
+// Answers to it are, and so is everything for everyone else.
+func TestOwnIsNotNews(t *testing.T) {
+	x := start(t)
+	x.enable("calendar")
+	x.enable("market")
+	x.s.limit = limiter{}
+	ann, bo := x.join("Ann"), x.join("Bo")
+	_, p := ann.post(map[string]string{"title": "Bridge is out", "body": "Use the ford"})
+	id := p["id"].(string)
+	bo.post(map[string]string{"kind": "reply", "parent": id, "body": "Thanks"})
+	ann.event("title", "Barn dance", "date", inDays(2), "start", "20:00", "place", "Barn")
+	ann.form("/x/market/add", "kind", "sell", "title", "Honey", "price", "3", "contact", "Stall", "days", "30")
+	mine := func(v *site) string {
+		var a struct {
+			Items []struct {
+				Title string
+				Mine  bool
+			}
+		}
+		if err := json.Unmarshal([]byte(v.get("/api/v1/news")), &a); err != nil {
+			t.Fatal(err)
+		}
+		out := []string{}
+		for _, i := range a.Items {
+			if i.Mine {
+				out = append(out, i.Title)
+			}
+		}
+		slices.Sort(out)
+		return strings.Join(out, ", ")
+	}
+	for v, want := range map[*site]string{ann: "Barn dance, Bridge is out, Honey", bo: "Reply to Bridge is out", x.visitor(): ""} {
+		if got := mine(v); got != want {
+			t.Errorf("got %q, want %q", got, want)
+		}
+	}
+	if n := strings.Count(ann.get("/new"), "data-mine"); n != 3 {
+		t.Error("marked on the page:", n)
+	}
+	// A changed post is still their own.
+	ann.post(map[string]string{"title": "Bridge is out", "body": "Use the ferry", "replaces": id})
+	if got := mine(ann); !strings.Contains(got, "Bridge") {
+		t.Error(got)
+	}
 }

@@ -205,7 +205,7 @@
         if (r.status === 429 || r.status >= 500) { setTimeout(function () { flush().catch(function () {}); }, 30000); return true; }
         return r.json().then(function (a) {
           if (!r.ok) throw new Refused(a.error);
-          sent++; first = first || a;
+          sent++; first = first || a; if (n.mine) wrote(a.url, a.id);
           if (n.mine && a.differs) bad.push("“" + called(n) + "”: someone brought an earlier copy of it first, so your later changes are not in it");
           if (n.mine && a.owned) own.push({ id: a.id, title: a.title, url: a.url, code: n.mycode });
           else if (n.mine && a.code) own.push({ id: a.id, title: a.title, url: a.url, code: a.code });
@@ -238,13 +238,17 @@
     return sending;
   }
   store.flush = flush;
+  // wrote remembers what this device sent, until What's new has seen it, so
+  // that people are not told about their own posts.
+  function wrote(url, id) { keep("wrote", load("wrote", []).slice(-99).concat([{ url: url, id: id || "", at: Date.now() }])); }
+  store.wrote = wrote;
   // Something written here may have come home in a parcel, by way of others.
   function arrived() {
     var l = [], mine = [];
     try { l = JSON.parse(localStorage.getItem("arrived")) || []; localStorage.removeItem("arrived"); } catch (e) {}
     if (!l.length) return;
     note(l.map(function (x) { return "“" + (x.title || "Your " + x.kind) + "” has reached " + x.outpost + "."; }).join(" "));
-    l.forEach(function (x) { if (x.code && x.kind !== "reply") mine.push({ title: x.title, url: (x.kind === "post" ? "/board/" : x.kind === "place" ? "/maps/place/" : "/community/") + x.id, code: x.code }); });
+    l.forEach(function (x) { wrote("", x.id); if (x.code && x.kind !== "reply") mine.push({ title: x.title, url: (x.kind === "post" ? "/board/" : x.kind === "place" ? "/maps/place/" : "/community/") + x.id, code: x.code }); });
     if (mine.length) { keep("codes", load("codes", []).concat(mine)); codes(); }
   }
   // A guest's code for something just added is shown on its page.
@@ -302,7 +306,7 @@
         return r.json().then(function (a) {
           btn.disabled = false;
           if (!r.ok) { out.textContent = "Not posted: " + a.error + "."; return; }
-          f.reset();
+          f.reset(); wrote(a.url, a.id);
           if (a.owned) a.code = p.mycode;
           if (a.code) { var made = load("made", {}); made[a.id] = a.code; keep("made", made); fresh(a); return; }
           if (a.url.split("#")[0] === location.pathname) { location.hash = a.id; location.reload(); } else location.href = a.url;

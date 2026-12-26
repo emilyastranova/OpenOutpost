@@ -348,6 +348,11 @@ func (s *Server) unconfirmedSave(w http.ResponseWriter, r *http.Request) {
 func (s *Server) newsFor(r *http.Request) []newsItem {
 	out := s.news(s.hides(r))
 	n := len(out)
+	if a := s.user(r); a != nil {
+		for i := range out {
+			out[i].Mine = out[i].by == a.ID
+		}
+	}
 	if s.mayOperate(r) {
 		for _, w := range s.waiting() {
 			x := newsItem{Key: "w:" + w.File, Version: fmt.Sprintf("%x", w.Arrived), Kind: "For operators", URL: "/operator/outposts#waiting", Changed: w.Arrived, Written: w.Arrived}

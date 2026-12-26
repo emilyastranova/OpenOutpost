@@ -115,7 +115,7 @@ if (!own.may(req, entry)) error = own.refusal(entry);    // when changing
 | `outpost.on("post.created", fn)` | Called after someone posts. Plugin posts do not trigger it. |
 | `outpost.share.provide(fn)` | `fn()` returns `[{id, data, time}]`, the entries that may travel to other outposts. An entry that is no longer returned is taken back there too. |
 | `outpost.share.others()` | Entries from the same plugin elsewhere, as `[{id, data, from, code, trusted, via, time, received}]`. Always show `from`, and say so if `trusted` is false. |
-| `outpost.news.provide(fn)` | `fn()` returns `[{id, title, path, changed, kind, text, html, from, trusted}]` for the What's new page. `changed` is in milliseconds: when it was added, or `received` for entries from elsewhere. `html` is what people read there, so escape it. An entry becomes unread again when its words change. |
+| `outpost.news.provide(fn)` | `fn()` returns `[{id, title, path, changed, kind, text, html, from, trusted, by}]` for the What's new page. `changed` is in milliseconds: when it was added, or `received` for entries from elsewhere. `html` is what people read there, so escape it. An entry becomes unread again when its words change. `by` is the account ID in its `owner`, so that people are not told about what they added themselves. |
 | `outpost.upcoming.provide(fn)` | `fn()` returns `[{title, path, day, text}]`, with `day` like `2026-12-25`, for Coming up on the front page |
 | `outpost.places()` | Places on the map, as `[{name, url}]` |
 | `outpost.asset(name)` | The text of a file in `assets/` |

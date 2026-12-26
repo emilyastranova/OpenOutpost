@@ -130,7 +130,7 @@ function lookForNews() {
     var c = x[1];
     return read(c).then(function (s) {
       if (!s.state.read) return;
-      var fresh = x[0].items.filter(function (n) { return s.state.read[n.key] !== n.version && s.told[n.key] !== n.version; }), h = {};
+      var fresh = x[0].items.filter(function (n) { return !n.mine && s.state.read[n.key] !== n.version && s.told[n.key] !== n.version; }), h = {};
       if (s.state.hide) h["X-Hide"] = s.state.hide;
       if (!fresh.length) return;
       fresh.forEach(function (n) { s.told[n.key] = n.version; });

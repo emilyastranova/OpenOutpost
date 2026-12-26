@@ -122,7 +122,7 @@ outpost.search.provide(function (q) {
 outpost.share.provide(function () { return load().filter(function (x) { return live(x) && !x.sample; }).map(function (x) { return { id: x.id, time: x.time, data: open(x) }; }); });
 outpost.news.provide(function () {
   function one(x, o) {
-    return { id: o ? o.code + "~" + o.id : x.id, kind: "Market", title: x.title, path: o ? "/" : "/listing?id=" + x.id, changed: o ? o.received : x.time, from: o ? o.from : "", trusted: !o || o.trusted, text: [named(KINDS, x.kind), x.price, x.place].filter(Boolean).join(", "), html: "<p>" + named(KINDS, x.kind) + "</p>" + outpost.markdown(x.details || "") + "<p>" + facts(x) + "</p>" };
+    return { id: o ? o.code + "~" + o.id : x.id, kind: "Market", title: x.title, path: o ? "/" : "/listing?id=" + x.id, changed: o ? o.received : x.time, by: o ? "" : x.owner, from: o ? o.from : "", trusted: !o || o.trusted, text: [named(KINDS, x.kind), x.price, x.place].filter(Boolean).join(", "), html: "<p>" + named(KINDS, x.kind) + "</p>" + outpost.markdown(x.details || "") + "<p>" + facts(x) + "</p>" };
   }
   return load().filter(live).map(function (x) { return one(x); }).concat(outpost.share.others().filter(function (o) { return live(o.data); }).map(function (o) { return one(o.data, o); }));
 });

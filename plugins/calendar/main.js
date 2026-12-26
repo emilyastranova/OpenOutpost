@@ -473,7 +473,7 @@ outpost.share.provide(function () {
 outpost.news.provide(function () {
   return load().concat(others()).filter(function (v) { return next(v) !== undefined; }).map(function (v) {
     var t = next(v), facts = [when(v, t).replace(/<[^>]+>/g, ""), repeatText(v), v.place, v.host && "with " + v.host].filter(Boolean).join(", ");
-    return { id: key(v), kind: "Event", title: (v.off ? "Cancelled: " : v.was ? "Changed: " : "") + v.title, path: link(v).replace(/^\/x\/calendar/, ""), changed: v.changed || v.time, from: v.far ? v.far.from : "", trusted: v.far ? v.far.trusted : true,
+    return { id: key(v), kind: "Event", title: (v.off ? "Cancelled: " : v.was ? "Changed: " : "") + v.title, path: link(v).replace(/^\/x\/calendar/, ""), changed: v.changed || v.time, by: v.far ? "" : v.owner, from: v.far ? v.far.from : "", trusted: v.far ? v.far.trusted : true,
       text: [v.repeat ? repeatText(v) : long(t), v.start, v.place].filter(Boolean).join(", "), html: "<p><strong>" + e(v.repeat ? [repeatText(v), v.start, v.place, v.host && "with " + v.host].filter(Boolean).join(", ") : facts) + "</strong></p>" + outpost.markdown(v.details) + (v.contact ? "<p>Contact: " + e(v.contact) + "</p>" : "") };
   });
 });

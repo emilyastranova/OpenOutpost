@@ -27,6 +27,8 @@ type newsItem struct {
 	Changed int64         `json:"changed"` // when it was added here, or arrived
 	From    string        `json:"from,omitempty"`
 	Code    string        `json:"code,omitempty"`
+	Mine    bool          `json:"mine,omitempty"` // whoever asks wrote it
+	by      string        // the account that wrote this version
 	Trusted bool          `json:"-"`
 	Text    string        `json:"-"`
 	Who     string        `json:"-"`
@@ -92,7 +94,11 @@ func (s *Server) news(h hiding) []newsItem {
 		} else if p.Prov.Guest {
 			n.Who = strings.TrimSpace(n.Who + " (guest)")
 		}
-		if it.From != nil {
+		if it.From == nil {
+			if a := s.acc.Author(it.User, it.Time); a != nil {
+				n.by = a.ID
+			}
+		} else {
 			n.From, n.Code, n.Trusted = p.Prov.From.Outpost, p.Prov.From.Code, p.Prov.From.Trusted
 		}
 		c := clean.HTML(library.Posted(it.Body), nil)
@@ -116,7 +122,7 @@ func (s *Server) news(h hiding) []newsItem {
 		}
 		sum := sha256.Sum256([]byte(x.Title + "\x00" + x.Text + "\x00" + x.HTML))
 		out = append(out, newsItem{Key: x.Key, Version: hex.EncodeToString(sum[:4]), Kind: x.Kind, Title: x.Title, URL: x.URL, Changed: x.Changed, Written: x.Changed,
-			From: x.From, Trusted: x.Trusted, Text: shorten(x.Text, 140), HTML: template.HTML(x.HTML)})
+			From: x.From, Trusted: x.Trusted, by: x.By, Text: shorten(x.Text, 140), HTML: template.HTML(x.HTML)})
 	}
 	slices.SortStableFunc(out, func(a, b newsItem) int { return int(b.Changed - a.Changed) })
 	return out[:min(len(out), newsMost)]
@@ -167,7 +173,7 @@ func (s *Server) apiNews(w http.ResponseWriter, r *http.Request) {
 	// Devices ask often, and mostly nothing has changed.
 	h := sha256.New()
 	for _, n := range l {
-		fmt.Fprintln(h, n.Key, n.Version, n.Title, n.Changed)
+		fmt.Fprintln(h, n.Key, n.Version, n.Title, n.Changed, n.Mine)
 	}
 	tag := `W/"` + hex.EncodeToString(h.Sum(nil)[:8]) + `"`
 	w.Header().Set("ETag", tag)
