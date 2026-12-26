@@ -1,6 +1,7 @@
 package server
 
 import (
+	"bytes"
 	"cmp"
 	"crypto/sha256"
 	"encoding/json"
@@ -805,7 +806,7 @@ func (h *linkHost) Take(p link.Peer, id link.ID, b []byte) bool {
 	lines, err := carry.EncodeLines([]carry.Line{l})
 	var rc receipt
 	if err == nil {
-		err = h.s.takeItems(lines, &carry.Parcel{Manifest: carry.Manifest{Outpost: from.Name, Made: time.Now().Unix()}, Key: key}, true, &rc)
+		err = h.s.takeItems(bytes.NewReader(lines), &carry.Parcel{Manifest: carry.Manifest{Outpost: from.Name, Made: time.Now().Unix()}, Key: key}, true, &rc)
 	}
 	if err != nil {
 		log.Print("links: ", err)

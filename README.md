@@ -148,7 +148,7 @@ Every outpost can hold a dev kit: programs for 16 platforms, the source with all
 
 Then copy what is in `dist/` to `data/kit/`. No downloads are needed, because Go can build itself for the other systems. See [Changing OpenOutpost](docs/DEVELOPING.md).
 
-[Looking after an outpost](docs/MAINTAINING.md) covers starting with the computer, backups, moving, updates and repairs. The plan for phones, ESP32 boards and routers is in [Small and unusual hosts](docs/HOSTS.md).
+[Looking after an outpost](docs/MAINTAINING.md) covers starting with the computer, backups, moving, updates and repairs. To put a demo on the Internet, or run behind a web server, read [On the Internet](docs/DEMO.md) first. The plan for phones, ESP32 boards and routers is in [Small and unusual hosts](docs/HOSTS.md).
 
 ## Offline use in browsers needs HTTPS
 
@@ -187,6 +187,7 @@ Under **Outposts**, at the foot of every page, anyone can hide outposts they do 
 
 ## Security
 
+- OpenOutpost is made for local networks, and nobody has checked it from outside for weaknesses. Read [On the Internet](docs/DEMO.md) before you make one public.
 - The plain HTTP address is not encrypted. Operators should sign in over HTTPS or on the outpost itself, and so should anyone with an account if they can.
 - Archive pages are stripped of scripts. The original layout opens in a sandbox that cannot act as the visitor.
 - Plugins are limited by permission and running time, but not by memory. Only turn on plugins you trust.

@@ -277,7 +277,7 @@ func (s *Server) reactTo(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	part := r.Header.Get("X-Part") != ""
-	if !s.limit.allow("react "+clientIP(r), 60, 60) {
+	if !s.limit.allow("react "+visitor(clientIP(r)), 60, 60) {
 		if part {
 			http.Error(w, tooFast, http.StatusTooManyRequests)
 			return

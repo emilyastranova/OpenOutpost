@@ -267,7 +267,7 @@ func readUpload(h *multipart.FileHeader) ([]byte, error) {
 
 // apiImage accepts one picture as the request body.
 func (s *Server) apiImage(w http.ResponseWriter, r *http.Request) {
-	if !s.limit.allow("image "+clientIP(r), 24, 12) {
+	if !s.limit.allow("image "+visitor(clientIP(r)), 24, 12) {
 		w.Header().Set("Retry-After", "30")
 		apiError(w, r, 429, "too many pictures, try again shortly")
 		return

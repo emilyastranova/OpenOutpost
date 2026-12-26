@@ -389,7 +389,7 @@ func (s *Server) check(r store.Record, by actor) (store.Record, error) {
 }
 
 func (s *Server) mayPost(w http.ResponseWriter, r *http.Request) bool {
-	if s.limit.allow("post "+clientIP(r), 10, 6) {
+	if s.limit.allow("post "+visitor(clientIP(r)), 10, 6) {
 		return s.readForm(w, r)
 	}
 	s.message(w, r, http.StatusTooManyRequests, "Slow down a little", tooFast)

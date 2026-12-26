@@ -2,6 +2,7 @@ package carry
 
 import (
 	"archive/tar"
+	"bufio"
 	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
@@ -365,16 +366,32 @@ func EncodeLines(l []Line) ([]byte, error) {
 	return b.Bytes(), nil
 }
 
-func DecodeLines(b []byte) ([]Line, error) {
-	var out []Line
-	d := json.NewDecoder(bytes.NewReader(b))
-	for {
-		var l Line
-		if err := d.Decode(&l); err == io.EOF {
-			return out, nil
-		} else if err != nil {
-			return nil, ErrDamaged
+func DecodeLines(b []byte) (out []Line, err error) {
+	err = EachLine(bytes.NewReader(b), func(l Line) error { out = append(out, l); return nil })
+	return out, err
+}
+
+const maxLine = 2 << 20 // one item, which is held in memory
+
+// EachLine reads items one at a time, so that a large parcel needs little
+// memory. It stops at the first error that do returns.
+func EachLine(r io.Reader, do func(Line) error) error {
+	in := bufio.NewScanner(r)
+	in.Buffer(nil, maxLine)
+	for in.Scan() {
+		if len(bytes.TrimSpace(in.Bytes())) == 0 {
+			continue
 		}
-		out = append(out, l)
+		var l Line
+		if json.Unmarshal(in.Bytes(), &l) != nil {
+			return ErrDamaged
+		}
+		if err := do(l); err != nil {
+			return err
+		}
 	}
+	if in.Err() != nil {
+		return ErrDamaged
+	}
+	return nil
 }

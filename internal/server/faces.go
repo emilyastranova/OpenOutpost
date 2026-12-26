@@ -57,7 +57,7 @@ func (s *Server) faceSave(w http.ResponseWriter, r *http.Request) {
 		fail(http.StatusForbidden, errors.New("sign in first"))
 		return
 	}
-	if !s.limit.allow("image "+clientIP(r), 24, 12) {
+	if !s.limit.allow("image "+visitor(clientIP(r)), 24, 12) {
 		fail(http.StatusTooManyRequests, errors.New("too many pictures. Try again in a minute"))
 		return
 	}

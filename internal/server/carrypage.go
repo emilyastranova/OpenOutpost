@@ -13,6 +13,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"openoutpost/internal/carry"
@@ -35,6 +36,37 @@ func (s steady) Read(b []byte) (int, error) {
 // isParcel reports whether a request may carry a parcel, which can be large.
 func isParcel(r *http.Request) bool {
 	return r.Method == http.MethodPost && (r.URL.Path == "/carry" || r.URL.Path == "/api/v1/parcels")
+}
+
+const tooMany = "Other parcels are being taken in right now. Try again in a minute."
+
+// intake limits how many parcels are read at once, because each needs memory.
+type intake struct {
+	mu sync.Mutex
+	n  int
+	by map[string]int
+}
+
+// enter returns what to call at the end, or nil if there are too many already.
+func (t *intake) enter(by string) func() {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.n >= 6 || t.by[by] >= 2 {
+		return nil
+	}
+	if t.by == nil {
+		t.by = map[string]int{}
+	}
+	t.n++
+	t.by[by]++
+	return func() {
+		t.mu.Lock()
+		defer t.mu.Unlock()
+		t.n--
+		if t.by[by]--; t.by[by] == 0 {
+			delete(t.by, by)
+		}
+	}
 }
 
 type carryFile struct {
@@ -96,7 +128,7 @@ func orderFrom(q url.Values) order {
 }
 
 func (s *Server) carryParcel(w http.ResponseWriter, r *http.Request) {
-	if !s.limit.allow("parcel "+clientIP(r), 20, 10) {
+	if !s.limit.allow("parcel "+visitor(clientIP(r)), 20, 10) {
 		s.message(w, r, 429, "Slow down a little", "This device has asked for a lot of parcels. Wait a minute, then try again.")
 		return
 	}
@@ -145,10 +177,16 @@ func (s *Server) carryParcel(w http.ResponseWriter, r *http.Request) {
 // carryDrop takes in an uploaded parcel. The file is read as it arrives, so it
 // can be larger than memory.
 func (s *Server) carryDrop(w http.ResponseWriter, r *http.Request) {
-	if !s.limit.allow("drop "+clientIP(r), 15, 10) {
+	if !s.limit.allow("drop "+visitor(clientIP(r)), 15, 10) {
 		s.message(w, r, 429, "Slow down a little", tooFast)
 		return
 	}
+	done := s.taking.enter(visitor(clientIP(r)))
+	if done == nil {
+		s.message(w, r, 503, "One moment", tooMany)
+		return
+	}
+	defer done()
 	m, err := r.MultipartReader()
 	if err != nil {
 		s.showCarry(w, r, 400, nil, "Choose a parcel first")
@@ -184,11 +222,18 @@ func sentence(err error) string {
 
 func (s *Server) apiParcelDrop(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Access-Control-Allow-Origin", "*")
-	if !s.limit.allow("drop "+clientIP(r), 15, 10) {
+	if !s.limit.allow("drop "+visitor(clientIP(r)), 15, 10) {
 		w.Header().Set("Retry-After", "30")
 		apiError(w, r, 429, "too many parcels, try again shortly")
 		return
 	}
+	done := s.taking.enter(visitor(clientIP(r)))
+	if done == nil {
+		w.Header().Set("Retry-After", "30")
+		apiError(w, r, 503, "other parcels are being taken in, try again shortly")
+		return
+	}
+	defer done()
 	rc, err := s.receive(r.Body, r.URL.Query().Get("runner"), false, func(rc *receipt) { s.takeNotes(r, rc) })
 	if err != nil {
 		apiError(w, r, 400, strings.TrimSuffix(err.Error(), "."))

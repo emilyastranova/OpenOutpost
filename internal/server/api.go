@@ -442,7 +442,7 @@ func (s *Server) apiCreate(w http.ResponseWriter, r *http.Request) {
 	if in.Written > 0 && in.Ref != "" { // all that was written while out of range
 		key, burst, rate = "note ", 100, 20
 	}
-	if !s.limit.allow(key+clientIP(r), burst, rate) {
+	if !s.limit.allow(key+visitor(clientIP(r)), burst, rate) {
 		w.Header().Set("Retry-After", "30")
 		apiError(w, r, 429, "too many posts, try again shortly")
 		return
@@ -522,7 +522,7 @@ func (s *Server) apiPreview(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) apiAddKey(w http.ResponseWriter, r *http.Request) {
-	if !s.limit.allow("post "+clientIP(r), 10, 6) {
+	if !s.limit.allow("post "+visitor(clientIP(r)), 10, 6) {
 		apiError(w, r, 429, "too many posts, try again shortly")
 		return
 	}

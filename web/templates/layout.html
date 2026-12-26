@@ -39,7 +39,7 @@
 {{if .Eink}}<a href="/account"{{if eq .Section "account"}} class="on"{{end}}>{{if .User}}My account{{else}}Sign in{{end}}</a>{{end}}
 </nav>
 </div></header>
-<p class="saved-copy" data-update role="status" hidden></p><p class="saved-copy" data-elsewhere role="status" hidden></p><p class="saved-copy" data-saved-copy hidden></p>
+{{if .Demo}}<p class="notice demo">This is a public demo. Anyone can write here, and it starts over every {{.Demo}}. Do not post anything private.</p>{{end}}<p class="saved-copy" data-update role="status" hidden></p><p class="saved-copy" data-elsewhere role="status" hidden></p><p class="saved-copy" data-saved-copy hidden></p>
 <main id="main">
 {{if .Fresh}}<div class="wrap"><div class="receipt" role="status"><p>Write down this code. You need it to change or take down what you added, and it is shown only once.</p><p class="code">{{.Fresh}}</p><p class="hint"><a href="/code">Use the code</a> when you want to change something. With an <a href="/account?new=1">account</a> you do not need codes.</p></div></div>{{end}}
 {{template "content" .}}
@@ -48,7 +48,7 @@
 <form method="post" action="/view"><input type="hidden" name="back" value="{{.Here}}">
 {{if .Eink}}<button name="view" value="standard">Switch to the standard view</button>{{else}}<button name="view" value="eink">Switch to the e-ink view</button>{{end}}</form>
 {{if and .Eink .CanOperate}}{{template "viewas" .}}{{end}}
-<nav aria-label="More pages"><a href="/bulletins">Bulletins</a> <a href="/carry">Carry updates</a> <a href="/outposts">Outposts</a> {{if .Brand.HasContacts}}<a href="/contacts">Official contacts</a> {{end}}<a href="/keys">Signing keys</a> <a href="/kit">Dev kit and guides</a> <a href="/operator">Operator</a></nav>
+<nav aria-label="More pages"><a href="/bulletins">Bulletins</a> <a href="/carry">Carry updates</a> <a href="/outposts">Outposts</a> {{if .Brand.HasContacts}}<a href="/contacts">Official contacts</a> {{end}}<a href="/keys">Signing keys</a> <a href="/kit">Dev kit and guides</a>{{if not .Demo}} <a href="/operator">Operator</a>{{end}}</nav>
 </div></footer>
 {{if .Eink}}<div class="pager" data-pager hidden><button type="button" data-turn="-1">Previous screen</button><button type="button" data-turn="1">Next screen</button></div>{{end}}
 </body>

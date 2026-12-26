@@ -224,7 +224,7 @@ func (s *Server) useCode(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/code", http.StatusSeeOther)
 		return
 	}
-	if !s.limit.allow("own "+clientIP(r), 20, 10) {
+	if !s.limit.allow("own "+visitor(clientIP(r)), 20, 10) {
 		s.message(w, r, http.StatusTooManyRequests, "Slow down a little", tooFast)
 		return
 	}
@@ -272,7 +272,7 @@ func (s *Server) takeFresh(w http.ResponseWriter, r *http.Request) string {
 
 // own handles the forms for sharing, moving and taking down one's own things.
 func (s *Server) own(w http.ResponseWriter, r *http.Request) {
-	if !s.limit.allow("own "+clientIP(r), 20, 10) {
+	if !s.limit.allow("own "+visitor(clientIP(r)), 20, 10) {
 		s.message(w, r, http.StatusTooManyRequests, "Slow down a little", tooFast)
 		return
 	}
@@ -428,7 +428,7 @@ func (s *Server) account(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) slow(w http.ResponseWriter, r *http.Request, name string) bool {
 	// Guessing is limited per device, and per account across devices.
-	if s.limit.allow("login "+clientIP(r), 6, 3) && (name == "" || s.limit.allow("name "+accounts.Key(name), 30, 6)) {
+	if s.limit.allow("login "+visitor(clientIP(r)), 6, 3) && (name == "" || s.limit.allow("name "+accounts.Key(name), 30, 6)) {
 		return false
 	}
 	s.message(w, r, http.StatusTooManyRequests, "Too many attempts", "Wait a minute, then try again.")
@@ -463,7 +463,7 @@ func (s *Server) accountNew(w http.ResponseWriter, r *http.Request) {
 		fail(errClosed)
 		return
 	}
-	if !s.limit.allow("signup "+clientIP(r), 5, 1) {
+	if !s.limit.allow("signup "+visitor(clientIP(r)), 5, 1) {
 		s.message(w, r, http.StatusTooManyRequests, "Slow down a little", "This device has made several accounts. Wait a few minutes, then try again.")
 		return
 	}
@@ -612,7 +612,7 @@ func (s *Server) accountChange(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) saveProfile(w http.ResponseWriter, r *http.Request, u *accounts.Account) {
-	if !s.limit.allow("own "+clientIP(r), 20, 10) {
+	if !s.limit.allow("own "+visitor(clientIP(r)), 20, 10) {
 		s.message(w, r, http.StatusTooManyRequests, "Slow down a little", tooFast)
 		return
 	}
@@ -689,7 +689,7 @@ func (s *Server) passkey(w http.ResponseWriter, r *http.Request) {
 		apiError(w, r, 400, "passkeys need the outpost's secure address with a name")
 		return
 	}
-	if !s.limit.allow("passkey "+clientIP(r), 20, 10) {
+	if !s.limit.allow("passkey "+visitor(clientIP(r)), 20, 10) {
 		apiError(w, r, 429, "too many attempts. Wait a minute")
 		return
 	}
@@ -738,7 +738,7 @@ func (s *Server) passkey(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	case "create":
-		if !s.limit.allow("signup "+clientIP(r), 5, 1) {
+		if !s.limit.allow("signup "+visitor(clientIP(r)), 5, 1) {
 			apiError(w, r, 429, "this device has made several accounts. Wait a few minutes, then try again")
 			return
 		}

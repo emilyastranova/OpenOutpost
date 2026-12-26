@@ -169,7 +169,7 @@ figure{margin:1.2rem 0}figcaption{color:var(--mute);font-size:.95rem}
 .moderate{display:flex;flex-wrap:wrap;gap:.5rem;margin:.8rem 0}.moderate button{padding:.35rem .7rem;font-size:.92rem}
 .hidden-item{opacity:.65}
 .filter a{margin-right:1rem;padding:.4rem 0;display:inline-block;text-decoration:none}.filter .on{font-weight:700;border-bottom:3px solid var(--blaze);color:var(--ink)}
-.error,.notice{border:2px solid var(--bad);padding:.7rem 1rem;background:var(--sheet)}.notice{border-color:var(--blaze)}
+.error,.notice{border:2px solid var(--bad);padding:.7rem 1rem;background:var(--sheet)}.notice{border-color:var(--blaze)}.notice.demo{margin:0;border-width:0 0 2px;text-align:center}
 /* The menu behind the picture. */
 .top .who>summary{list-style:none;cursor:pointer;margin:0;font-weight:400}.who>summary::-webkit-details-marker{display:none}.who>summary::marker{content:""}
 .top details.who{position:relative;margin:0;padding:0}.top .who>summary{padding:.6rem;min-width:2.75rem;box-sizing:border-box;display:flex;justify-content:center}.top.operating{border-bottom:3px solid var(--blaze)}.operating .who .face{box-shadow:0 0 0 2px var(--pine),0 0 0 4px var(--blaze)}

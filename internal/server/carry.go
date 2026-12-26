@@ -375,14 +375,13 @@ func (s *Server) receive(in io.Reader, runner string, approved bool, then ...fun
 			if f.Size > carry.MaxItems {
 				return rc, carry.ErrFormat
 			}
-			b, err := io.ReadAll(r)
-			if err != nil {
-				return rc, err
-			}
-			if err := s.takeItems(b, p, ok, &rc); err != nil {
+			if err := s.takeItems(r, p, ok, &rc); err != nil {
 				return rc, err
 			}
 		case carry.Picture:
+			if !ok && !s.pictureWanted(f) {
+				break // it comes again when the operator accepts the parcel
+			}
 			err = s.takePicture(f, r)
 			if errors.Is(err, errNoRoom) {
 				rc.Skipped, err = append(rc.Skipped, path.Base(f.Path)+": no room for more pictures"), nil
@@ -484,11 +483,7 @@ func clip(s string, n int) string {
 
 // takeItems stores the contributions whose origin is trusted. With all set,
 // it takes the others too, because the outpost that packed them is trusted.
-func (s *Server) takeItems(b []byte, p *carry.Parcel, all bool, rc *receipt) error {
-	lines, err := carry.DecodeLines(b)
-	if err != nil {
-		return err
-	}
+func (s *Server) takeItems(in io.Reader, p *carry.Parcel, all bool, rc *receipt) error {
 	type arrival struct {
 		l carry.Line
 		i carry.Item
@@ -496,28 +491,33 @@ func (s *Server) takeItems(b []byte, p *carry.Parcel, all bool, rc *receipt) err
 	var entries, who []arrival
 	var list []store.Arrival
 	var keys []string
-	for _, l := range lines {
+	seen := map[string]bool{} // the same thing over and over would only fill the memory
+	err := carry.EachLine(in, func(l carry.Line) error {
 		if l.Key == s.net.id.Key {
-			continue // our own words coming home
+			return nil // our own words coming home
 		}
 		var i carry.Item
 		if err := l.Open("item", &i); err != nil {
 			if p.ByRunner() { // nobody vouched for the whole, so judge one by one
 				rc.Refused++
-				continue
+				return nil
 			}
 			return fmt.Errorf("something in this parcel is not genuine: %w", err)
 		}
 		switch t := s.net.get(l.Key).Trust; {
 		case t == blocked:
 			rc.Refused++
-			continue
+			return nil
 		case t != trusted && !all && !s.vouched(l):
 			if i.Type != carry.Someone && i.Plugin != carried {
 				rc.Waiting++
 			}
-			continue
+			return nil
 		}
+		if seen[l.Sig] {
+			return nil
+		}
+		seen[l.Sig] = true
 		if l.Key != p.Key && !p.ByRunner() && len(l.Path) < 20 { // the packer passed it on
 			l.Path = append(l.Path[:len(l.Path):len(l.Path)], store.Hop{Key: p.Key, Outpost: clip(p.Outpost, 80), Time: p.Made})
 		}
@@ -525,28 +525,32 @@ func (s *Server) takeItems(b []byte, p *carry.Parcel, all bool, rc *receipt) err
 			if fitPerson(i) {
 				who = append(who, arrival{l, i})
 			}
-			continue
+			return nil
 		}
 		if i.Plugin != "" {
 			if i.Target == "" || len(i.Target) > 100 || len(i.Plugin) > 40 || len(i.Value) > 32<<10 {
 				rc.Refused++
-				continue
+				return nil
 			}
 			entries = append(entries, arrival{l, i})
-			continue
+			return nil
 		}
 		a := store.Arrival{Target: i.Target, From: store.From{Key: l.Key, Outpost: clip(i.Outpost, 80), Data: l.Data, Sig: l.Sig, Stamp: i.Stamp, Endorsed: i.Endorsed, Path: l.Path}}
 		if i.Type == carry.Contribution {
 			if i.Record == nil || s.unfit(*i.Record, &keys) != nil {
 				rc.Refused++
-				continue
+				return nil
 			}
 			a.Record = i.Record
 		} else if i.Type != carry.Withdraw || !imageID.MatchString(i.Target) {
 			rc.Refused++
-			continue
+			return nil
 		}
 		list = append(list, a)
+		return nil
+	})
+	if err != nil {
+		return err
 	}
 	did, err := s.db.Import(list)
 	if err != nil {
@@ -656,6 +660,12 @@ var (
 	pictureName = regexp.MustCompile(`^pictures/([0-9a-f]{20})(\.jpg|-full\.jpg|-full\.png)$`)
 	errNoRoom   = errors.New("no room")
 )
+
+// pictureWanted reports whether something that is already here uses a picture.
+func (s *Server) pictureWanted(f carry.File) bool {
+	m := pictureName.FindStringSubmatch(f.Path)
+	return m != nil && s.imageVisible(m[1], true)
+}
 
 // takePicture stores a picture under the ID it had. Pictures that nothing
 // uses are swept away later.

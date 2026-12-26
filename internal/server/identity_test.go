@@ -210,7 +210,7 @@ func TestForgedPerson(t *testing.T) {
 			t.Fatal(err)
 		}
 		lines, _ := carry.EncodeLines([]carry.Line{{Signed: x}})
-		if err := b.s.takeItems(lines, &carry.Parcel{Key: evil.s.net.id.Key}, true, &rc); err != nil {
+		if err := b.s.takeItems(bytes.NewReader(lines), &carry.Parcel{Key: evil.s.net.id.Key}, true, &rc); err != nil {
 			t.Fatal(err)
 		}
 	}

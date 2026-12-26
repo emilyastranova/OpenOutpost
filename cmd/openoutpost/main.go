@@ -14,6 +14,7 @@ import (
 	"maps"
 	"net"
 	"net/http"
+	"net/netip"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -60,6 +61,9 @@ Options (put them after the command):
   -https ADDR    secure web address, "" to turn off (default ":8443")
   -name NAME     name of this outpost
   -announce=false  do not answer for outpost.local on the network
+  -proxy ADDR    a web server in front of this one, such as 127.0.0.1
+  -demo TIME     a public demo without an operator that starts over this often,
+                 such as 6h. What is in DIR stays as it is
 `
 
 func main() {
@@ -76,6 +80,8 @@ func main() {
 	httpsAddr := fl.String("https", ":8443", "")
 	name := fl.String("name", "", "")
 	tell := fl.Bool("announce", true, "")
+	every := fl.Duration("demo", 0, "")
+	proxies := fl.String("proxy", "", "")
 	fl.Parse(args)
 	if *libDir == "" {
 		*libDir = filepath.Join(*data, "library")
@@ -84,7 +90,12 @@ func main() {
 	var err error
 	switch cmd {
 	case "serve":
-		err = serve(*data, *libDir, *httpAddr, *httpsAddr, *name, *tell)
+		var known []netip.Prefix
+		if known, err = server.ParseProxies(*proxies); err != nil {
+			err = fmt.Errorf("-proxy: %w", err)
+			break
+		}
+		err = serve(*data, *libDir, *httpAddr, *httpsAddr, *name, *tell, *every, known)
 	case "password":
 		err = password(*data)
 	case "source":
@@ -223,8 +234,38 @@ func demo(data, libDir, what string) error {
 	return nil
 }
 
-func serve(data, libDir, httpAddr, httpsAddr, name string, tell bool) (err error) {
+// publicDemo prepares the copy that a public demo runs on.
+func publicDemo(data, libDir string) (string, error) {
+	if _, err := os.Stat(filepath.Join(data, "config.json")); os.IsNotExist(err) {
+		if err := demo(data, libDir, ""); err != nil {
+			return "", err
+		}
+	} else if err != nil {
+		return "", err
+	}
+	to, err := server.CopyForDemo(data)
+	if err != nil {
+		return "", err
+	}
+	s, err := server.New(server.Options{DataDir: to, LibraryDir: libDir, PluginDirs: pluginDirs(to), Version: version, Idle: true})
+	if err != nil {
+		return "", err
+	}
+	defer s.Close()
+	return to, s.RenewDemo()
+}
+
+func serve(data, libDir, httpAddr, httpsAddr, name string, tell bool, every time.Duration, proxies []netip.Prefix) (err error) {
 	again := false
+	if every != 0 {
+		if every < 10*time.Minute || every > 7*24*time.Hour || every%time.Minute != 0 {
+			return errors.New("-demo is how often it starts over, such as 6h. It can be from 10m to 168h")
+		}
+		if data, err = publicDemo(data, libDir); err != nil {
+			return err
+		}
+		tell = false
+	}
 	port := ""
 	if httpsAddr != "" {
 		_, p, err := net.SplitHostPort(httpsAddr)
@@ -237,7 +278,7 @@ func serve(data, libDir, httpAddr, httpsAddr, name string, tell bool) (err error
 	names := &answering{on: map[string]*announce.Responder{}}
 	defer names.set(nil)
 	s, err := server.New(server.Options{DataDir: data, LibraryDir: libDir, PluginDirs: pluginDirs(data), Name: name, Version: version, HTTPSPort: port, Unlisted: !tell,
-		Restart: func() { restart <- true }, Named: names.also})
+		Restart: func() { restart <- true }, Named: names.also, Proxies: proxies, Demo: every, Idle: every != 0})
 	if err != nil {
 		return err
 	}
@@ -299,16 +340,25 @@ func serve(data, libDir, httpAddr, httpsAddr, name string, tell bool) (err error
 		fmt.Printf("  https://%s:%s (accept the certificate first, see the Offline page)\n", announceName, port)
 		fmt.Printf("  https://%s:%s (only this outpost has this name)\n", s.Address(), port)
 	}
-	if s.FirstPassword != "" {
+	if every != 0 {
+		fmt.Printf("\nThis is a public demo. It starts over every %s, and also when you restart it.\n", s.DemoEvery())
+	} else if s.FirstPassword != "" {
 		fmt.Printf("\nOperator password (shown only once, write it down): %s\nChange it any time with: openoutpost password\n", s.FirstPassword)
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	var reset <-chan time.Time
+	if every != 0 {
+		reset = time.After(every)
+	}
 	select {
 	case err := <-fail:
 		return err
 	case <-ctx.Done():
+	case <-reset:
+		again = true
+		log.Print("The demo starts over.")
 	case again = <-restart:
 		fmt.Println("Starting again with the new version.")
 	}

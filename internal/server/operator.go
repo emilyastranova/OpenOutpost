@@ -82,13 +82,13 @@ func (s *Server) sign(expiry string) string {
 // isOperator reports whether a visitor acts as the operator right now: with
 // the operator password, or an account that has the role and is switched to it.
 func (s *Server) isOperator(r *http.Request) bool {
-	return s.hasPassword(r) || s.acc.Operating(s.token(r))
+	return s.opt.Demo == 0 && (s.hasPassword(r) || s.acc.Operating(s.token(r)))
 }
 
 // mayOperate also counts operators who are in their normal view.
 func (s *Server) mayOperate(r *http.Request) bool {
 	u := s.user(r)
-	return u != nil && u.Operator || s.isOperator(r)
+	return s.opt.Demo == 0 && u != nil && u.Operator || s.isOperator(r)
 }
 
 func (s *Server) hasPassword(r *http.Request) bool {
@@ -121,7 +121,7 @@ func (s *Server) requireOperator(next http.HandlerFunc) http.HandlerFunc {
 }
 
 func (s *Server) login(w http.ResponseWriter, r *http.Request) {
-	if !s.limit.allow("login "+clientIP(r), 5, 2) {
+	if !s.limit.allow("login "+visitor(clientIP(r)), 5, 2) {
 		s.message(w, r, http.StatusTooManyRequests, "Too many attempts", "Wait a minute, then try again.")
 		return
 	}

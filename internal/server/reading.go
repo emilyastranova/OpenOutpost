@@ -550,7 +550,7 @@ func (s *Server) pluginPage(w http.ResponseWriter, r *http.Request) {
 		req.Query[k] = r.URL.Query().Get(k)
 	}
 	if r.Method == http.MethodPost {
-		if !s.limit.allow("post "+clientIP(r), 20, 20) {
+		if !s.limit.allow("post "+visitor(clientIP(r)), 20, 20) {
 			s.message(w, r, 429, "Slow down a little", tooFast)
 			return
 		}

@@ -84,32 +84,28 @@ func (s *Server) readHeld(file string) (heldParcel, error) {
 		if x.Size > carry.MaxItems {
 			return h, carry.ErrFormat
 		}
-		b, err := io.ReadAll(r)
-		if err != nil {
-			return h, err
-		}
-		lines, err := carry.DecodeLines(b)
-		if err != nil {
-			return h, err
-		}
-		size := 0
-		for _, l := range lines {
+		size, enough := 0, errors.New("enough")
+		err = carry.EachLine(r, func(l carry.Line) error {
 			if size += len(l.Data); size > heldBytes {
-				break
+				return enough
 			}
 			var i carry.Item
 			if err := l.Open("item", &i); err != nil && p.ByRunner() {
-				continue
+				return nil
 			} else if err != nil {
-				return h, errors.New("something in this parcel is not genuine")
+				return errors.New("something in this parcel is not genuine")
 			}
 			if i.Record != nil && s.unfit(*i.Record, &keys) != nil {
-				continue
+				return nil
 			}
 			if l.Key != p.Key && !p.ByRunner() && len(l.Path) < 20 {
 				l.Path = append(l.Path, store.Hop{Key: p.Key, Outpost: clip(p.Outpost, 80), Time: p.Made})
 			}
 			h.lines = append(h.lines, heldLine{l.Key, l.Path, i})
+			return nil
+		})
+		if err != nil && err != enough {
+			return h, err
 		}
 		return h, nil // the items come first, and are all that is needed
 	}

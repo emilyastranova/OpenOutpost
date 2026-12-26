@@ -15,6 +15,7 @@ import (
 	"mime"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"os"
 	"path"
@@ -45,6 +46,8 @@ type Options struct {
 	Named      func(names []string) // called when the operator changes the added names
 	Idle       bool                 // do not continue downloads
 	Restart    func()               // starts the program again after an update, or nil
+	Proxies    []netip.Prefix       // in front of the outpost, believed about who is visiting
+	Demo       time.Duration        // a public demo that starts over this often, or 0
 }
 
 // Config is saved as config.json in the data folder.
@@ -71,6 +74,9 @@ type Server struct {
 	assets    map[string]asset
 	assetHash string
 	limit     limiter
+	taking    intake
+	grown     growth
+	demoRoom  int64 // how much visitors of a public demo may add
 	idx       *indexes
 	net       *network
 	react     *reactions
@@ -104,7 +110,7 @@ func New(opt Options) (*Server, error) {
 	if err := os.MkdirAll(opt.DataDir, 0o755); err != nil {
 		return nil, err
 	}
-	s := &Server{opt: opt, quit: make(chan struct{}), deeps: deepSearches{m: map[string]*deepSearch{}}}
+	s := &Server{opt: opt, demoRoom: demoGrowth, quit: make(chan struct{}), deeps: deepSearches{m: map[string]*deepSearch{}}}
 	if err := s.loadConfig(); err != nil {
 		return nil, err
 	}
@@ -166,6 +172,9 @@ func New(opt Options) (*Server, error) {
 			}
 		}
 	}()
+	if opt.Demo != 0 {
+		s.demoFull() // notes how large it is now
+	}
 	return s, nil
 }
 
@@ -373,6 +382,7 @@ type view struct {
 	Brand                Branding
 	BrandV               string
 	Data                 any
+	Demo                 string // how often a public demo starts over, or ""
 }
 
 func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, page, title, section string, data any) {
@@ -383,10 +393,10 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, page
 		Brand: c.Branding, BrandV: c.Branding.version(),
 		Site: c.Name, Title: title, Section: section, Here: r.URL.RequestURI(),
 		Eink: wantsEink(r), Theme: theme(r), Operator: s.isOperator(r), User: s.user(r), Fresh: s.takeFresh(w, r), Saved: r.URL.Query().Get("saved") != "", AccountsOnly: c.AccountsOnly, Nav: s.plug.Nav(), Ways: s.plug.Ways(), HasMap: s.hasMap(), HasApps: s.hasKind("app"), V: s.assetHash,
-		Rendered: time.Now().Unix(), Data: data,
+		Rendered: time.Now().Unix(), Data: data, Demo: s.DemoEvery(),
 	}
 	v.Face = faceURL(v.User)
-	v.CanOperate = v.User != nil && v.User.Operator
+	v.CanOperate = v.User != nil && v.User.Operator && v.Demo == ""
 	if v.CanOperate || v.Operator {
 		v.Waiting = s.waitingCount()
 	}
@@ -660,9 +670,13 @@ func (s *Server) Handler() http.Handler {
 		checked.ServeHTTP(w, r)
 	})
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r = s.behindProxy(r)
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Referrer-Policy", "same-origin")
 		if !s.rightOutpost(w, r) {
+			return
+		}
+		if s.demoRefuses(w, r) {
 			return
 		}
 		if r.Method == http.MethodPost {
@@ -712,8 +726,9 @@ func clientIP(r *http.Request) string {
 
 // limiter allows short bursts per address, then slows them down.
 type limiter struct {
-	mu sync.Mutex
-	m  map[string]*bucket
+	mu     sync.Mutex
+	m      map[string]*bucket
+	tidied time.Time
 }
 
 type bucket struct {
@@ -725,8 +740,19 @@ func (l *limiter) allow(key string, burst, perMinute float64) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	now := time.Now()
-	if l.m == nil || len(l.m) > 5000 {
+	if l.m == nil {
 		l.m = map[string]*bucket{}
+	}
+	if len(l.m) > 5000 && now.Sub(l.tidied) > 10*time.Second {
+		l.tidied = now
+		for k, b := range l.m { // nothing here takes longer than this to fill up again
+			if now.Sub(b.at) > 10*time.Minute {
+				delete(l.m, k)
+			}
+		}
+		if len(l.m) > 100000 {
+			l.m = map[string]*bucket{}
+		}
 	}
 	b := l.m[key]
 	if b == nil {

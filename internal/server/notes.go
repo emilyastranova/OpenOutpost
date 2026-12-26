@@ -164,7 +164,7 @@ func (s *Server) takeNotes(r *http.Request, rc *receipt) {
 	slices.SortStableFunc(rc.notes.list, noteOrder)
 	for _, n := range rc.notes.list {
 		p, err := posted{Ref: n.Ref, Title: clip(n.Title, 80)}, error(nil)
-		if !s.limit.allow("note "+clientIP(r), 100, 20) {
+		if !s.limit.allow("note "+visitor(clientIP(r)), 100, 20) {
 			p.Later, err = true, errors.New("too much at once. Hand it over again in a few minutes")
 		}
 		var images []store.Image
