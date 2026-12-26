@@ -3,5 +3,5 @@ package openoutpost
 
 import "embed"
 
-//go:embed README.md LICENSE docs
+//go:embed README.md CONTRIBUTING.md LICENSE docs
 var Docs embed.FS

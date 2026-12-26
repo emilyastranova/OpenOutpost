@@ -2854,6 +2854,8 @@
 {"text":"Saying that you are safe, looking for someone, and who can see it","where":"server/kit.go"},
 {"text":"Field test","where":"server/kit.go"},
 {"text":"A checklist for trying an outpost with real devices","where":"server/kit.go"},
+{"text":"Contributing","where":"server/kit.go"},
+{"text":"Ways to help, with or without writing code","where":"server/kit.go"},
 {"text":"Changing OpenOutpost","where":"server/kit.go"},
 {"text":"The dev kit, the source code, tests and releases, with no Internet","where":"server/kit.go"},
 {"text":"Translating","where":"server/kit.go"},

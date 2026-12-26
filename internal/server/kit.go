@@ -50,6 +50,7 @@ var guides = []guide{
 	{"ROLES", "docs/ROLES.md", "Sharing the work", "Six roles, reports, second looks, and what takes two people"},
 	{"CHECKIN", "docs/CHECKIN.md", "Check-in", "Saying that you are safe, looking for someone, and who can see it"},
 	{"FIELD-TEST", "docs/FIELD-TEST.md", "Field test", "A checklist for trying an outpost with real devices"},
+	{"CONTRIBUTING", "CONTRIBUTING.md", "Contributing", "Ways to help, with or without writing code"},
 	{"DEVELOPING", "docs/DEVELOPING.md", "Changing OpenOutpost", "The dev kit, the source code, tests and releases, with no Internet"},
 	{"TRANSLATING", "docs/TRANSLATING.md", "Translating", "Adding a language, or correcting one"},
 	{"PLUGINS", "docs/PLUGINS.md", "Writing plugins", "Small apps in JavaScript"},

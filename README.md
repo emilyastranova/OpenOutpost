@@ -240,6 +240,10 @@ Under **Outposts**, at the foot of every page, anyone can hide outposts they do 
 - Reminders, read marks and greyed-out links need scripts. Greying out also needs the offline app, so HTTPS.
 - Pages in the menu are refreshed on the phone at most every ten minutes while in range.
 
+## Help out
+
+Testing on real devices, checking translations and lessons, plugins and code are all welcome. [Contributing](CONTRIBUTING.md) says how.
+
 ## License
 
 OpenOutpost is under the [MIT license](LICENSE). The libraries in `vendor/` keep their own licenses. `./build.sh all` and `./build.sh kit` collect them in `dist/LICENSES.txt`, which should travel with the programs. Library content, such as Wikipedia archives, has its own terms.

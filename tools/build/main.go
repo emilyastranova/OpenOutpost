@@ -36,7 +36,7 @@ var workshops = strings.Fields(`windows/amd64 windows/arm64 darwin/arm64 darwin/
 
 // Only these go into the source archive. A folder with an outpost's data and
 // keys may well be sitting next to them.
-var parts = strings.Fields(`.gitignore .github LICENSE README.md build.cmd build.sh cmd docs docs.go go.mod go.sum internal plugins
+var parts = strings.Fields(`.gitignore .github CONTRIBUTING.md LICENSE README.md build.cmd build.sh cmd docs docs.go go.mod go.sum internal plugins
  starter-library tools vendor web`)
 
 // Change this before tagging a release. See docs/DEVELOPING.md.

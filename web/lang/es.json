@@ -3125,6 +3125,8 @@
 "Your roles:": "Tus papeles:",
 "Only stewards, on the {1}sign-in page{2}": "Solo los responsables, en la {1}página de inicio de sesión{2}",
 "only the person who added this can do that": "solo quien agregó esto puede hacer eso",
-". {1}Who does what{2}": ". {1}Quién hace qué{2}"
+". {1}Who does what{2}": ". {1}Quién hace qué{2}",
+"Contributing": "Colaborar",
+"Ways to help, with or without writing code": "Formas de ayudar, escribiendo código o no"
 }
 }
