@@ -17,6 +17,34 @@ Outposts do not need a network between them. They need someone who is going that
 
 News also hops. If Cedar's parcel reaches Birch, the next runner from Birch takes Cedar's news further. An outpost only takes in parcels from outposts its operator has confirmed, and the rest wait for a decision. The full guide, for runners and operators, is in [Carrying updates](docs/CARRYING.md).
 
+## When there is no outpost near
+
+The app keeps working away from an outpost, and phones can pass things on to each other. The full guide is in [Without going to an outpost](docs/CARRYING.md#without-going-to-an-outpost).
+
+### One person can post for the whole family
+
+![Three people write posts at home and give them to one person, who takes them to an outpost, where each appears under the name of its writer](docs/images/family.svg)
+
+Write posts, replies and pages wherever you are. They wait on your phone and are sent once the app is open in range. If somebody else gets to an outpost first, give them a file with everything that waits. An outpost cannot check who wrote what somebody else brings, so it posts it as a guest's, under the name that was given.
+
+### A wiki can grow from phone to phone
+
+![Anna starts a collection of recipes, Bo and Mia each add a page and pass the file on, and Anna gets it back with all three pages](docs/images/collection.svg)
+
+Start a collection, add pages and share it as a file. Others can read it, add pages of their own and pass it on. It appears in the library if it ever reaches an outpost.
+
+### News can play on repeat
+
+![A loudspeaker plays a message in four parts over and over, and phones that miss a part or come late still collect all of it](docs/images/sound.svg)
+
+Phones and outposts can turn short news into sound, for anyone who listens with the app. It also saves as a sound file, for any loudspeaker that can play one on repeat. See [Sending news by sound](docs/SOUND.md#one-way).
+
+## Links between outposts
+
+![Three outposts exchange posts by cable, radio and sound, and when the cable breaks the radio takes over](docs/images/links.svg)
+
+Outposts can also exchange bulletins, posts and replies between visits by runners. Several kinds of links work side by side, and plugins can add more. Links have only been tried with simulated equipment so far, and the same goes for sound, so test yours before you rely on it. See [Links between outposts](docs/LINKS.md).
+
 ## What is in it
 
 - **One file, nothing to install.** The web interface and every library are inside the program. There is no database or runtime to set up.
@@ -25,10 +53,10 @@ News also hops. If Cedar's parcel reaches Birch, the next runner from Birch take
 - **Clear origins.** Every page says whether it is a backup, was added by the operator, or came from the community. Checksums catch changed files.
 - **Board and community pages.** Anyone can contribute, with or without an account. Text can be formatted with buttons or by typing Markdown, with a preview. Posts can have pictures, which are made small unless someone needs the full detail. The board reads like a timeline, with replies, likes and other reactions. Authors can edit or delete what they wrote, and anyone can see what an edit changed. Operators can pin, endorse, hide and remove. PGP signatures are optional.
 - **Collections.** Anyone can start one, such as Anna's Crowdsourced Recipes, and others add their pages to it, also from other outposts. Whoever started it can take pages out, or let only helpers add. A whole collection downloads as one e-book.
-- **Links between outposts.** Outposts can exchange bulletins, posts and replies between visits by runners, over MeshCore radios, serial lines, sound or anything you connect yourself. Cobble together what you have: several links fill in for each other, several outposts can share one, and news goes on from link to link. This is new and has not been tried with real equipment yet. Every link can be tested before news goes over it. See [Links between outposts](docs/LINKS.md).
+- **Links between outposts.** MeshCore radios, serial lines, sound or anything you connect yourself. Several links [fill in for each other](#links-between-outposts), several outposts can share one, and every link can be tested before news goes over it.
 - **Accounts, if you want one.** A username and a passkey, or a password if you prefer, with no email or phone number. People can add a picture, a display name, pronouns, a bio and any way to reach them, from a Meshtastic node to a bench at noon on Sundays. Only you, the helpers you choose and the operator can change what you add. Guests get a code for each thing they add instead, and are marked as guests.
 - **News that travels by hand.** [Runners](#runners-carry-the-news) take signed parcels from outpost to outpost. Library files, maps and new versions of OpenOutpost can travel the same way. Runners can load a parcel into the app and read it out of range, like any saved page. A phone can also collect and hand over news [by sound](docs/SOUND.md), from speaker to microphone, with no network at all.
-- **Works away from the outpost.** Write posts, pages and whole collections with no outpost near. They are sent once you are in range, or go along with whoever gets there first: a family can give all its posts to one person. Phones pass everything on as a file, with AirDrop, LocalSend or Bluetooth, or as sound that can also play on repeat from a loudspeaker. [How it works](docs/CARRYING.md#without-going-to-an-outpost)
+- **Works away from the outpost.** Write posts, pages and whole collections [with no outpost near](#when-there-is-no-outpost-near), and pass them on as a file with AirDrop, LocalSend or Bluetooth.
 - **Maps.** Street and trail maps that work offline, with wells, clinics, shelters and hazards marked by the people nearby. Tap a trail for its name and length. Any area can be printed to scale, over several sheets if needed, with a grid, a key and scale bars. Operators cut out the area they need, and places can be exchanged with GPS units as .gpx.
 - **Video.** Plays Khan Academy, TED and other video archives from Kiwix, with subtitles.
 - **Calendar.** Events with a place, a host, a way to reach them and repeats, from every day to the last Friday of the month. People answer Going, Maybe or Can't come, with a waiting list when it is full. Events and answers travel to other outposts, and any event can be copied to a phone's own calendar.
