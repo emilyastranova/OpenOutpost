@@ -52,6 +52,7 @@ Pages, styles and scripts are built into the program, so build again after chang
 | `docs/` | These guides |
 | `vendor/` | Libraries. Do not change them. |
 | `tools/build/` | Builds programs and kits |
+| `.github/workflows/` | Tests and releases on GitHub |
 
 Some rules keep it working on old and small devices:
 
@@ -89,3 +90,22 @@ On Windows, run `set VERSION=0.1.1` first, then `build kit`.
 Copy `dist/` to `data/kit/` at your outpost and carry it from there. The other operators must have agreed to new versions from you, and nothing is installed until they press the button.
 
 If you have Git, `openoutpost-VERSION-history.bundle` in the kit holds the project's history. `git clone` it like any address, commit your changes, and give others a bundle made with `git bundle create my-changes.bundle HEAD`.
+
+## Make a release on GitHub
+
+This part needs the Internet, and the right to push to the project. GitHub tests every change to `main` and every pull request by itself. For a release:
+
+1. Change `version` in `tools/build/main.go`, such as to `0.2.0`, and commit it to `main`.
+2. Tag that commit with a `v` in front, and push the tag:
+
+```
+git tag v0.2.0
+git push origin v0.2.0
+```
+
+3. GitHub runs the tests, builds the programs for all 16 platforms and makes a draft under **Releases**. Nobody else sees it yet.
+4. Read the draft, say at the top what is new, and press **Publish release**.
+
+A tag that does not match the version, or is not on `main`, is refused. A version with a dash, such as `0.2.0-beta1`, is marked as a pre-release.
+
+A release has the programs, the source, the history and the checksums. It leaves out Go, which is on go.dev. To take a release to an outpost, copy its files to `data/kit/`. For the whole dev kit, run `sh build.sh kit` instead.

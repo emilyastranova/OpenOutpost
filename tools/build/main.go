@@ -5,6 +5,8 @@
 //	go run ./tools/build toolchains  Go itself for other computers, in toolchain/
 //	go run ./tools/build kit         everything an outpost needs to start,
 //	                                 repair or change others, in dist/
+//	go run ./tools/build release     the kit without Go itself, for the web
+//	go run ./tools/build version     say which version this is
 //
 // build.sh and build.cmd do the same.
 package main
@@ -34,9 +36,10 @@ var workshops = strings.Fields(`windows/amd64 windows/arm64 darwin/arm64 darwin/
 
 // Only these go into the source archive. A folder with an outpost's data and
 // keys may well be sitting next to them.
-var parts = strings.Fields(`.gitignore LICENSE README.md build.cmd build.sh cmd docs docs.go go.mod go.sum internal plugins
+var parts = strings.Fields(`.gitignore .github LICENSE README.md build.cmd build.sh cmd docs docs.go go.mod go.sum internal plugins
  starter-library tools vendor web`)
 
+// Change this before tagging a release. See docs/DEVELOPING.md.
 var version = "0.1.0"
 
 func main() {
@@ -60,8 +63,12 @@ func main() {
 			err = toolchains()
 		case "kit":
 			err = kit()
+		case "release":
+			err = sources()
+		case "version":
+			fmt.Println(version)
 		default:
-			err = fmt.Errorf("usage: build [all|toolchains|kit]")
+			err = fmt.Errorf("usage: build [all|toolchains|kit|release|version]")
 		}
 	}
 	if err != nil {
@@ -107,12 +114,8 @@ func all() error {
 	return sums()
 }
 
-func kit() error {
-	if l, _ := filepath.Glob("toolchain/go*"); len(l) == 0 {
-		if err := toolchains(); err != nil {
-			return err
-		}
-	}
+// sources builds everything that comes from this source.
+func sources() error {
 	if err := all(); err != nil {
 		return err
 	}
@@ -124,6 +127,18 @@ func kit() error {
 		if err := run(".", nil, "git", "bundle", "create", "-q", filepath.Join("dist", "openoutpost-"+version+"-history.bundle"), "HEAD"); err != nil {
 			fmt.Println("no history in the kit:", err)
 		}
+	}
+	return sums()
+}
+
+func kit() error {
+	if l, _ := filepath.Glob("toolchain/go*"); len(l) == 0 {
+		if err := toolchains(); err != nil {
+			return err
+		}
+	}
+	if err := sources(); err != nil {
+		return err
 	}
 	l, err := os.ReadDir("toolchain")
 	if err != nil {

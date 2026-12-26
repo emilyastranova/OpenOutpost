@@ -7,6 +7,7 @@
 #   ./build.sh toolchains  build Go itself for other computers into toolchain/
 #   ./build.sh kit         all of the above, plus source and checksums, so one
 #                          outpost can start, repair or change others
+#   ./build.sh release     programs, source and checksums, without Go itself
 set -eu
 cd "$(dirname "$0")"
 export GOFLAGS=-mod=vendor GOTOOLCHAIN=local GOPROXY=off

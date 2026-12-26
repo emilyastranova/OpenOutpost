@@ -1,0 +1,101 @@
+# Tests every change. The release workflow runs it too.
+name: Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  GOTOOLCHAIN: local
+  GOFLAGS: -mod=vendor
+  GOPROXY: "off"
+
+jobs:
+  test:
+    name: Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      # Actions are pinned to a commit, so a moved tag cannot change them.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Formatting
+        run: |
+          l=$(gofmt -l cmd internal tools web docs.go)
+          if [ -n "$l" ]; then echo "Run gofmt -w on:"; echo "$l"; exit 1; fi
+      - name: Scripts can be read
+        run: for f in web/static/*.js; do node --check "$f"; done
+      - name: List of texts is up to date
+        run: go run ./tools/lang -check
+      - run: go vet ./...
+      - run: go test -timeout 15m ./...
+
+  race:
+    name: Data races
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      # Making puzzles takes longer than a plugin may, when it is watched for races.
+      - run: go test -race -timeout 25m -skip '^TestGames$' ./...
+
+  start:
+    name: Starts on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: go run ./tools/build
+      - name: Open a page of the demo
+        run: |
+          ./openoutpost demo -data try
+          ./openoutpost -data try -http 127.0.0.1:8080 -https "" -announce=false > /dev/null &
+          curl -sSf --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:8080/board | grep -q '<h1>Board'
+          kill $!
+
+  platforms:
+    name: Builds for every platform
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: ./build.sh all

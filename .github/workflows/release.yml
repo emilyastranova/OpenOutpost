@@ -1,0 +1,96 @@
+# A tag such as v0.2.0 is tested and built, and becomes a draft release.
+# Nobody sees it until someone publishes it on GitHub.
+name: Release
+
+on:
+  push:
+    tags: ["v[0-9]*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+
+jobs:
+  test:
+    uses: ./.github/workflows/test.yml
+
+  build:
+    name: Build
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the history goes along
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: The tag fits
+        run: |
+          v=$(go run ./tools/build version)
+          if [ "v$v" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME, but tools/build/main.go says $v. Change the version there first, so that kits people build from the source have the same number."
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "::error::This commit is not on main."
+            exit 1
+          fi
+      - run: ./build.sh release
+      - run: cd dist && sha256sum -c SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  # Only this job may write, and it runs nothing from the source code.
+  draft:
+    name: Draft the release
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: dist
+      - name: Sign where the files came from
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/*
+      - name: Draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          v=${GITHUB_REF_NAME#v}
+          cat > notes.md <<END
+          ## Which file
+
+          | Computer | File |
+          | --- | --- |
+          | Windows | \`openoutpost-$v-windows-amd64.exe\` |
+          | Mac with an Apple chip | \`openoutpost-$v-darwin-arm64\` |
+          | Mac with an Intel chip | \`openoutpost-$v-darwin-amd64\` |
+          | Linux PC | \`openoutpost-$v-linux-amd64\` |
+          | Raspberry Pi, 64-bit | \`openoutpost-$v-linux-arm64\` |
+          | Raspberry Pi, 32-bit | \`openoutpost-$v-linux-arm\` |
+
+          It is one program, and nothing needs installing. [Steps for each system](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/docs/MAINTAINING.md#start-it)
+
+          The Windows and Mac programs are not signed by Microsoft or Apple, so those systems warn about them. \`SHA256SUMS\` has a checksum for each file. To see that a file was built here from this source, run \`gh attestation verify FILE --repo $GITHUB_REPOSITORY\`.
+          END
+          pre=()
+          case "$v" in *-*) pre=(--prerelease) ;; esac
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "OpenOutpost $v" --notes-file notes.md --generate-notes "${pre[@]}" dist/*
