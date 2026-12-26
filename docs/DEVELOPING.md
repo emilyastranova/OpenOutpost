@@ -46,6 +46,7 @@ Pages, styles and scripts are built into the program, so build again after chang
 | `internal/link/`, `meshcore/`, `line/`, `serial/`, `sound/` | Links between outposts, and the ways they can go |
 | `internal/library/`, `zim/`, `search/`, `tiles/` | Reference files, archives, search and maps |
 | `internal/plugins/` | What plugins can do |
+| `internal/self/`, `names/` | What Android does differently: how programs start, and looking up Internet names |
 | `internal/clean/` | Makes HTML from elsewhere safe |
 | `web/templates/`, `web/static/` | Pages, styles and scripts |
 | `plugins/` | The plugins that come with OpenOutpost |

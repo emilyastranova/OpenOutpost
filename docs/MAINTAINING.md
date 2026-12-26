@@ -36,6 +36,19 @@ chmod +x openoutpost
 
 `uname -m` tells which file you need: `x86_64` is amd64, `aarch64` is arm64, and `armv6l` or `armv7l` is arm.
 
+### Android
+
+There is no app yet, but the program runs in [Termux](https://termux.dev). Use 0.1.1 or newer, as 0.1.0 only shows its help there. In Termux, with the file in Downloads:
+
+```
+termux-setup-storage
+cp ~/storage/downloads/openoutpost-0.1.1-android-arm64 ~/openoutpost
+chmod +x ~/openoutpost
+./openoutpost
+```
+
+The copy is needed, because Android does not run programs from Downloads. `outpost.local` may not work, so use the number address that it prints. Android can stop it in the background: run `termux-wake-lock` first, and turn off battery saving for Termux.
+
 ## Start it with the computer
 
 ### Linux

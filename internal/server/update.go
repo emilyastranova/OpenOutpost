@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"path"
 	"path/filepath"
 	"regexp"
@@ -20,6 +19,7 @@ import (
 
 	"openoutpost/internal/carry"
 	"openoutpost/internal/library"
+	"openoutpost/internal/self"
 )
 
 func sumOf(b []byte) string {
@@ -139,7 +139,7 @@ func (s *Server) install(version string) error {
 	if err != nil {
 		return err
 	}
-	exe, err := os.Executable()
+	exe, err := self.Path()
 	if err == nil {
 		exe, err = filepath.EvalSymlinks(exe)
 	}
@@ -157,7 +157,7 @@ func (s *Server) install(version string) error {
 	// Make sure it starts on this machine before relying on it.
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, next, "version").Output()
+	out, err := self.Command(ctx, next, "version").Output()
 	if err != nil || strings.TrimSpace(string(out)) != version {
 		return fmt.Errorf("the new version does not start on this machine, so nothing was changed (%v)", err)
 	}

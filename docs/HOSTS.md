@@ -32,7 +32,7 @@ So there are two kinds of device. Those that run Linux, Android or similar can *
 
 An old phone is a good host. It has a battery, Wi-Fi, storage and a screen, and people already own one.
 
-**Step 1: from a terminal app.** The kit has `openoutpost-VERSION-android-arm64`. In a terminal app such as Termux, it starts like on Linux. This needs no new code. Try it first, on two or three phones of different ages, and write down:
+**Step 1: from a terminal app.** The kit has `openoutpost-VERSION-android-arm64`. It [runs in Termux](MAINTAINING.md#android). Newer Android versions let the system's linker start it, which `internal/self` takes care of. Try it on two or three phones of different ages, and write down:
 
 - if other phones can open it, over Wi-Fi and over the phone's own hotspot
 - if it still answers after a night with the screen off

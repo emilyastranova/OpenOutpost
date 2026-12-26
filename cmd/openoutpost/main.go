@@ -27,7 +27,9 @@ import (
 	"openoutpost/internal/announce"
 	"openoutpost/internal/carry"
 	"openoutpost/internal/library"
+	_ "openoutpost/internal/names"
 	"openoutpost/internal/plugins"
+	"openoutpost/internal/self"
 	"openoutpost/internal/server"
 	"openoutpost/internal/zim"
 )
@@ -35,9 +37,6 @@ import (
 var version = "dev"
 
 const announceName = "outpost.local" // the certificate has it too
-
-// Looked up at the start, because an update renames the running program.
-var program, programErr = os.Executable()
 
 const usage = `OpenOutpost, an offline knowledge hub
 
@@ -74,7 +73,7 @@ Options (put them after the command):
 
 func main() {
 	log.SetFlags(log.Ltime)
-	cmd, args := "serve", os.Args[1:]
+	cmd, args := "serve", self.Args()
 	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
 		cmd, args = args[0], args[1:]
 	}
@@ -354,6 +353,15 @@ func serve(data, libDir, httpAddr, httpsAddr, name string, tell bool, every time
 	if everywhere := host == "" || ip != nil && ip.IsUnspecified(); everywhere {
 		ip = nil
 		addrs, _ := net.InterfaceAddrs()
+		if len(addrs) == 0 { // Android keeps the list to itself
+			tell = false // which also takes the list
+			if ip := ownAddress(); ip != nil {
+				fmt.Printf("  http://%s:%s\n", ip, p)
+				if httpsAddr != "" {
+					fmt.Printf("  https://%s:%s (accept the certificate first, see the Offline page)\n", ip, port)
+				}
+			}
+		}
 		for _, a := range addrs {
 			if n, ok := a.(*net.IPNet); ok && n.IP.To4() != nil && !n.IP.IsLoopback() {
 				fmt.Printf("  http://%s:%s\n", n.IP, p)
@@ -532,4 +540,18 @@ func check(dir string) error {
 		err = fmt.Errorf("%d file(s) need attention", bad)
 	}
 	return err
+}
+
+// ownAddress is the one this computer would use to reach others, or nil. It
+// sends nothing: connecting with UDP only chooses where to send from.
+func ownAddress() net.IP {
+	c, err := net.Dial("udp4", "192.0.2.1:9")
+	if err != nil {
+		return nil
+	}
+	defer c.Close()
+	if a, ok := c.LocalAddr().(*net.UDPAddr); ok {
+		return a.IP
+	}
+	return nil
 }

@@ -3,14 +3,17 @@ package main
 import (
 	"os"
 	"os/exec"
+
+	"openoutpost/internal/self"
 )
 
 // startAgain starts the program now on disk and lets this process end.
 func startAgain() error {
-	if programErr != nil {
-		return programErr
+	program, err := self.Path()
+	if err != nil {
+		return err
 	}
-	c := exec.Command(program, os.Args[1:]...)
+	c := exec.Command(program, self.Args()...)
 	c.Stdin, c.Stdout, c.Stderr = os.Stdin, os.Stdout, os.Stderr
 	return c.Start()
 }

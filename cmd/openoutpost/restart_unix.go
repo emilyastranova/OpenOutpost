@@ -5,12 +5,16 @@ package main
 import (
 	"os"
 	"syscall"
+
+	"openoutpost/internal/self"
 )
 
 // startAgain replaces this process with the program now on disk.
 func startAgain() error {
-	if programErr != nil {
-		return programErr
+	program, err := self.Path()
+	if err != nil {
+		return err
 	}
-	return syscall.Exec(program, append([]string{program}, os.Args[1:]...), os.Environ())
+	name, args := self.Line(program, self.Args()...)
+	return syscall.Exec(name, append([]string{name}, args...), os.Environ())
 }
