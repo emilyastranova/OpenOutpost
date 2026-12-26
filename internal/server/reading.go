@@ -261,7 +261,7 @@ func (s *Server) readArticle(w http.ResponseWriter, r *http.Request) {
 		c.HTML = c.HTML[a:b] + c.HTML[:a] + c.HTML[b:]
 	}
 	s.render(w, r, 200, "article", c.Title, "library", article{
-		Title: c.Title, HTML: template.HTML(c.HTML), Prov: z.Prov, Archive: &z, App: c.Script && len(strings.Fields(c.Text)) < 60 && !strings.Contains(c.HTML, "<a href") && !strings.Contains(c.HTML, "<video") && !strings.Contains(c.HTML, "<audio"),
+		Title: c.Title, HTML: template.HTML(withSizes(z, c.HTML)), Prov: z.Prov, Archive: &z, App: c.Script && len(strings.Fields(c.Text)) < 60 && !strings.Contains(c.HTML, "<a href") && !strings.Contains(c.HTML, "<video") && !strings.Contains(c.HTML, "<audio"),
 		Original: readURL("/zim/", z.Name, e), Export: "zim:" + z.Name + "/" + string(e.NS) + "/" + e.URL,
 	})
 }
@@ -319,6 +319,9 @@ func loadArticle(z library.Archive, e zim.Entry) (clean.Result, error) {
 		}
 		prefix := "/zim/"
 		if tag == "a" {
+			if f, ok := linkedFile(z, t.Path); ok {
+				return f
+			}
 			prefix = "/read/"
 		}
 		out := prefix + z.Name + (&url.URL{Path: t.Path}).EscapedPath()

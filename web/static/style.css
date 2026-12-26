@@ -159,6 +159,7 @@ input[type=file]{padding:.5rem}
 figure{margin:1.2rem 0}figcaption{color:var(--mute);font-size:.95rem}
 .after{margin-top:2.5rem;padding-top:.6rem;border-top:1px solid var(--line)}
 .downloads a{margin-left:.8rem}
+.file-save,.file-all{font-family:var(--sans)}.file-all button{font:inherit;font-weight:600}.file-all{font-size:1.0625rem}.file-all span{display:block;margin-top:.4rem}.file-save{padding:.3rem .7rem;margin:.3rem .5rem .3rem 0;font-size:.92rem}.file-save[data-kept]{background:none;font-weight:400}.file-all{padding-bottom:1rem;border-bottom:1px solid var(--line)}@media print{.file-save,.file-all{display:none}}
 /* What someone wrote is on a sheet of its own, apart from the page. Headings in
    it are smaller than those of the page. */
 .sheet{background:var(--sheet);border:1px solid var(--line);border-radius:.5rem;padding:1.5rem 1.7rem 1.1rem;margin:1rem 0 1.6rem}.sheet h1{margin:0 0 .6rem}

@@ -106,7 +106,7 @@
 {{if .Summary}}<p>{{.Summary}}</p>{{end}}<p class="meta">{{count .Articles "title" "titles"}}, {{size .Size}} {{template "tag" .Prov}}</p></li>{{end}}</ul>{{end}}
 
 {{define "downloads"}}<p class="downloads">Download text only: <a href="/export?what={{.}}&amp;format=html">Web page</a> <a href="/export?what={{.}}&amp;format=epub">E-book</a> <a href="/export?what={{.}}&amp;format=txt">Plain text</a></p>
-<p class="downloads">Download with pictures: <a href="/export?what={{.}}&amp;format=html&amp;pictures=1">Web page</a> <a href="/export?what={{.}}&amp;format=epub&amp;pictures=1">E-book</a> <a href="/export?what={{.}}&amp;format=zip">Everything, with video and sound (.zip)</a></p>{{end}}
+<p class="downloads">Download with pictures: <a href="/export?what={{.}}&amp;format=html&amp;pictures=1">Web page</a> <a href="/export?what={{.}}&amp;format=epub&amp;pictures=1">E-book</a> <a href="/export?what={{.}}&amp;format=zip">Everything, with files, video and sound (.zip)</a></p>{{end}}
 
 {{define "pictures"}}<fieldset class="pictures" data-pictures>{{if .}}<legend>Pictures in this post</legend>{{range .}}<div class="kept"><img src="/images/{{.ID}}.jpg" alt="" width="96"><label class="radio"><input type="checkbox" name="keep" value="{{.ID}}" checked> Keep this picture</label><label>What it shows<input name="caption-{{.ID}}" maxlength="200" value="{{.Caption}}"></label></div>{{end}}{{end}}
 <label>Add pictures <span class="hint">optional, up to 6</span><input type="file" name="image" accept="image/*" multiple></label>

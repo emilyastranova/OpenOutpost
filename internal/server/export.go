@@ -363,13 +363,17 @@ func (b *bundle) rewrite(tag, link string) string {
 		if to := b.pages[plain]; to != "" {
 			return to
 		}
+		file := strings.HasPrefix(link, "/zim/")
 		if b.mode != "zip" {
+			if file && b.mode != "" {
+				b.missing++
+			}
 			return ""
 		}
 		if n, ok := strings.CutPrefix(plain, "/library/"); ok {
 			link = "/files/" + n
 		}
-		if !strings.HasPrefix(link, "/files/") && !strings.HasPrefix(link, "/images/") {
+		if !file && !strings.HasPrefix(link, "/files/") && !strings.HasPrefix(link, "/images/") {
 			return ""
 		}
 	}
@@ -417,7 +421,7 @@ func (b *bundle) add(link string) string {
 			return "data:" + kind + ";base64," + base64.StdEncoding.EncodeToString(x.data)
 		}
 	}
-	x.name = fmt.Sprintf("media/%d%s", len(b.files)+1, extension(link, kind))
+	x.name = fmt.Sprintf("media/%d%s%s", len(b.files)+1, fileLabel(link), extension(link, kind))
 	b.files = append(b.files, x)
 	return x.name
 }
@@ -485,7 +489,7 @@ func (s *Server) export(w http.ResponseWriter, r *http.Request) {
 	case b.missing > 0 && b.mode == "zip":
 		from += fmt.Sprintf(". Files that could not be read and were left out: %d.", b.missing)
 	case b.missing > 0:
-		from += fmt.Sprintf(". Pictures, videos or recordings left out to keep this file small: %d. The .zip download has them.", b.missing)
+		from += fmt.Sprintf(". Pictures, videos, recordings or documents left out to keep this file small: %d. The .zip download has them.", b.missing)
 	}
 	send := func(ctype, ext string) {
 		w.Header().Set("Content-Type", ctype)

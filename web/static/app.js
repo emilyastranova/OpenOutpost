@@ -729,16 +729,17 @@
       add(m.getAttribute("src") || (one && one.getAttribute("src"))); add(m.getAttribute("poster"));
       Array.prototype.forEach.call(m.querySelectorAll("track[src]"), function (t) { add(t.getAttribute("src")); });
     });
+    Array.prototype.forEach.call(d.querySelectorAll("a[data-media]"), function (a) { add(a.getAttribute("href")); });
     return out;
   }
   function sizeOf(u) { return fetch(u, { method: "HEAD" }).then(function (r) { return r.ok ? Number(r.headers.get("Content-Length")) || 0 : 0; }); }
   // saveMedia stores the files, or fails: a page without its video is not saved.
-  function saveMedia(cache, urls, report) {
+  function saveMedia(cache, urls, report, stop) {
     var got = 0;
     return urls.reduce(function (p, u) {
       return p.then(function () { return cache.match(u); }).then(function (hit) {
         if (hit) return hit.blob().then(function (b) { got += b.size; });
-        return ask(u).then(function (r) {
+        return ask(u, stop ? { signal: stop.signal } : {}).then(function (r) {
           if (r.status !== 200) throw new Error(u);
           var c = r.body && r.clone(), put = cache.put(u, r);
           if (!c) return put.then(function () { return cache.match(u); }).then(function (x) { return x.blob(); }).then(function (b) { got += b.size; });
@@ -924,20 +925,46 @@
   }
 
   function amount(n) { return n < 1e6 ? Math.max(1, Math.round(n / 1000)) + " KB" : (n / 1e6).toFixed(1) + " MB"; }
+  // roomFor gives the place to save to, if there is room for so many bytes.
+  function roomFor(n) {
+    return worker.then(function () {
+      // Ask the browser not to clear this out when space runs low.
+      if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
+      return navigator.storage && navigator.storage.estimate ? navigator.storage.estimate() : null;
+    }, function () { throw new Error("worker"); }).then(function (e) {
+      if (e && n && e.quota - e.usage < n * 1.1) throw new Error("space");
+      return store.cache("saved");
+    });
+  }
+  function reason(e) {
+    return e && e.message === "worker" ? "Not saved. This browser has not accepted the outpost's certificate. The Offline page explains how."
+      : e && (e.message === "space" || e.name === "QuotaExceededError") ? "Not saved. There is not enough room on this device."
+      : "Not saved. The outpost may be out of range. Try again closer to it.";
+  }
+  // The files that a page of an archive links to, such as PDFs. Each is kept
+  // by itself, so that nobody has to take a whole shelf for one of them.
+  function linked() {
+    var seen = {}, out = [];
+    each(".prose a[data-size]", function (a) {
+      var u = a.pathname;
+      if (!seen[u]) { seen[u] = 1; out.push({ url: u, link: a, title: a.textContent.trim() || decodeURIComponent(u.split("/").pop()), size: Number(a.getAttribute("data-size")) || 0 }); }
+    });
+    return out;
+  }
   var btn = $("[data-save]"), at = location.pathname + location.search;
   // Copies of pages that cannot work offline were kept by earlier versions.
   if ($("[data-no-save]") && savedList()[at]) store.cache("saved").then(function (c) { return drop(c, at); }).catch(function () {});
   if (btn) {
-    var media = mediaOf(doc), total = 0, say = function (t) { status("[data-save-status]", t); };
+    var media = mediaOf(doc), plays = !!$("video,audio"), files = linked(), total = 0, say = function (t) { status("[data-save-status]", t); };
     var kept = function () { var s = savedList()[at]; return s && !s.by && media.every(function (u) { return (s.media || []).indexOf(u) >= 0; }) ? s : null; };
     var face = function () {
       var s = kept(); btn.hidden = false;
       if (s) btn.setAttribute("data-kept", ""); else btn.removeAttribute("data-kept");
-      btn.textContent = s ? "Remove from this device" : media.length ? "Save with video or sound" + (total ? ", " + amount(total) : "") : "Save for offline";
+      btn.textContent = s ? "Remove from this device" : plays ? "Save with video or sound" + (total ? ", " + amount(total) : "") : "Save for offline" + (total ? ", " + amount(total) : "");
     };
     var refresh = function (c, more, bytes) {
       return savePage(c, at).then(function (s) {
-        var l = savedList(); l[at] = { title: s.title, bytes: s.bytes + bytes, more: s.more.concat(more), media: more, mediaBytes: bytes, by: "" };
+        var l = savedList(); l[at] = { title: s.title, bytes: s.bytes + bytes, more: s.more.concat(more), media: more, mediaBytes: bytes, plays: plays, by: "" };
         if (!keep("saved", l)) throw 0;
       });
     };
@@ -957,28 +984,94 @@
       if (kept()) work = store.cache("saved").then(function (c) { return drop(c, at); }).then(function () { say("Removed."); });
       else {
         say("Saving…");
-        work = worker.then(function () {
-          // Ask the browser not to clear this out when space runs low.
-          if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
-          return navigator.storage && navigator.storage.estimate ? navigator.storage.estimate() : null;
-        }, function () { throw new Error("worker"); }).then(function (e) {
-          if (e && total && e.quota - e.usage < total * 1.1) throw new Error("space");
-          return store.cache("saved");
-        }).then(function (c) {
+        work = roomFor(total).then(function (c) {
           return saveMedia(c, media, function (n) { say("Saving… " + (total ? Math.min(99, Math.floor(100 * n / total)) + "%" : amount(n))); }).then(function (n) { return refresh(c, media, n); });
-        }).then(function () { say(/^\/(read|library|community)\//.test(at) ? "Saved on this device. Out of range, you will find it in the Library and under Offline." : "Saved on this device. Out of range, you will find it under Offline."); }, function (e) {
+        }).then(function () { say(files.some(function (f) { return !savedList()[f.url]; }) ? "Saved on this device, but without the files it links to. Save those with their own buttons." : /^\/(read|library|community)\//.test(at) ? "Saved on this device. Out of range, you will find it in the Library and under Offline." : "Saved on this device. Out of range, you will find it under Offline."); }, function (e) {
           // Do not leave half of it behind.
           store.cache("saved").then(function (c) {
             var used = {}, l = savedList(); Object.keys(l).forEach(function (u) { (l[u].more || []).forEach(function (m) { used[m] = 1; }); });
             media.forEach(function (u) { if (!used[u]) c["delete"](u); });
           }).catch(function () {});
-          say(e && e.message === "worker" ? "Not saved. This browser has not accepted the outpost's certificate. The Offline page explains how."
-            : e && (e.message === "space" || e.name === "QuotaExceededError") ? "Not saved. There is not enough room on this device."
-            : "Not saved. The outpost may be out of range. Try again closer to it.");
+          say(reason(e));
         });
       }
       work.catch(function () { say("That did not work. Try again."); }).then(function () { btn.disabled = false; face(); });
     };
+    if (files.length) fileButtons(files, function (c) {
+      return kept() ? null : saveMedia(c, media, function () {}).then(function (n) { return refresh(c, media, n); }).then(face);
+    });
+  }
+  function fileButtons(files, savePageToo) {
+    var LOT = 200e6, all = null, line = null, stop = null, sure = false;
+    function has(f) { return !!savedList()[f.url]; }
+    function left() { return files.filter(function (f) { return !has(f); }); }
+    function sum(l) { return l.reduce(function (n, f) { return n + f.size; }, 0); }
+    function mark(b, on) { if (on) b.setAttribute("data-kept", ""); else b.removeAttribute("data-kept"); }
+    function show() {
+      files.forEach(function (f) {
+        var on = has(f); mark(f.button, on); if (f.busy) return;
+        f.button.textContent = on ? "Remove from this device" : "Save" + (f.size ? ", " + amount(f.size) : "");
+        f.button.setAttribute("aria-label", (on ? "Remove from this device: " : "Save for offline: ") + f.title);
+      });
+      if (!all) return;
+      var l = left(), n = sum(l); mark(all, !l.length);
+      all.textContent = stop ? "Stop" : !l.length ? "Remove all files from this device" : (sure ? "Save them anyway" : l.length === files.length ? "Save all " + files.length + " files" : l.length === 1 ? "Save the other file" : "Save the other " + l.length + " files") + (n ? ", " + amount(n) : "");
+    }
+    function take(c, f, report, stop) {
+      return saveMedia(c, [f.url], report, stop).then(function (n) {
+        var l = savedList(); l[f.url] = { title: f.title, bytes: n, more: [], file: true, by: "" };
+        if (!keep("saved", l)) return c["delete"](f.url).then(function () { throw new Error("space"); });
+      });
+    }
+    files.forEach(function (f) {
+      var b = f.button = doc.createElement("button"), s = doc.createElement("span");
+      b.type = "button"; b.className = "file-save"; b.setAttribute("data-file", ""); s.className = "hint"; s.setAttribute("role", "status");
+      f.link.parentNode.insertBefore(s, f.link.nextSibling); f.link.parentNode.insertBefore(b, s); f.link.parentNode.insertBefore(doc.createTextNode(" "), b);
+      b.onclick = function () {
+        f.busy = true; b.disabled = true; s.textContent = "";
+        (has(f) ? store.cache("saved").then(function (c) { return drop(c, f.url); }) : roomFor(f.size).then(function (c) {
+          b.textContent = "Saving…";
+          return take(c, f, function (n) { b.textContent = "Saving… " + (f.size ? Math.min(99, Math.floor(100 * n / f.size)) + "%" : amount(n)); });
+        })).catch(function (e) { s.textContent = reason(e); }).then(function () { f.busy = false; b.disabled = false; show(); });
+      };
+    });
+    if (files.length > 1) {
+      var p = doc.createElement("p"), first = $(".prose");
+      all = doc.createElement("button"); all.type = "button"; all.setAttribute("data-file", ""); line = doc.createElement("span"); line.setAttribute("role", "status");
+      p.className = "file-all"; p.appendChild(all); p.appendChild(doc.createTextNode(" ")); p.appendChild(line); first.insertBefore(p, first.firstChild);
+      all.onclick = function () {
+        if (stop) { stop(); return; }
+        var l = left(), n = sum(l), done = 0, got = 0;
+        if (!l.length) {
+          all.disabled = true;
+          store.cache("saved").then(function (c) { return files.reduce(function (p, f) { return p.then(function () { return drop(c, f.url); }); }, Promise.resolve()); })
+            .then(function () { line.textContent = "Removed."; }, function () { line.textContent = "That did not work. Try again."; }).then(function () { all.disabled = false; show(); });
+          return;
+        }
+        if (n > LOT && !sure) { sure = true; line.textContent = "That is a lot for a phone. The browser may refuse it, or clear it out later."; show(); return; }
+        sure = false;
+        var halted = false, cut = window.AbortController ? new AbortController() : null;
+        stop = function () { halted = true; if (cut) cut.abort(); };
+        line.textContent = "Saving…"; show();
+        roomFor(n).then(function (c) {
+          return Promise.resolve(savePageToo(c)).then(function () {
+            return l.reduce(function (p, f) {
+              return p.then(function () {
+                if (halted) throw new Error("stopped");
+                return take(c, f, function (b) { line.textContent = "Saving file " + (done + 1) + " of " + l.length + (n ? ", " + Math.min(99, Math.floor(100 * (got + b) / n)) + "%" : ""); }, cut);
+              }).then(function () { done++; got += f.size; show(); });
+            }, Promise.resolve());
+          });
+        }).then(function () { line.textContent = "All of it is on this device. Out of range, you will find it in the Library and under Offline."; }, function (e) {
+          line.textContent = (halted ? "Stopped." : reason(e)) + (done ? " Files saved: " + done + " of " + l.length + "." : "");
+        }).then(function () { stop = null; show(); });
+      };
+    }
+    show();
+    // Browsers may clear their storage, so look before saying it is here.
+    files.filter(has).forEach(function (f) {
+      store.match(f.url, { ignoreVary: true }).then(function (x) { if (x) return; var l = savedList(); delete l[f.url]; keep("saved", l); show(); });
+    });
   }
   // With an unaccepted certificate nothing can be kept, so show how to accept it.
   worker.catch(function () { if (!navigator.serviceWorker.controller) each("[data-insecure]", function (e) { e.hidden = false; }); });
@@ -1024,7 +1117,7 @@
     var groupOf = function (u, names, e) {
       if (e && e.group) { var of = { "Board": ["board", 4], "Community pages": ["community", 3], "Places on the map": ["maps", 5] }[e.group] || ["c-" + e.group.replace(/\W/g, ""), 6]; return { id: of[0], name: e.group, rank: of[1] }; }
       var p = u.split("/"), top = "/" + p[1] + "/" + p[2];
-      if (p[1] === "read") return { id: p[2], name: names[top + "/"] || decodeURIComponent(p[2]).replace(/_/g, " "), rank: 1 };
+      if (p[1] === "read" || p[1] === "zim") return { id: p[2], name: names["/read/" + p[2] + "/"] || decodeURIComponent(p[2]).replace(/_/g, " "), rank: 1 };
       if (p[1] === "library") return { id: "library-" + p[2], name: names[u] || "Library", rank: 2 };
       if (p[1] === "community") return { id: "community", name: "Community pages", rank: 3 };
       if (p[1].split("?")[0] === "board") return { id: "board", name: "Board", rank: 4 };
@@ -1037,8 +1130,10 @@
       a.appendChild(el("strong", e.title)); li.appendChild(a);
       if (snippet) li.appendChild(el("p", snippet));
       if (group) info.push(group);
-      if ((e.media || []).length) info.push("with video or sound");
-      if (editing) info.push(size(e.bytes || 0), e.parcel ? "you carry this" : e.by ? "synced" : "saved by you");
+      if ((e.media || []).length && e.plays !== false) info.push("with video or sound");
+      if (e.file) info.push(size(e.bytes || 0));
+      if (editing && !e.file) info.push(size(e.bytes || 0));
+      if (editing) info.push(e.parcel ? "you carry this" : e.by ? "synced" : "saved by you");
       if (info.length) li.appendChild(el("p", info.join(", "), { className: "meta" }));
       if (editing) {
         var b = el("button", "Delete", { type: "button" });
@@ -1067,7 +1162,7 @@
         // What was picked by hand is easily lost among what was synced.
         if (mine.length && mine.length < urls.length) put("you", "Saved by you", mine);
         Object.keys(groups).sort(function (a, b) { return groups[a].rank - groups[b].rank || groups[a].name.localeCompare(groups[b].name); }).forEach(function (g) { put(g, groups[g].name, groups[g].urls); });
-        status("[data-saved-total]", urls.length ? urls.length + (urls.length === 1 ? " page, " : " pages, ") + size(sum) + (when ? ". Last synced " + new Date(when).toLocaleString(LOC) + "." : ".") : "Nothing saved yet. Press “Save for offline” at the bottom of a page, or choose collections to keep below.");
+        status("[data-saved-total]", urls.length ? urls.length + (urls.some(function (u) { return idx[u].file; }) ? (urls.length === 1 ? " file, " : " pages and files, ") : urls.length === 1 ? " page, " : " pages, ") + size(sum) + (when ? ". Last synced " + new Date(when).toLocaleString(LOC) + "." : ".") : "Nothing saved yet. Press “Save for offline” at the bottom of a page, or choose collections to keep below.");
         $("[data-find]").hidden = $("[data-edit]").hidden = !urls.length;
       });
     };
@@ -1087,6 +1182,7 @@
         function next() {
           var u = rest.shift();
           if (!u || mineTurn !== turn) return Promise.resolve();
+          if (idx[u].file) return next(); // only its name can be searched
           return store.match(u, { ignoreVary: true }).then(function (r) { return r ? r.text() : ""; }).then(function (h) {
             if (mineTurn !== turn || !all(h)) return;
             var m = new DOMParser().parseFromString(h.replace(/</g, " <"), "text/html"), body = m.querySelector(".prose") || m.querySelector("main"); if (!body) return;

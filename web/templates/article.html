@@ -7,11 +7,12 @@
 {{if eq .Kind "video"}}<video controls preload="metadata" src="/files/{{$f}}"></video>
 {{else if eq .Kind "audio"}}<audio controls preload="metadata" src="/files/{{$f}}"></audio>
 {{else if eq .Kind "image"}}<img src="/files/{{$f}}" alt="{{.Title}}">{{end}}
-{{if ne .Kind "page"}}<p>{{if eq .Kind "map"}}<a class="button" href="/maps#map={{$f}}">Open the map</a>{{else if ne .Kind "app"}}<a class="button" href="/files/{{$f}}">Open</a>{{end}} <a class="button" href="/files/{{$f}}" download>Download, {{size .Size}}</a></p>{{end}}{{end}}
+{{if ne .Kind "page"}}<p>{{if eq .Kind "map"}}<a class="button" href="/maps#map={{$f}}">Open the map</a>{{else if ne .Kind "app"}}<a class="button" href="/files/{{$f}}" data-media>Open</a>{{end}} <a class="button" href="/files/{{$f}}" download>Download, {{size .Size}}</a></p>{{end}}{{end}}
 {{if $a.App}}<p>This page is a small program from the archive. <a href="/browse/{{$a.Archive.Name}}">Browse a plain list instead</a> or <a href="{{$a.Original}}">open it full size</a>.</p>
 <p class="notice" data-frame-note hidden>This part runs inside the archive, so it only works in range of the outpost.</p>
 <iframe class="original" src="{{$a.Original}}" title="{{$a.Title}}" sandbox="allow-scripts allow-popups allow-forms allow-modals" allow="fullscreen; autoplay" allowfullscreen></iframe>{{else}}<div class="prose">{{$a.HTML}}</div>{{end}}
 <div class="after">
+{{with $a.Doc}}{{if not (or (eq .Kind "page") (eq .Kind "map") (eq .Kind "app"))}}<p><button type="button" data-save hidden>Save for offline</button> <span data-save-status role="status"></span></p>{{end}}{{end}}
 {{if $a.Export}}{{if $a.App}}<p data-no-save>Browsers cannot keep this page for offline use. To keep something from it, <a href="/browse/{{$a.Archive.Name}}">open it from the plain list</a> and save it there.</p>{{else}}<p><button type="button" data-save hidden>Save for offline</button> <span data-save-status role="status"></span></p>{{end}}{{template "downloads" $a.Export}}{{end}}
 {{if $a.Original}}<p><a href="{{$a.Original}}" target="_blank" rel="noopener">Open the original layout</a>{{with $a.Archive}} <a href="/browse/{{.Name}}">Everything in {{.Title}}</a>{{end}}</p>{{end}}
 {{with $a.Page}}{{if $a.Access.May}}<p><a class="button" href="/community/{{$a.Root}}/edit">Edit this page</a></p>{{else}}<p class="hint">Only the person who added this page, their helpers and the operator can change it.{{template "guestlink" $a.Access}}</p>{{end}}{{template "own" $a.Access}}

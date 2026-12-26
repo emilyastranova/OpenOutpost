@@ -22,11 +22,17 @@ func TestShelfOfDocuments(t *testing.T) {
 	x.form("/operator/rescan")
 	page := x.get("/read/shelf/")
 	has(t, page, "Giardia: a &#39;factsheet&#39;", "Parasites &lt;b&gt;in&lt;/b&gt; water", "An agency", "Safe Water School",
-		`href="/read/shelf/C/files/Water%20%281%29.pdf"`, `href="/read/shelf/C/files/b.pdf"`, "About this shelf")
+		`href="/zim/shelf/C/files/Water%20%281%29.pdf" data-size="12"`, `href="/zim/shelf/C/files/b.pdf" data-size="`, "About this shelf")
 	hasNot(t, page, "No result for this", "Loading…", "small program from the archive")
 	if _, got := x.do("GET", "/read/shelf/C/files/Water%20%281%29.pdf", "", ""); got != "%PDF-1.4 one" {
 		t.Errorf("the document gave %.80q", got)
 	}
+	// The documents go along in a download that has room for them.
+	files := unzip(t, x.get("/export?what=zim:shelf/C/Main&format=zip"))
+	if files["Water-shelf/media/1-Water-1.pdf"] != "%PDF-1.4 one" || !strings.Contains(files["Water-shelf/index.html"], `href="media/1-Water-1.pdf"`) {
+		t.Errorf("the .zip has %.600q", files)
+	}
+	has(t, x.get("/export?what=zim:shelf/C/Main&format=html&pictures=1"), "documents left out to keep this file small: 3.")
 	has(t, x.get("/search?q=giardia"), "a &#39;factsheet&#39;", "/zim/shelf/C/files/Water%20%281%29.pdf")
 	has(t, x.get("/search?q=safe+water+school"), `href="/read/shelf/C/Main"`)
 }

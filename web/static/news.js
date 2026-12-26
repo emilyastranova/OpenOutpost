@@ -366,7 +366,7 @@
       if (f.matches(WAITS)) return;
       all("button:not([type=button]),input[type=submit]", f).forEach(function (b) { if (!b.disabled) { b.disabled = true; b.setAttribute("data-away", ""); } });
     });
-    all("[data-save]:not([data-kept])").forEach(function (b) { if (!b.disabled) { b.disabled = true; b.setAttribute("data-away", ""); } });
+    all("[data-save]:not([data-kept]),[data-file]:not([data-kept])").forEach(function (b) { if (!b.disabled) { b.disabled = true; b.setAttribute("data-away", ""); } });
   }
   // An archive is too large to keep, but pages saved from it are shown with it.
   function insideArchives() {
@@ -378,10 +378,10 @@
       all("li.item>a[href^='/library/']").forEach(function (a) { var k = a.getAttribute("href"); if (decodeURIComponent(k) === "/library/" + path) { a.setAttribute("data-was", k); a.href = "/maps#map=" + u; } });
     });
     all("li.item>a[href^='/read/'],li.item>a[data-was]").forEach(function (a) {
-      var k = a.getAttribute("data-was") || a.getAttribute("href"), li = a.parentNode, l = urls.filter(function (u) { return u.indexOf(k) === 0 && u !== k; });
+      var k = a.getAttribute("data-was") || a.getAttribute("href"), li = a.parentNode, l = urls.filter(function (u) { return u.replace(/^\/zim\//, "/read/").indexOf(k) === 0 && u !== k; });
       if (!/^\/read\/[^\/]+\/$/.test(k) || !l.length) return;
       var box = el("div", "", "inside"), ul = el("ul"), more = "/offline#in=" + k.split("/")[2];
-      box.appendChild(el("p", many(l.length, "page", "pages") + " from here on this device:"));
+      box.appendChild(el("p", (l.some(function (u) { return mine[u].file; }) ? many(l.length, "page or file", "pages and files") : many(l.length, "page", "pages")) + " from here on this device:"));
       l.slice(0, 6).forEach(function (u) { var i = el("li"), x = el("a", mine[u].title || mine[u]); x.href = u; i.appendChild(x); ul.appendChild(i); });
       if (l.length > 6) { var i = el("li"), x = el("a", "All " + l.length); x.href = more; i.appendChild(x); ul.appendChild(i); }
       box.appendChild(ul); li.appendChild(box);

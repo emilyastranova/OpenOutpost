@@ -51,7 +51,7 @@ This also reads the articles of archives that have no index. It runs in the back
 - `text`: plain text. The first line states the origin.
 - `html`: one page with no outside files
 
-For ready-made files, `/export?what=WHAT&format=FORMAT` takes a pack ID, `doc:PATH`, `post:ID` or `page:ID`, and `html`, `epub`, `txt` or `zip`. Add `&pictures=1` to include pictures in `html` and `epub`. A `zip` always has everything, including video and sound. Whole archives are at `/archive/NAME.zim`.
+For ready-made files, `/export?what=WHAT&format=FORMAT` takes a pack ID, `doc:PATH`, `post:ID` or `page:ID`, and `html`, `epub`, `txt` or `zip`. Add `&pictures=1` to include pictures in `html` and `epub`. A `zip` always has everything, including files, video and sound. Whole archives are at `/archive/NAME.zim`.
 
 ## Provenance
 

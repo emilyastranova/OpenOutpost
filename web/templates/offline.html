@@ -16,7 +16,7 @@
 <fieldset><legend>Keep these, however old they are</legend>
 <label class="radio"><input type="checkbox" name="official" checked> Pinned or endorsed by the operator</label>
 {{range $d.Categories}}<label class="radio"><input type="checkbox" name="category" value="{{.ID}}"> {{.Name}} posts</label>{{end}}
-<p class="hint">Pages you save one by one with “Save for offline” are always kept too.</p></fieldset>
+<p class="hint">Pages and files you save one by one are always kept too.</p></fieldset>
 <label>Use at most <input type="number" name="limit" min="0" max="100000" inputmode="numeric" placeholder="no limit"> MB <span class="hint">When it is full, the oldest pages go first.</span></label></form>
 <p><button type="button" data-sync>Sync now</button> <span data-sync-status role="status"></span></p>
 </section>
@@ -29,7 +29,7 @@
 <label class="radio wide"><input type="radio" name="format" value="html" checked> <span>Web page (.html)<span class="hint">Opens in any browser</span></span></label>
 <label class="radio wide"><input type="radio" name="format" value="epub"> <span>E-book (.epub)<span class="hint">For e-readers and e-book apps</span></span></label>
 <label class="radio wide"><input type="radio" name="format" value="txt"> <span>Plain text (.txt)<span class="hint">Smallest, and readable nearly everywhere. Some older Kindles accept only this.</span></span></label>
-<label class="radio wide"><input type="radio" name="format" value="zip"> <span>Everything, with video and sound (.zip)<span class="hint">Largest. Unpack it, then open index.html.</span></span></label></fieldset>
+<label class="radio wide"><input type="radio" name="format" value="zip"> <span>Everything, with files, video and sound (.zip)<span class="hint">Largest. Unpack it, then open index.html.</span></span></label></fieldset>
 <label class="radio"><input type="checkbox" name="pictures" value="1"> Include pictures</label>
 <button>Download</button></form>
 <p class="hint">Taking news to another outpost? <a href="/carry">Carry a parcel</a> instead. Single pages have download links at the bottom.</p>
