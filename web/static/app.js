@@ -116,7 +116,6 @@
     });
   }
 
-  var store = window.outpost;
   each("[data-remember]", function (i) {
     var k = "field." + i.getAttribute("data-remember");
     if (!i.value) i.value = load(k, "");
@@ -574,32 +573,42 @@
   // --- Pages that are still working -------------------------------------
   // Only the changing parts are replaced, so nothing being filled in is lost.
   // E-ink screens flash when they change, so there it is left to a link.
-  var live = $("[data-refresh]");
-  if (live && !eink) {
+  var working = $("[data-refresh]");
+  if (working && !eink) (function () {
+    // One turn at a time. A phone can put a page to sleep in the middle of one,
+    // so an answer that takes too long is given up, and coming back to the page
+    // asks right away.
+    var turn = 0, due = 0, resting = false;
+    var later = function (ms) { clearTimeout(due); due = setTimeout(again, ms); };
     var again = function () {
-      fetch(live.getAttribute("data-refresh"), { cache: "no-store" }).then(function (r) { return r.text(); }).then(function (t) {
+      var mine = ++turn;
+      later(12000);
+      fetch(working.getAttribute("data-refresh"), { cache: "no-store" }).then(function (r) { if (!r.ok) throw 0; return r.text(); }).then(function (t) {
+        if (mine !== turn) return;
         var d = new DOMParser().parseFromString(t, "text/html");
         each("[data-live]", function (e) {
           var n = d.querySelector('[data-live="' + e.getAttribute("data-live") + '"]');
           if (n && n.innerHTML !== e.innerHTML && !e.contains(doc.activeElement)) e.innerHTML = n.innerHTML;
         });
-        if (d.querySelector("[data-refresh]")) setTimeout(again, 3000);
-      }).catch(function () { setTimeout(again, 15000); });
+        resting = !d.querySelector("[data-refresh]");
+        if (resting) clearTimeout(due); else later(2000);
+      }).catch(function () { if (mine === turn) later(5000); });
     };
-    setTimeout(again, 2000);
-  }
+    later(1000);
+    doc.addEventListener("visibilitychange", function () { if (!doc.hidden && !resting) again(); });
+  })();
 
   var totals = $("[data-totals]");
   if (totals) {
     $("[data-estimate]").hidden = true;
-    var count = function () {
+    var add = function () {
       var n = 0, x = 0, free = totals.getAttribute("data-free");
       each("[data-totals] [name=item]:checked", function (i) { n += Number(i.getAttribute("data-bytes")); x += Number(i.getAttribute("data-index")); });
       var show = function (b) { return b < 1e9 ? Math.round(b / 1e6) + " MB" : (b / 1e9).toFixed(1) + " GB"; };
       status("[data-total]", show(n)); status("[data-index-total]", show(x));
       $("[data-tight]").hidden = !free || n + (totals.elements.index.checked ? x : 0) <= Number(free);
     };
-    totals.addEventListener("change", count); count();
+    totals.addEventListener("change", add); add();
   }
 
   // --- Am I looking at a saved copy? -----------------------------------

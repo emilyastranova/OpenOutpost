@@ -88,7 +88,7 @@ func (s *Server) contentData(r *http.Request) map[string]any {
 		"LibraryDir": s.opt.LibraryDir, "Docs": len(s.lib.Docs()), "Tight": known && total+s.down.Pending() > free}
 	busy := false
 	for _, j := range s.down.Jobs() {
-		busy = busy || j.Active()
+		busy = busy || j.Active() || j.State == content.Waiting // it starts any moment
 	}
 	for _, a := range d["Archives"].([]archiveRow) {
 		busy = busy || a.Job != nil && a.Job.State != "failed"
