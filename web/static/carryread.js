@@ -22,7 +22,7 @@
       var waits = x[0].notes.filter(Carry.shareable).length, total = x[0].count + waits;
       $("[data-carry-count]").textContent = "You carry " + many(x[0].count, "thing", "things") + " from outposts" + (waits ? ", and " + many(waits, "thing that is", "things that are") + " waiting to be sent" : "") + ". " + (x[1].length ? (x[1].length === total ? "All" : x[1].length) + " can also go by sound or another link." : "None of it can go by sound or another link, because that is only for short news from the last two weeks.");
       $("[data-carry-have]").hidden = $("[data-carry-pass]").hidden = !total && !x[0].notes.length;
-      $("[data-carry-waits]").hidden = !waits;
+      $("[data-carry-waits]").hidden = !waits; leaf.hidden = !x[0].count; $("[data-leaf-none]").hidden = !!x[0].count;
       var from = $("[data-carry-from]"), keys = {}; from.textContent = "";
       things.forEach(function (t) { [t].concat(t.replies).forEach(function (y) { if (!y.note) keys[y.from.key] = (keys[y.from.key] || 0) + 1; }); });
       var u = el("ul", "", "list");
@@ -85,6 +85,19 @@
       var saved = Carry.offer(p, "carried", $("[data-carry-out]"));
       told.textContent = "Packed " + many(p.count + p.notes, "thing", "things") + (p.pictures ? " and " + many(p.pictures, "picture", "pictures") : "") + ", " + amount(p.blob.size) + "." + (saved ? " The file is in your downloads." : "");
     }).catch(function (e) { told.textContent = "The parcel could not be made: " + (e && e.message || "unknown problem") + "."; }).then(function () { pack.disabled = false; });
+  };
+
+  // --- A page for people without the app ---------------------------------------------
+  var leaf = $("[data-leaf]"), leafSaid = $("[data-leaf-said]"), leafBox = $("[data-leaf-out]");
+  // An ordinary button, because those that send forms are off out of range.
+  leaf.onsubmit = function (e) { e.preventDefault(); };
+  leaf.querySelector("button").onclick = function () {
+    var b = this, app = window.outpost;
+    b.disabled = true; leafBox.textContent = ""; leafSaid.textContent = "Making the page.";
+    Leaf.make({ days: Number(leaf.days.value), pictures: leaf.pictures.checked, trusted: leaf.getAttribute("data-trusted").split(" ").concat(app && app.load ? app.load("trusted", []) : []), hide: (doc.body.getAttribute("data-hide") || "").split(".").filter(Boolean) }).then(function (p) {
+      var saved = Carry.offer(p, "news", leafBox);
+      leafSaid.textContent = "The page has " + many(p.count, "thing", "things") + (p.pictures ? " and " + many(p.pictures, "picture", "pictures") : "") + ", " + amount(p.blob.size) + "." + (saved ? " The file is in your downloads." : "");
+    }).catch(function (e) { leafSaid.textContent = "The page could not be made: " + (e && e.message || "unknown problem") + "."; }).then(function () { b.disabled = false; });
   };
 
   // --- Loading ---------------------------------------------------------------------

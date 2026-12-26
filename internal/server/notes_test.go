@@ -102,3 +102,10 @@ func TestNoteByLink(t *testing.T) {
 		t.Error("it would be asked for again")
 	}
 }
+
+// The page for runners knows which outposts the operator trusts, so that a page
+// made on the way can say so.
+func TestReadKnowsTrusted(t *testing.T) {
+	a := start(t).named("Cedar")
+	has(t, a.get("/carry/read"), `data-trusted="`+a.s.ownCode()+`"`, "/static/leaf.js?v=")
+}

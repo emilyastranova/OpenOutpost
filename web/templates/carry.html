@@ -5,6 +5,7 @@
 <li class="item"><a href="#pick-up"><strong>As a file</strong></a><p>Everything, with pictures and files if you like. Works at every outpost, with a phone, a laptop or a USB stick.</p></li>
 {{range $d.Ways}}<li class="item"><a href="{{.URL}}"><strong>{{.Name}}</strong></a>{{if .Linked}} {{if .Ready}}<span class="tag signed">Ready at {{$.Site}}</span>{{else}}<span class="tag">Not set up at {{$.Site}}</span>{{end}}{{end}}<p>{{.About}}</p>{{if and .Linked (not .Ready) $.Operator}}<p><a href="/operator/links">Set it up under Links</a></p>{{end}}</li>
 {{end}}</ul><p><a class="button" href="/carry/read">Read what you carry</a></p></section>
+<section id="deliver"><h2>Bring news to people</h2><p>Not everyone can come to an outpost. Load the news from {{.Site}} into the app here, then give it to as many people as you like. Those without the app can get it as a page that opens on any phone or computer.</p><p><a class="button" href="/carry/read">Load the news and pass it on</a></p></section>
 <section id="pick-up"><h2>Pick up a file</h2><p>The file is called a parcel. Download it here, then upload it at the next outpost.</p>
 <form action="/carry/parcel" class="form">
 <label>Where are you taking it?<select name="for"><option value="">Any outpost</option>{{range $d.Outposts}}{{if .Key}}<option value="{{.Key}}">{{.Name}}{{if ne .Trust "trusted"}} (not confirmed){{end}}</option>{{end}}{{end}}</select></label>

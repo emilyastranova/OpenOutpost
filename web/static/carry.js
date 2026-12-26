@@ -509,14 +509,14 @@
       });
     });
   }
-  // offer shows how to hand a parcel over: straight to another app or device
+  // offer shows how to hand a parcel, or a web page, over: straight to another app or device
   // where the browser can do that, or as a download.
   function offer(p, name, box) {
-    var made, d = new Date(), date = d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2), full = name + "-" + date + ".parcel", b, a, u = URL.createObjectURL(p.blob);
+    var made, d = new Date(), date = d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2), web = p.blob.type === "text/html", full = name + "-" + date + (web ? ".html" : ".parcel"), b, a, u = URL.createObjectURL(p.blob);
     function can(n, t) { try { made = new File([p.blob], n, { type: t }); return navigator.canShare({ files: [made] }); } catch (e) { return false; } }
     box.textContent = "";
     // Android only lets browsers share files that it knows, such as text.
-    if (navigator.share && navigator.canShare && (can(full, "application/x-openoutpost-parcel") || can(full + ".txt", "text/plain"))) {
+    if (navigator.share && navigator.canShare && (web ? can(full, "text/html") : can(full, "application/x-openoutpost-parcel") || can(full + ".txt", "text/plain"))) {
       b = document.createElement("button"); b.type = "button"; b.className = "main"; b.textContent = "Send it to someone";
       b.onclick = function () { navigator.share({ files: [made] }).catch(function (e) { if (e && e.name !== "AbortError") a.click(); }); };
       box.appendChild(b); box.appendChild(document.createTextNode(" "));

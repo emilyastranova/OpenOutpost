@@ -385,7 +385,13 @@ func (s *Server) bulletinSave(w http.ResponseWriter, r *http.Request) {
 
 // carryRead is a page that works by itself, on the device of a runner.
 func (s *Server) carryRead(w http.ResponseWriter, r *http.Request) {
-	s.render(w, r, 200, "carryread", "Read what you carry", "carry", nil)
+	trusted := []string{s.ownCode()}
+	for _, n := range s.net.list() {
+		if n.Trust == "trusted" && n.Key != "" {
+			trusted = append(trusted, n.Code)
+		}
+	}
+	s.render(w, r, 200, "carryread", "Read what you carry", "carry", map[string]any{"Trusted": strings.Join(trusted, " ")})
 }
 
 // writePage lists what this device keeps until it is in range.

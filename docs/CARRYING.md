@@ -20,6 +20,21 @@ The **Carry updates** page lists the ways to carry news. A file works at every o
 
 A phone keeps the app of each outpost apart, so the app of the next outpost cannot see what you loaded into this one. Hand over a file there, or use the app of your own outpost to send recent news by sound.
 
+### Bringing news to people
+
+A runner can also go from door to door, for those who cannot come to an outpost.
+
+1. **Load the news.** At the outpost, open **Read what you carry** in the app and press **Load the news from** that outpost. From then on it is on your phone, and the rest works with no outpost near.
+2. **Give it to people with the app.** Press **Make a parcel file** once, and send the same file to everyone with AirDrop, LocalSend, Quick Share or Bluetooth. They load it under **Load a parcel into the app**. What they have already does not appear twice. Recent news can also be [played to a whole room](SOUND.md#one-way).
+3. **Give it to people without the app.** Press **Make a page anyone can open**. This makes one web page with bulletins, posts and their replies, events, listings, pages and places. It opens on any phone or computer, needs nothing installed and no connection, and can be printed for a notice board. Choose how far back it goes, and whether it has pictures.
+4. **Take their posts along.** People with the app can give you [what they wrote](#without-going-to-an-outpost). When you bring the next news, their app tells them what has arrived, and shows the replies.
+
+Good to know:
+
+- The page is a copy without signatures, so nothing proves that it is unchanged. It says so at the end. A parcel can be checked.
+- Pictures in the page are made smaller. Things that are waiting to be sent, and files from the library, are not in it. For files, pass on the parcel you downloaded from the outpost.
+- Everyone gets the same news. It is all public, so there is nothing in it for one person only.
+
 ### Without going to an outpost
 
 **Write out of range.** Posts, replies, pages, collections and places can all be written in the app when no outpost is near. They are kept on the device, open like other pages, and are sent the next time the app is open in range. What you are still typing is kept too, if you close the page. **Waiting to be sent**, on the Offline page, lists everything, so you can read it, change it, delete it or keep it as a draft.

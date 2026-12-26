@@ -27,6 +27,10 @@ The app keeps working away from an outpost, and phones can pass things on to eac
 
 Write posts, replies and pages wherever you are. They wait on your phone and are sent once the app is open in range. If somebody else gets to an outpost first, give them a file with everything that waits. An outpost cannot check who wrote what somebody else brings, so it posts it as a guest's, under the name that was given.
 
+### News can go from door to door
+
+It works the other way round too. A runner loads the news at an outpost and gives it to as many people as they like. Those with the app get a file for it. Everyone else gets a web page that opens on any phone or computer with nothing to install, and can be printed for a notice board. See [Bringing news to people](docs/CARRYING.md#bringing-news-to-people).
+
 ### A wiki can grow from phone to phone
 
 ![Anna starts a collection of recipes, Bo and Mia each add a page and pass the file on, and Anna gets it back with all three pages](docs/images/collection.svg)
