@@ -3,7 +3,9 @@ package server
 import (
 	"encoding/json"
 	"errors"
+	"hash/crc32"
 	"net/http"
+	manual "openoutpost"
 	"strconv"
 	"strings"
 	"time"
@@ -367,6 +369,12 @@ func (s *Server) packs(h hiding, l *tongue) []pack {
 		b.add(0, packPage{URL: "/bulletins", Keep: true})
 		out = append([]pack{b}, out...)
 	}
+	bas := pack{ID: "basics", Title: "Basic skills"}
+	for _, g := range basics {
+		b, _ := manual.Docs.ReadFile(g.File)
+		bas.add(int64(len(b)), packPage{URL: "/docs/" + g.ID, Version: strconv.FormatUint(uint64(crc32.ChecksumIEEE(b)), 36), Keep: true})
+	}
+	out = append(out, bas)
 	for _, sh := range s.shelves() {
 		p := pack{ID: "shelf:" + sh.Name, Title: sh.Name}
 		for _, d := range sh.Docs {

@@ -28,6 +28,18 @@ import (
 
 type guide struct{ ID, File, Title, About string }
 
+// basics are short lessons for beginners, so that an outpost is of use before
+// anything was downloaded. They are part of the library.
+var basics = []guide{
+	{"WATER", "docs/basics/WATER.md", "Safe water", "Finding, cleaning and storing it"},
+	{"ELECTRICITY", "docs/basics/ELECTRICITY.md", "Electricity basics", "Batteries, solar panels, wires and fuses, and staying safe"},
+	{"RADIO", "docs/basics/RADIO.md", "Using a two-way radio", "Handhelds, CB and ham radio: a first call, bands, antennas and Morse code"},
+	{"FISHING", "docs/basics/FISHING.md", "Catching and keeping fish", "Lines, bait, traps, cleaning and preserving"},
+	{"HUNTING", "docs/basics/HUNTING.md", "Hunting basics", "Safety, finding animals, and turning them into safe meat"},
+}
+
+func allGuides() []guide { return append(slices.Clone(guides), basics...) }
+
 var guides = []guide{
 	{"README", "README.md", "Overview", "What OpenOutpost does, and how to run and fill one"},
 	{"MAINTAINING", "docs/MAINTAINING.md", "Looking after an outpost", "Starting with the computer, backups, moving, updates, and what to do when it breaks"},
@@ -45,10 +57,27 @@ var guides = []guide{
 	{"LICENSE", "LICENSE", "License", "MIT"},
 }
 
+func (g guide) basic() bool { return strings.HasPrefix(g.File, "docs/basics/") }
+
+// findBasics looks for words in the lessons for beginners.
+func findBasics(q string, limit int) []hit {
+	var out []hit
+	words := strings.Fields(strings.ToLower(q))
+	for _, g := range basics {
+		text := clean.HTML(g.page(func(*guide, string) string { return "" }), nil).Text
+		if len(out) < limit && library.Score(strings.ToLower(g.Title+"\n"+g.About+"\n"+text), len(g.Title), words) > 0 {
+			out = append(out, hit{Title: g.Title, URL: "/docs/" + g.ID, Snippet: library.Snippet(text, q), In: "Basic skills", Prov: basicsFrom})
+		}
+	}
+	return out
+}
+
+var basicsFrom = library.Provenance{Kind: library.Source, Origin: "OpenOutpost", License: "MIT"}
+
 func guideFor(file string) *guide {
-	for i := range guides {
-		if guides[i].File == file {
-			return &guides[i]
+	for _, g := range allGuides() {
+		if g.File == file {
+			return &g
 		}
 	}
 	return nil
@@ -91,9 +120,13 @@ func dropFirst(h string) string {
 }
 
 func (s *Server) guidePage(w http.ResponseWriter, r *http.Request) {
-	for _, g := range guides {
+	for _, g := range allGuides() {
 		if g.ID == r.PathValue("name") {
-			s.render(w, r, 200, "guide", g.Title, "", map[string]any{"Guide": g, "Guides": guides, "HTML": template.HTML(g.page(func(o *guide, picture string) string {
+			others, nav := guides, ""
+			if g.basic() {
+				others, nav = basics, "library"
+			}
+			s.render(w, r, 200, "guide", g.Title, nav, map[string]any{"Guide": g, "Basic": g.basic(), "Guides": others, "HTML": template.HTML(g.page(func(o *guide, picture string) string {
 				if o != nil {
 					return "/docs/" + o.ID
 				}
@@ -315,7 +348,7 @@ func (s *Server) devKit(w http.ResponseWriter, r *http.Request, name, system, ar
 		text("setup.sh", devSetupUnix(golang.Name, source.Name, sums))
 		text("shell.sh", devShellUnix)
 	}
-	for _, g := range guides {
+	for _, g := range allGuides() {
 		list = append(list, entry{name: "guides/" + g.ID + ".html", text: []byte(g.file())})
 	}
 	pics, _ := fs.ReadDir(manual.Docs, "docs/images")
@@ -376,7 +409,7 @@ func (s *Server) devKit(w http.ResponseWriter, r *http.Request, name, system, ar
 // file is a guide as a page that opens without an outpost.
 func (g guide) file() string {
 	var nav strings.Builder
-	for _, o := range guides {
+	for _, o := range allGuides() {
 		fmt.Fprintf(&nav, `<a href="%s.html">%s</a> `, o.ID, clean.Escape(o.Title))
 	}
 	return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>` + clean.Escape(g.Title) + `</title>

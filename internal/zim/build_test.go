@@ -315,4 +315,19 @@ func TestFixture(t *testing.T) {
 	if err := os.WriteFile("../server/testdata/wiki.zim", b, 0o644); err != nil {
 		t.Fatal(err)
 	}
+	// A shelf of PDFs, whose list only a script would show.
+	b, err = os.ReadFile(build(t, 5, false, true, []src{
+		{ns: 'C', url: "Main", title: "Water shelf", mime: "text/html", data: `<html><head><title>Water shelf</title><script src="nautilus.js"></script></head><body><div>Loading…</div><ul id="doc-list" class="x"></ul><div><p>No result for this search request.</p></div><p>About this shelf</p></body></html>`},
+		{ns: 'C', url: "database.js", mime: "text/plain", data: "var DATABASE = [\n{'_id': '00000', 'ti': 'Giardia: a \\'factsheet\\'', 'dsc': 'Parasites <b>in</b> water', 'aut': 'An agency', 'fp': ['Water (1).pdf']},\n{\"_id\": \"00001\", \"ti\": \"Safe Water School\", \"dsc\": null, \"aut\": \"Various\", \"fp\": [\"a.pdf\", \"b.pdf\"]},\n];"},
+		{ns: 'C', url: "files/Water (1).pdf", mime: "text/plain", data: "%PDF-1.4 one"},
+		{ns: 'C', url: "files/a.pdf", mime: "text/plain", data: "%PDF-1.4 a"},
+		{ns: 'C', url: "files/b.pdf", mime: "text/plain", data: "%PDF-1.4 b"},
+		{ns: 'M', url: "Title", mime: "text/plain", data: "Water shelf"},
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile("../server/testdata/shelf.zim", b, 0o644); err != nil {
+		t.Fatal(err)
+	}
 }

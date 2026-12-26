@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"path"
+	"slices"
 	"strings"
 	"time"
 )
@@ -59,9 +60,22 @@ var Essentials = []Group{
 		{"zimgit-water_en", "", "Water Treatment Library", "Finding, cleaning and storing water", "", 21 * mb, 50},
 		{"zimgit-food-preparation_en", "", "Food for Preppers", "Preserving, storing and cooking food", "", 98 * mb, 100},
 		{"zimgit-post-disaster_en", "", "Post Disaster Resource Library", "Rebuilding shelter, power, water and sanitation", "", 645 * mb, 500},
+		{"usda-2015_en", "", "Guide to Home Canning", "Canning food without poisoning anyone, from the US Department of Agriculture", "", 20 * mb, 10},
 		{"foss.cooking_en_all", "", "FOSS Cooking", "Simple recipes", "", 30 * mb, 300},
 		{"gardening.stackexchange.com_en_all", "", "Gardening Q&A", "Growing food, soil and pests", "", 933 * mb, 60000},
+		{"gardenology.org_en_all", "full", "Gardenology", "An encyclopedia of plants and how to grow them", "", 113 * mb, 44000},
+		{"wikivet.net_en_all", "maxi", "WikiVet", "Illnesses of farm animals and pets", full, 57 * mb, 9500},
+		{"gutenberg_en_lcc-s", "", "Old books on farming, hunting and fishing", "Farming, animals, forestry, trapping and angling, from Project Gutenberg. Over 100 years old in part, so check health advice elsewhere", "", 3422 * mb, 1300},
 		{"outdoors.stackexchange.com_en_all", "", "The Great Outdoors Q&A", "Camping, navigation and survival", "", 142 * mb, 25000},
+	}},
+	{"Starting over", []Item{
+		{"cd3wdproject.org_en_all", "", "CD3WD", "Over 900 practical handbooks: farming, fish, food storage, water, building, wiring, metal and wood work, and health", "", 572 * mb, 12800},
+		{"wikibooks_en_all", "maxi", "Wikibooks", "Textbooks and manuals: electronics, first aid, outdoor survival, fishing, school subjects and more", full, 4740 * mb, 131000},
+		{"wikibooks_en_all", "nopic", "Wikibooks", "Textbooks and manuals. Without the diagrams, the electronics chapters are hard to follow", words, 3545 * mb, 131000},
+		{"wikiciv_en_all", "maxi", "WikiCiv", "How to make things from scratch, each step building on the last", full, 5 * mb, 440},
+		{"solar.lowtechmagazine.com_mul_all", "", "Low-tech Magazine", "Older ways of heating, building, storing and moving things that still work", "", 701 * mb, 1500},
+		{"gutenberg_en_lcc-t", "", "Old books on trades and engineering", "Building, machines, crafts and housekeeping, from Project Gutenberg. Many are over 100 years old", "", 9566 * mb, 2600},
+		{"survivorlibrary.com_en_all", "", "Survivor Library", "Thousands of scanned books on trades from before electricity. Needs a drive larger than 256 GB", "", 220348 * mb, 11800},
 	}},
 	{"Repair, power and radio", []Item{
 		{"ifixit_en_all", "", "iFixit", "Step-by-step repair guides with photos", "", 4261 * mb, 60000},
@@ -69,7 +83,9 @@ var Essentials = []Group{
 		{"mechanics.stackexchange.com_en_all", "", "Motor Vehicle Q&A", "Keeping vehicles running", "", 342 * mb, 90000},
 		{"appropedia_en_all", "maxi", "Appropedia", "Low-cost technology you can build yourself", full, 582 * mb, 20000},
 		{"energypedia_en_all", "maxi", "energypedia", "Small-scale solar, wind, water and biogas power", full, 800 * mb, 10000},
-		{"ham.stackexchange.com_en_all", "", "Amateur Radio Q&A", "Antennas, bands and long-distance radio", "", 77 * mb, 15000},
+		{"ham.stackexchange.com_en_all", "", "Amateur Radio Q&A", "Antennas, bands and faults, for people who know the basics. Beginners can start with the outpost's own lesson on radio", "", 77 * mb, 15000},
+		{"rabbitwaves.ca_en_all", "", "Rabbit Waves", "Morse code, signal flags, ground to air signals and first aid as comics", "", 81 * mb, 20},
+		{"electronics.stackexchange.com_en_all", "", "Electronics Q&A", "Circuits, parts and faults, for people who know the basics", "", 4261 * mb, 326000},
 		{"zimgit-knots_en", "", "A Library of Knots", "Knots and rope work", "", 28 * mb, 50},
 	}},
 	{"General knowledge", []Item{
@@ -82,7 +98,6 @@ var Essentials = []Group{
 		{"wikipedia_en_all", "maxi", "All of Wikipedia", "Every article in English", full, 127418 * mb, 7100000},
 		{"wikivoyage_en_all", "maxi", "Wikivoyage", "Places, maps and travel", full, 1081 * mb, 35000},
 		{"wiktionary_en-simple_all", "nopic", "Simple English dictionary", "Word meanings", words, 31 * mb, 60000},
-		{"wikibooks_en_all", "nopic", "Wikibooks", "Textbooks and manuals", words, 3545 * mb, 90000},
 		{"phet_en_all", "", "PhET", "Interactive science lessons", "", 115 * mb, 200},
 	}},
 	{"Lessons and talks on video", []Item{
@@ -100,16 +115,22 @@ type Preset struct {
 	Items          []string
 }
 
-var basics = []string{"zimgit-medicine_en", "irp.fas.org_en_military-medicine", "zimgit-water_en", "zimgit-food-preparation_en", "foss.cooking_en_all", "ham.stackexchange.com_en_all", "zimgit-knots_en", "wiktionary_en-simple_all:nopic"}
+// Each set has everything in the ones before it, apart from smaller editions
+// of the same archive.
+var (
+	basics = []string{"zimgit-medicine_en", "irp.fas.org_en_military-medicine", "zimgit-water_en", "zimgit-food-preparation_en", "usda-2015_en", "cd3wdproject.org_en_all", "wikiciv_en_all:maxi", "wikivet.net_en_all:maxi", "rabbitwaves.ca_en_all", "ham.stackexchange.com_en_all", "zimgit-knots_en", "wiktionary_en-simple_all:nopic"}
+	solid  = with(basics, "wikipedia_en_medicine:maxi", "zimgit-post-disaster_en", "outdoors.stackexchange.com_en_all", "appropedia_en_all:maxi", "mechanics.stackexchange.com_en_all", "gardenology.org_en_all:full", "foss.cooking_en_all", "wikibooks_en_all:maxi")
+	town   = with(solid, "gutenberg_en_lcc-s", "gutenberg_en_lcc-t", "solar.lowtechmagazine.com_mul_all", "ifixit_en_all", "diy.stackexchange.com_en_all", "electronics.stackexchange.com_en_all", "gardening.stackexchange.com_en_all", "energypedia_en_all:maxi", "medlineplus.gov_en_all", "wikivoyage_en_all:maxi", "phet_en_all")
+)
 
-func with(more ...string) []string { return append(append([]string{}, basics...), more...) }
+func with(set []string, more ...string) []string { return append(slices.Clone(set), more...) }
 
 var Presets = []Preset{
-	{"small", "Bare essentials", "Fits a 2 GB card or an old phone", with("wikipedia_en_medicine:mini", "wikipedia_en_top:mini")},
-	{"medium", "Solid start", "Fits a 16 GB card", with("wikipedia_en_medicine:maxi", "zimgit-post-disaster_en", "outdoors.stackexchange.com_en_all", "appropedia_en_all:maxi", "mechanics.stackexchange.com_en_all", "wikipedia_en-simple_all:maxi")},
-	{"large", "Town library", "Fits a 128 GB drive", with("wikipedia_en_medicine:maxi", "zimgit-post-disaster_en", "outdoors.stackexchange.com_en_all", "appropedia_en_all:maxi", "mechanics.stackexchange.com_en_all", "ifixit_en_all", "diy.stackexchange.com_en_all", "gardening.stackexchange.com_en_all", "energypedia_en_all:maxi", "medlineplus.gov_en_all", "wikivoyage_en_all:maxi", "wikibooks_en_all:nopic", "phet_en_all", "wikipedia_en_all:nopic")},
-	{"school", "Town library and school", "With Khan Academy on video. Needs a 512 GB drive", with("wikipedia_en_medicine:maxi", "zimgit-post-disaster_en", "outdoors.stackexchange.com_en_all", "appropedia_en_all:maxi", "mechanics.stackexchange.com_en_all", "ifixit_en_all", "diy.stackexchange.com_en_all", "gardening.stackexchange.com_en_all", "energypedia_en_all:maxi", "medlineplus.gov_en_all", "wikivoyage_en_all:maxi", "wikibooks_en_all:nopic", "phet_en_all", "wikipedia_en_all:nopic", "khanacademy_en_all")},
-	{"huge", "Everything but the videos", "Needs a 256 GB drive", with("wikipedia_en_medicine:maxi", "mdwiki_en_all:maxi", "zimgit-post-disaster_en", "outdoors.stackexchange.com_en_all", "appropedia_en_all:maxi", "mechanics.stackexchange.com_en_all", "ifixit_en_all", "diy.stackexchange.com_en_all", "gardening.stackexchange.com_en_all", "energypedia_en_all:maxi", "medlineplus.gov_en_all", "wikivoyage_en_all:maxi", "wikibooks_en_all:nopic", "phet_en_all", "wikipedia_en-simple_all:maxi", "wikipedia_en_all:maxi")},
+	{"small", "Bare essentials", "Fits a 2 GB card or an old phone", with(basics, "wikipedia_en_medicine:mini", "wikipedia_en_top:mini")},
+	{"medium", "Solid start", "Fits a 16 GB card", with(solid, "wikipedia_en-simple_all:nopic")},
+	{"large", "Town library", "Fits a 128 GB drive", with(town, "wikipedia_en_all:nopic")},
+	{"school", "Town library and school", "With Khan Academy on video. Needs a 512 GB drive", with(town, "wikipedia_en_all:nopic", "khanacademy_en_all")},
+	{"huge", "Everything but the videos", "Needs a 256 GB drive", with(town, "mdwiki_en_all:maxi", "wikipedia_en-simple_all:maxi", "wikipedia_en_all:maxi")},
 }
 
 // Find returns a listed item by ID.

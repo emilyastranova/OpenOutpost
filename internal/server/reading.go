@@ -56,7 +56,7 @@ func (s *Server) home(w http.ResponseWriter, r *http.Request) {
 	s.render(w, r, 200, "home", "", "home", map[string]any{
 		"Contacts":  contacts[:min(len(contacts), 4)],
 		"Bulletins": official[:min(len(official), 4)],
-		"Pinned":    pinned, "Recent": recent, "Shelves": s.shelves(),
+		"Pinned":    pinned, "Recent": recent, "Basics": basics, "Shelves": s.shelves(),
 		"Archives": s.lib.Archives(), "Community": loose, "Collections": cols, "Soon": s.soon(6, h, tongueOf(r)),
 	})
 }
@@ -64,7 +64,7 @@ func (s *Server) home(w http.ResponseWriter, r *http.Request) {
 func (s *Server) libraryIndex(w http.ResponseWriter, r *http.Request) {
 	loose, cols := grouped(s.hides(r).posts(s.communityPages()))
 	s.render(w, r, 200, "library", "Library", "library", map[string]any{
-		"Shelves": s.shelves(), "Archives": s.lib.Archives(), "Community": loose, "Collections": cols,
+		"Basics": basics, "Shelves": s.shelves(), "Archives": s.lib.Archives(), "Community": loose, "Collections": cols,
 	})
 }
 
@@ -299,7 +299,7 @@ func loadArticle(z library.Archive, e zim.Entry) (clean.Result, error) {
 		return clean.Result{}, err
 	}
 	base := &url.URL{Path: "/" + string(e.NS) + "/" + e.URL}
-	c := clean.HTML(string(b), func(tag, link string) string {
+	c := clean.HTML(withDocuments(z, string(b)), func(tag, link string) string {
 		u, err := url.Parse(link)
 		if err != nil {
 			return ""
@@ -452,7 +452,9 @@ func (s *Server) find(q string, limit int, h hiding) []hit {
 		}
 		hits = append(hits, x)
 	}
+	hits = append(hits, findBasics(q, limit)...)
 	for _, z := range s.lib.Archives() {
+		hits = append(hits, findDocuments(z, q, min(limit, 15))...)
 		hits = append(hits, s.inArchive(z, q, min(limit, 15), until)...)
 	}
 	words := strings.Fields(strings.ToLower(q))

@@ -101,15 +101,17 @@ To look around with something in it, run `./openoutpost demo` before starting. I
 
 ## Fill the library
 
+Every outpost starts with five short lessons for beginners: [safe water](docs/basics/WATER.md), [electricity](docs/basics/ELECTRICITY.md), [two-way radio](docs/basics/RADIO.md), [fishing](docs/basics/FISHING.md) and [hunting](docs/basics/HUNTING.md). For more, download archives while you have Internet.
+
 Sign in as operator and open **Library content**. Pick a set that fits your drive, or tick items one by one. Downloads can be paused, continue after a restart, and are checked against the publisher's checksums.
 
 | Set | Download | Fits |
 | --- | --- | --- |
-| Bare essentials | 0.9 GB | A 2 GB card or an old phone |
-| Solid start | 7 GB | A 16 GB card |
-| Town library, with all of Wikipedia's text | 72 GB | A 128 GB drive |
-| Everything but the videos, with Wikipedia's pictures | 152 GB | A 256 GB drive |
-| Town library and Khan Academy on video | 252 GB | A 512 GB drive |
+| Bare essentials | 1.6 GB | A 2 GB card or an old phone |
+| Solid start | 11 GB | A 16 GB card |
+| Town library, with all of Wikipedia's text | 91 GB | A 128 GB drive |
+| Everything but the videos, with Wikipedia's pictures | 172 GB | A 256 GB drive |
+| Town library and Khan Academy on video | 272 GB | A 512 GB drive |
 
 On a machine without a screen, `openoutpost get` lists the same choices and `openoutpost get small` downloads a set. You can also copy files into the library folder yourself.
 

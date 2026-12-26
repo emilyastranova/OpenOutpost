@@ -11,11 +11,12 @@
 <div data-fresh="pinned">{{if $d.Pinned}}<section class="pinned"><h2>Pinned by the operator</h2><ul class="list">{{range $d.Pinned}}{{template "row" .}}{{end}}</ul></section>{{end}}</div>
 <div class="cols">
 <section><h2>Library</h2>
+<ul class="list"><li class="item"><a href="/library#basics"><strong>Basic skills</strong></a><p class="meta">{{range $i, $g := $d.Basics}}{{if $i}}, {{end}}{{t $g.Title}}{{end}}</p></li></ul>
 {{if $d.Archives}}{{template "archives" $d.Archives}}{{end}}
 {{if $d.Shelves}}<ul class="list">{{range $d.Shelves}}<li class="item"><a href="/library#{{.Name}}"><strong>{{.Name}}</strong></a><p class="meta">{{count (len .Docs) "item" "items"}}</p></li>{{end}}</ul>{{end}}
 {{if $d.Collections}}<ul class="list">{{range $d.Collections}}<li class="item"><a href="{{.URL}}"><strong>{{.Title}}</strong></a><p class="meta">{{count (len .Pages) "page" "pages"}} {{template "tag" .Prov}}</p></li>{{end}}</ul>{{end}}
 {{if $d.Community}}<ul class="list"><li class="item"><a href="/library#community"><strong>Community pages</strong></a><p class="meta">{{count (len $d.Community) "page" "pages"}} <span class="tag community">Community</span></p></li></ul>{{end}}
-{{if not (or $d.Archives $d.Shelves $d.Community $d.Collections)}}<p>The library is empty. An operator can add files to the library folder, and anyone can <a href="/community/new">write a page</a>.</p>{{end}}
+{{if not (or $d.Archives $d.Shelves $d.Community $d.Collections)}}<p>There is nothing else here yet. An operator can add files to the library folder, and anyone can <a href="/community/new">write a page</a>.</p>{{end}}
 </section>
 <section><h2>Board</h2>
 <div data-fresh="recent">{{if $d.Recent}}<ul class="list">{{range $d.Recent}}{{template "row" .}}{{end}}</ul>{{else}}<p>No posts yet.</p>{{end}}</div>
