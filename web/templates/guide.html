@@ -1,4 +1,4 @@
-{{define "content"}}{{$d := .Data}}<article class="wrap read"><p class="crumb"><a href="/kit">Dev kit and guides</a></p>
+{{define "content"}}{{$d := .Data}}<article class="wrap read{{if eq $d.Guide.ID "FIELD-TEST"}} fieldtest{{end}}"><p class="crumb"><a href="/kit">Dev kit and guides</a></p>
 <h1>{{$d.Guide.Title}}</h1><div class="prose guide">{{$d.HTML}}</div>
 <div class="after"><p><button type="button" data-save hidden>Save for offline</button> <span data-save-status role="status"></span></p>
 <h2>Other guides</h2><ul class="list">{{range $d.Guides}}{{if ne .ID $d.Guide.ID}}<li class="item"><a href="/docs/{{.ID}}">{{.Title}}</a></li>{{end}}{{end}}</ul></div></article>{{end}}

@@ -149,7 +149,7 @@ Every outpost can hold a dev kit: programs for 16 platforms, the source with all
 
 Then copy what is in `dist/` to `data/kit/`. No downloads are needed, because Go can build itself for the other systems. See [Changing OpenOutpost](docs/DEVELOPING.md).
 
-[Looking after an outpost](docs/MAINTAINING.md) covers starting with the computer, backups, moving, updates and repairs. To put a demo on the Internet, or run behind a web server, read [On the Internet](docs/DEMO.md) first. The plan for phones, ESP32 boards and routers is in [Small and unusual hosts](docs/HOSTS.md).
+[Looking after an outpost](docs/MAINTAINING.md) covers starting with the computer, backups, moving, updates and repairs. Before you rely on an outpost, go through the [field test](docs/FIELD-TEST.md) with your own devices. To put a demo on the Internet, or run behind a web server, read [On the Internet](docs/DEMO.md) first. The plan for phones, ESP32 boards and routers is in [Small and unusual hosts](docs/HOSTS.md).
 
 ## Offline use in browsers needs HTTPS
 

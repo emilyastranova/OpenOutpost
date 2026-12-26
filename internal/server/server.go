@@ -27,6 +27,7 @@ import (
 	"time"
 
 	"openoutpost/internal/accounts"
+	"openoutpost/internal/backup"
 	"openoutpost/internal/certs"
 	"openoutpost/internal/content"
 	"openoutpost/internal/library"
@@ -76,6 +77,7 @@ type Server struct {
 	assetHash string
 	limit     limiter
 	taking    intake
+	saving    sync.Mutex   // one backup at a time
 	beats     atomic.Int64 // see pulse
 	grown     growth
 	demoRoom  int64 // how much visitors of a public demo may add
@@ -113,6 +115,11 @@ func New(opt Options) (*Server, error) {
 		return nil, err
 	}
 	s := &Server{opt: opt, demoRoom: demoGrowth, quit: make(chan struct{}), deeps: deepSearches{m: map[string]*deepSearch{}}}
+	if did, err := backup.Finish(opt.DataDir, opt.LibraryDir); err != nil {
+		return nil, fmt.Errorf("restoring a backup: %w", err)
+	} else if did {
+		log.Print("The backup is in place. What was here before is kept in a folder that starts with " + backup.Before)
+	}
 	if err := s.loadConfig(); err != nil {
 		return nil, err
 	}
@@ -609,6 +616,10 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("POST /operator/content/map", s.requireOperator(s.contentMap))
 
 	m.HandleFunc("GET /apps", s.appsPage)
+	m.HandleFunc("GET /operator/backup", s.requireOperator(s.backupPage))
+	m.HandleFunc("POST /operator/backup", s.requireOperator(s.backupMake))
+	m.HandleFunc("POST /operator/backup/upload", s.requireOperator(s.backupUpload))
+	m.HandleFunc("POST /operator/backup/do", s.requireOperator(s.backupDo))
 	m.HandleFunc("GET /operator/apps", s.requireOperator(s.appsOperator))
 	m.HandleFunc("POST /operator/apps", s.requireOperator(s.appsFetch))
 	m.HandleFunc("POST /operator/apps/upload", s.requireOperator(s.appsUpload))
@@ -690,7 +701,7 @@ func (s *Server) Handler() http.Handler {
 				// Photos can take a while over a weak signal.
 				http.NewResponseController(w).SetReadDeadline(time.Now().Add(10 * time.Minute))
 			}
-			if isParcel(r) {
+			if isParcel(r) || isBackup(r) {
 				r.Body = steady{r.Body, http.NewResponseController(w)}
 			} else {
 				r.Body = http.MaxBytesReader(w, r.Body, limit)

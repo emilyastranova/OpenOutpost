@@ -46,6 +46,9 @@ const usage = `OpenOutpost, an offline knowledge hub
   openoutpost get [NAME...]        list or download Wikipedia and other references
   openoutpost index [NAME...]      make archives searchable word by word
   openoutpost source FILE URL      record where a library file came from
+  openoutpost backup FILE          back up everything but the library, also while
+                                   the outpost runs (-with-library, -secret FILE)
+  openoutpost restore FILE         put a backup in place (stop the outpost first)
   openoutpost check                check library files for damage or changes
   openoutpost verify FILE          check a parcel and say who packed it
   openoutpost plugin NAME          create a new plugin to start from
@@ -62,6 +65,8 @@ Options (put them after the command):
   -name NAME     name of this outpost
   -announce=false  do not answer for outpost.local on the network
   -proxy ADDR    a web server in front of this one, such as 127.0.0.1
+  -secret FILE   with backup and restore: a file with the password
+  -with-library  with backup: library files too
   -demo TIME     a public demo without an operator that starts over this often,
                  such as 6h. What is in DIR stays as it is
 `
@@ -82,6 +87,8 @@ func main() {
 	tell := fl.Bool("announce", true, "")
 	every := fl.Duration("demo", 0, "")
 	proxies := fl.String("proxy", "", "")
+	secret := fl.String("secret", "", "")
+	withLib := fl.Bool("with-library", false, "")
 	fl.Parse(args)
 	if *libDir == "" {
 		*libDir = filepath.Join(*data, "library")
@@ -103,6 +110,18 @@ func main() {
 			err = errors.New("usage: openoutpost source FILE URL")
 		} else {
 			err = source(*libDir, fl.Arg(0), fl.Arg(1))
+		}
+	case "backup":
+		if fl.NArg() != 1 {
+			err = errors.New("usage: openoutpost backup [-secret FILE] [-with-library] FILE")
+		} else {
+			err = makeBackup(*data, *libDir, *secret, *withLib, fl.Arg(0))
+		}
+	case "restore":
+		if fl.NArg() != 1 {
+			err = errors.New("usage: openoutpost restore [-secret FILE] FILE")
+		} else {
+			err = restoreBackup(*data, *libDir, *secret, *httpAddr, fl.Arg(0))
 		}
 	case "check":
 		err = check(*libDir)

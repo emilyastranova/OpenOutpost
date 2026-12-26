@@ -201,6 +201,7 @@ func (s *Server) showOperator(w http.ResponseWriter, r *http.Request, status int
 		// Machines without a clock battery start up in the past.
 		d["BadClock"] = time.Now().Year() < 2026
 		d["Now"] = time.Now().Unix()
+		d["LastBackup"], d["NeedsBackup"] = s.needsBackup()
 	}
 	s.render(w, r, status, "operator", "Operator", "operator", d)
 }

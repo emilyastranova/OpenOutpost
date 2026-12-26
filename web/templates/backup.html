@@ -1,0 +1,28 @@
+{{define "content"}}{{$d := .Data}}<div class="wrap read"><h1>Backup</h1>{{template "tabs" "backup"}}
+{{if $d.Error}}<p class="error" role="alert">{{$d.Error}}.</p>{{end}}
+{{if not $d.Secure}}<p class="notice">This connection is not encrypted, so others on the network could read a backup or its password. Use the secure address, or do this on the outpost itself.</p>{{end}}
+{{with $d.Staged}}<section id="restore"><h2>Restore this backup?</h2>
+<p>The file is complete. It is <strong>{{.Name}}</strong> as it was on {{date .Made}}.</p>
+<p class="fp">Outpost {{.Code}}</p>
+<ul><li>{{count .Contributions "entry" "entries"}} in the log of posts and pages</li>{{if .Library}}<li>{{count .Library "library file" "library files"}}. Only those missing here are added.</li>{{end}}</ul>
+<p>Posts, accounts, settings and passwords here are replaced by those in the backup. What is here now is set aside, and you can go back to it.</p>
+{{if ne .Code $d.Code}}<p class="notice">This is a backup of a different outpost, so this one becomes {{.Name}}. Do not run both, because other outposts could not tell them apart.</p>{{end}}
+{{if $d.CanRestart}}<form method="post" action="/operator/backup/do" class="moderate"><button name="do" value="restore" class="main">Restore and restart</button> <button name="do" value="cancel">Cancel</button></form>{{end}}</section>{{end}}
+<section><h2>Make a backup</h2>
+<p>{{if $d.Last}}The last one was made on {{date $d.Last}}.{{else}}There is no backup of this outpost yet.{{end}} It holds posts, pages, pictures, accounts, settings, plugins and the outpost's keys, about {{size $d.Small}}.</p>
+<form method="post" action="/operator/backup" class="form">
+{{if $d.Library}}<label class="radio"><input type="checkbox" name="library" value="1"> <span>Library files too, {{size $d.Library}} more<span class="hint">Leave them out if you can get them again.</span></span></label>{{end}}
+<label>Password for the file <span class="hint">recommended</span><input type="password" name="password" autocomplete="new-password"></label>
+<label>The same password again<input type="password" name="again" autocomplete="new-password"></label>
+<p class="hint">Whoever has the file without a password can pretend to be this outpost. Nobody can open it if you forget the password, so write it down.</p>
+<button>Download a backup</button></form>
+<p class="hint">Keep it somewhere else, such as on a USB stick in another building. To have one made every night, see <a href="/docs/MAINTAINING#back-it-up">Back it up</a>.</p></section>
+<section id="upload"><h2>Restore a backup</h2>
+<p>The file is checked first. Nothing changes until you confirm.</p>
+<form method="post" action="/operator/backup/upload" enctype="multipart/form-data" class="form">
+<label>Its password <span class="hint">if it has one</span><input type="password" name="password" autocomplete="off"></label>
+<label>Backup<input type="file" name="file" required></label><button>Check the file</button></form></section>
+{{if $d.Earlier}}<section id="earlier"><h2>Before a restore</h2><p>This is what was here before. Delete it when you are sure that you do not need it.</p><ul class="list">
+{{range $d.Earlier}}<li class="item"><strong>{{.Name}}</strong><p class="meta">Set aside {{date .Time}}, outpost {{.Code}}</p>
+<form method="post" action="/operator/backup/do" class="moderate"><input type="hidden" name="folder" value="{{.Folder}}">{{if $d.CanRestart}}<button name="do" value="back">Go back to this and restart</button> {{end}}<button name="do" value="forget">Delete it for good</button></form></li>{{end}}</ul></section>{{end}}
+</div>{{end}}

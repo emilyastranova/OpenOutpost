@@ -8,6 +8,7 @@
 {{else}}
 {{if .Unnamed}}<p class="notice">This outpost has no name yet, so people cannot tell it from others. <a href="/operator/branding">Name it and say what it is for</a></p>{{end}}
 {{if .Waiting}}<p class="notice">{{count .Waiting "parcel is" "parcels are"}} waiting for you to decide. <a href="/operator/outposts#waiting">See what arrived</a></p>{{end}}
+{{if $d.NeedsBackup}}<p class="notice">{{if $d.LastBackup}}The last backup is from {{date $d.LastBackup}}.{{else}}This outpost has no backup yet.{{end}} <a href="/operator/backup">Make one</a></p>{{end}}
 {{if $d.BadClock}}<p class="error">This machine's clock says {{date $d.Now}}, which is wrong. Set it, or dates on posts and certificates will be wrong too.</p>{{end}}
 {{if $d.Changed}}<div class="error"><p>These files no longer match the checksum recorded for them:</p><ul>{{range $d.Changed}}<li>{{.}}</li>{{end}}</ul></div>{{end}}
 {{if $d.Problems}}<div class="error"><p>These files could not be added to the library:</p><ul>{{range $d.Problems}}<li>{{.}}</li>{{end}}</ul></div>{{end}}

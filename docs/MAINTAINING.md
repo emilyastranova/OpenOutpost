@@ -86,17 +86,36 @@ Then run `launchctl load ~/Library/LaunchAgents/openoutpost.plist`. In System Se
 
 ## Back it up
 
-Stop the outpost and copy the whole `data` folder. That is everything. To stop it, press Ctrl+C in its window, or use `sudo systemctl stop openoutpost`.
+**In the app.** Under Operator, **Backup**, press **Download a backup**. The outpost keeps running. Give the file a password, because it holds the key the outpost signs with, its certificate key and everyone's accounts. Write the password down. Without it nobody can open the file.
 
-`data/library`, `data/index` and `data/kit` can be very large. If you have those files elsewhere, leave them out. The rest is usually small, and cannot be replaced.
+A backup holds everything that cannot be replaced: posts, pages, pictures, accounts, settings and plugins. It leaves out the library unless you tick it. Search indexes, the dev kit and waiting parcels are never inside.
 
-Keep backups private. They hold the key the outpost signs with, its certificate key and everyone's accounts.
+**By itself, every night.** The same as a command, which also works while the outpost runs. The password is the first line of a file that only you can read:
+
+```
+openoutpost backup -secret password.txt /media/usb/outpost.backup.zip.gpg
+```
+
+On Linux, `crontab -e` and a line that starts with `0 3 * * *` run it at three every night. Go to the outpost's folder first, or name the data folder with `-data`. Use a different file name for each day of the week, so that a mistake does not replace your only good backup.
+
+Keep a copy in another building. Try restoring one on another computer before you need it.
+
+**Without OpenOutpost.** The file is an ordinary zip. With a password, `gpg -d FILE > backup.zip` opens it first. You can also stop the outpost and copy the whole `data` folder.
+
+## Restore a backup
+
+**In the app.** Under Operator, **Backup**, choose the file. It is checked first, and you see which outpost it is and from when. Nothing changes until you press **Restore and restart**. Afterwards, the passwords are the ones from then.
+
+**By command.** Stop the outpost, then run `openoutpost restore FILE` in its folder. This also works in an empty folder on a new computer.
+
+Library files in a backup are only added if they are missing. What was there before goes to a folder that starts with `before-restore-`, inside `data`. The Backup page can go back to it or delete it.
+
+If the power fails in the middle, start the outpost again. It carries on where it stopped.
 
 ## Move it to another computer
 
-1. Stop the old one.
-2. Copy `data` next to the program on the new computer. The two can have different systems.
-3. Start the new one.
+1. Make a backup, with the library files if the new computer does not have them. Then stop the old one.
+2. Start OpenOutpost on the new computer, sign in with the password it shows, and restore the backup there. The two can have different systems.
 
 People stay signed in, and other outposts still recognise it. Do not keep running both, because they would sign as the same outpost.
 
@@ -122,7 +141,7 @@ Drives formatted as FAT32 cannot hold files over 4 GB, which many archives are. 
 | An archive does not open or looks damaged | Run `openoutpost check`. It compares every library file with its recorded checksum. |
 | Search is odd or fails | Delete `data/index` and build the indexes again under Library content |
 | The drive is full | Remove library files under Library content, and old parcels in `data/incoming` |
-| It stops after a power cut | Start it from a terminal and read the message. Restore the file it names from a backup. |
+| It stops after a power cut | Start it from a terminal and read the message. Take the file it names from a [backup](#back-it-up), or restore all of it. |
 | Certificate warnings on every device | The clock may be wrong. A Raspberry Pi has no clock battery, so set the time after a power cut. |
 
 `data/community/log.jsonl` holds every contribution as readable text, one per line. If all else fails, any text editor can open it.

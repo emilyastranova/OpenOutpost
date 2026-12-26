@@ -10,6 +10,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"openoutpost/internal/backup"
 )
 
 // A public demo is an outpost for strangers on the Internet to try. It runs on
@@ -41,14 +43,14 @@ func CopyForDemo(data string) (string, error) {
 		return "", err
 	}
 	// The library is only read, and the rest is of no use without an operator.
-	skip := map[string]bool{demoCopy: true, "library": true, "incoming": true, "links.json": true, "downloads.json": true, "updates": true}
+	skip := map[string]bool{demoCopy: true, "library": true, "incoming": true, "links.json": true, "downloads.json": true, "updates": true, "restore": true}
 	list, err := os.ReadDir(data)
 	if err != nil {
 		return "", err
 	}
 	for _, e := range list {
 		from, at := filepath.Join(data, e.Name()), filepath.Join(to, e.Name())
-		if skip[e.Name()] {
+		if skip[e.Name()] || strings.HasPrefix(e.Name(), backup.Before) {
 			continue
 		}
 		if e.Name() == "kit" || e.Name() == "index" { // large, and only read
