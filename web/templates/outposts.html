@@ -1,7 +1,7 @@
 {{define "do"}}<form method="post" action="/operator/outposts"><input type="hidden" name="code" value="{{index . 0}}"><button name="do" value="{{index . 1}}">{{index . 2}}</button></form>{{end}}
-{{define "content"}}{{$d := .Data}}<div class="wrap read"><h1>Other outposts</h1>{{template "tabs" "outposts"}}
+{{define "content"}}{{$d := .Data}}<div class="wrap read"><h1>Other outposts</h1>{{template "tabs" args "outposts" .Duty}}
 {{if $d.Error}}<p class="error" role="alert">{{t $d.Error}}.</p>{{end}}{{with $d.Receipt}}{{template "receipt" .}}{{end}}
-<p>This outpost is <strong>{{.Site}}</strong>{{with .Brand.Tagline}}, {{.}}{{end}}. <a href="/operator/branding">Change the name</a></p><p>Its code. Give it to other operators, so they know a parcel is really from you.</p><p class="code">{{$d.Code}}</p>
+<p>This outpost is <strong>{{.Site}}</strong>{{with .Brand.Tagline}}, {{.}}{{end}}. <a href="/operator/branding">Change the name</a></p><p>Its code. Give it to other outposts, so they know a parcel is really from you.</p><p class="code">{{$d.Code}}</p>
 <section id="waiting"><h2>Waiting for you</h2>
 {{if $d.Waiting}}<ul class="list">{{range $d.Waiting}}<li class="item">{{if .Error}}<strong>{{.File}}</strong><p class="error">{{t .Error}}.</p>{{else}}<strong>{{.Outpost}}</strong>{{if eq .Trust "trusted"}} <span class="tag signed">Confirmed</span>{{end}}
 {{if .Runner}}<p>It holds things from outposts that you have not confirmed, or that were passed on without proof. Everything has the signature of the outpost that wrote it.</p>{{else}}<p class="fp">{{.Code}}</p>{{end}}<p class="meta">Packed {{date .Made}}. {{count .Count "item" "items"}}{{if .Pictures}}, {{count .Pictures "picture" "pictures"}}{{end}}{{if .Program}}, OpenOutpost itself{{end}}, {{size .Size}}</p>{{if .Files}}<ul>{{range .Files}}<li>{{.}}</li>{{end}}</ul>{{end}}{{end}}

@@ -44,7 +44,7 @@ func (s *Server) saveImage(data []byte, full bool) (store.Image, error) {
 		limit = defaultMax
 	}
 	if s.imageUse() > limit<<20 {
-		return store.Image{}, errors.New("this outpost has no more room for pictures. Tell its operator, or post without one")
+		return store.Image{}, errors.New("this outpost has no more room for pictures. Tell someone who looks after it, or post without one")
 	}
 	p, err := picture.Process(data, full)
 	if err != nil {
@@ -110,9 +110,9 @@ func (s *Server) sweepImages(age time.Duration) {
 	}
 }
 
-func (s *Server) imageVisible(id string, operator bool) bool {
+func (s *Server) imageVisible(id string, all bool) bool {
 	return len(s.db.All(func(i store.Item) bool {
-		if i.Hidden && !operator {
+		if i.Hidden && !all {
 			return false
 		}
 		for _, im := range i.Images {
@@ -126,7 +126,7 @@ func (s *Server) imageVisible(id string, operator bool) bool {
 
 func (s *Server) image(w http.ResponseWriter, r *http.Request) {
 	name := r.PathValue("name")
-	if len(name) < 24 || !imageID.MatchString(name[:20]) || !s.imageVisible(name[:20], s.isOperator(r)) {
+	if len(name) < 24 || !imageID.MatchString(name[:20]) || !s.imageVisible(name[:20], s.duty(r).Sees()) {
 		http.NotFound(w, r)
 		return
 	}
@@ -272,7 +272,7 @@ func (s *Server) apiImage(w http.ResponseWriter, r *http.Request) {
 		apiError(w, r, 429, "too many pictures, try again shortly")
 		return
 	}
-	if s.config().AccountsOnly && s.user(r) == nil && !s.isOperator(r) {
+	if s.config().AccountsOnly && s.user(r) == nil && s.duty(r) == 0 {
 		apiError(w, r, 403, errSignIn.Error())
 		return
 	}

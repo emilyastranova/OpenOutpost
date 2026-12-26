@@ -1,7 +1,7 @@
 {{define "content"}}{{$d := .Data}}{{$v := .}}<div class="wrap read">
 <h1>Signing keys</h1>
 <p>Guests can post under almost any name here, and accounts are known only to this outpost. If it matters that people know a message is really yours, sign it with PGP. A signature shows that the holder of a key wrote the text and that nobody has changed it since.</p>
-<p>The name on a key is only what its maker typed. Keys marked <span class="tag signed">Verified</span> belong to people the operator has confirmed, ideally face to face by comparing the fingerprint.</p>
+<p>The name on a key is only what its maker typed. Keys marked <span class="tag signed">Verified</span> belong to people that someone here has confirmed, ideally face to face by comparing the fingerprint.</p>
 <h2>Keys on this outpost</h2>
 {{if $d.Keys}}<ul class="list">{{range $d.Keys}}<li class="item"><strong>{{.Author}}</strong> {{if .Endorsed}}<span class="tag signed">Verified</span>{{else}}<span class="tag">Not confirmed</span>{{end}}<p class="fp">{{.Fingerprint}}</p><p><a href="/signed/{{.ID}}">Public key</a></p></li>{{end}}</ul>{{else}}<p>None yet.</p>{{end}}
 <h2>Add your public key</h2>

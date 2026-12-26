@@ -116,7 +116,7 @@ func (s *Server) checkedProgram(version string, full bool) (string, carry.Claim,
 		return "", c, err
 	}
 	if n := s.net.get(p.Key); !n.Software || n.Trust != trusted {
-		return "", c, errors.New("the operator has not agreed to updates from " + c.Outpost)
+		return "", c, errors.New("this outpost has not agreed to updates from " + c.Outpost)
 	}
 	if c.Path != name || c.Info.Version != version {
 		return "", c, errors.New("this file was signed under a different name or version")

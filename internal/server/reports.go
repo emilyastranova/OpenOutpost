@@ -17,11 +17,12 @@ import (
 	"sync"
 	"time"
 
+	"openoutpost/internal/accounts"
 	"openoutpost/internal/clean"
 	"openoutpost/internal/store"
 )
 
-// Visitors can point out something to the operator. A report changes nothing
+// Visitors can point out something to the moderators. A report changes nothing
 // by itself, or a few people together could silence anyone. Reports stay at
 // this outpost.
 
@@ -60,7 +61,7 @@ type report struct {
 // reported is one thing, and what people said about it.
 type reported struct {
 	Reports []report `json:"reports,omitempty"`
-	// Kept is the version the operator looked at and left as it was, and Heard
+	// Kept is the version a moderator looked at and left as it was, and Heard
 	// is who had reported it. They cannot bring it up again.
 	Kept  string   `json:"kept,omitempty"`
 	When  int64    `json:"when,omitempty"`
@@ -101,9 +102,9 @@ func (x *reports) save() error {
 	return store.WriteFile(x.file, append(b, '\n'), 0o600)
 }
 
-var errHeard = errors.New("the operator has looked at this already and kept it")
+var errHeard = errors.New("a moderator has looked at this already and kept it")
 
-var errFullReports = errors.New("there are too many reports already. Tell the operator in person")
+var errFullReports = errors.New("there are too many reports already. Tell a moderator in person")
 
 // add notes a report. Whoever reports the same thing again changes what they
 // said before.
@@ -125,7 +126,7 @@ func (x *reports) add(id string, r report) error {
 	} else if len(t.Reports) < mostReports {
 		t.Reports = append(t.Reports, r)
 	} else {
-		return nil // the operator has heard enough to look at it
+		return nil // they have heard enough to look at it
 	}
 	x.Things[id] = t
 	return x.save()
@@ -211,7 +212,7 @@ func (s *Server) reportPage(w http.ResponseWriter, r *http.Request) {
 	d := map[string]any{"Item": p, "Text": shorten(p.Text(), 200), "Reasons": Reasons, "Reason": r.FormValue("reason"), "Note": clip(r.FormValue("note"), 500), "Version": versionOf(it)}
 	show := func(status int, problem string) {
 		d["Error"] = problem
-		s.render(w, r, status, "report", "Report to the operator", "", d)
+		s.render(w, r, status, "report", "Report to the moderators", "", d)
 	}
 	if r.Method != http.MethodPost {
 		show(200, "")
@@ -230,14 +231,14 @@ func (s *Server) reportPage(w http.ResponseWriter, r *http.Request) {
 		show(400, "Say what is wrong with it")
 		return
 	}
-	// It may have been changed while they were writing. The operator is told.
+	// It may have been changed while they were writing. Moderators are told.
 	version := r.FormValue("version")
 	if x, ok := s.db.Raw(version); !ok || rootOf(x.Record) != rootOf(it.Record) {
 		version = versionOf(it)
 	}
 	who, account := s.informant(r)
 	if err := s.reports.add(rootOf(it.Record), report{who, account, reason, note, version, time.Now().Unix()}); errors.Is(err, errHeard) {
-		show(http.StatusConflict, "The operator has looked at your report already, and decided to keep this. If you see it differently, talk to them")
+		show(http.StatusConflict, "A moderator has looked at your report already, and decided to keep this. If you see it differently, talk to them")
 		return
 	} else if err != nil {
 		show(http.StatusInsufficientStorage, sentence(err))
@@ -258,13 +259,14 @@ type reportedView struct {
 	Item          post
 	Text          string
 	Earlier       bool  // hiding it brings back the version before
-	Kept          int64 // when the operator left it as it was before
+	Kept          int64 // when a moderator left it as it was before
 	Reports       []reportView
 	Last          int64
 }
 
-// openReports lists what the operator should look at, newest first.
-func (s *Server) openReports() []reportedView {
+// openReports lists what a moderator should look at, newest first. What people
+// say about something of their own goes to the others.
+func (s *Server) openReports(r *http.Request) []reportedView {
 	s.reports.mu.Lock()
 	things := map[string]reported{}
 	for id, t := range s.reports.Things {
@@ -277,6 +279,9 @@ func (s *Server) openReports() []reportedView {
 	for id, t := range things {
 		it, ok := s.reportable(id)
 		if !ok || len(t.Reports) == 0 { // its writer may have deleted it
+			continue
+		}
+		if !s.fair(r, accounts.Moderator, s.writers(it)...) {
 			continue
 		}
 		v := reportedView{Root: id, Version: versionOf(it), Item: s.present(it), Kept: t.When}
@@ -305,9 +310,19 @@ func (s *Server) openReports() []reportedView {
 }
 
 func (s *Server) reportsKeep(w http.ResponseWriter, r *http.Request) {
+	it, ok := s.reportable(r.FormValue("root"))
+	if ok && !s.fair(r, accounts.Moderator, s.writers(it)...) {
+		s.message(w, r, http.StatusForbidden, "Nothing was changed", full(errOwnCase))
+		return
+	}
 	if err := s.reports.keep(r.FormValue("root"), r.FormValue("version")); err != nil {
 		s.message(w, r, 500, "That did not work", full(err))
 		return
+	}
+	if ok {
+		e := s.signed(r, accounts.Moderator, "keep")
+		e.Kind = it.Kind
+		s.note(e)
 	}
 	http.Redirect(w, r, "/operator#reports", http.StatusSeeOther)
 }
@@ -321,16 +336,23 @@ func (s *Server) tidyReports() {
 	}
 	s.reports.mu.Unlock()
 	warn("reports", s.reports.forget(slices.DeleteFunc(ids, func(id string) bool { _, ok := s.db.Get(id); return ok })...))
+	warn("log of duties", s.book.change(func() {
+		for id := range s.book.Hidden {
+			if _, ok := s.db.Raw(id); !ok {
+				delete(s.book.Hidden, id)
+			}
+		}
+	}))
 }
 
-func (s *Server) reportNews() (out []newsItem) {
-	for _, v := range s.openReports() {
+func (s *Server) reportNews(r *http.Request) (out []newsItem) {
+	for _, v := range s.openReports(r) {
 		title := v.Item.Title
 		if title == "" {
 			title = "a reply by " + v.Item.Author
 		}
 		text := v.Reports[len(v.Reports)-1].Reason
-		out = append(out, newsItem{Key: "r:" + v.Root, Version: fmt.Sprintf("%x-%d", v.Last, len(v.Reports)), Kind: "For operators", Title: "Reported: " + title, URL: "/operator#reports", Changed: v.Last, Written: v.Last, Text: text, HTML: template.HTML("<p>" + clean.Escape(text) + "</p>")})
+		out = append(out, newsItem{Key: "r:" + v.Root, Version: fmt.Sprintf("%x-%d", v.Last, len(v.Reports)), Kind: "Your duties", Title: "Reported: " + title, URL: "/operator#reports", Changed: v.Last, Written: v.Last, Text: text, HTML: template.HTML("<p>" + clean.Escape(text) + "</p>")})
 	}
 	return
 }

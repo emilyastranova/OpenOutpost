@@ -228,6 +228,17 @@ func (s *Server) brandingSave(w http.ResponseWriter, r *http.Request) {
 		Colour:  strings.ToLower(strings.TrimSpace(r.FormValue("colour"))), Contacts: parseContacts(r.FormValue("contacts")),
 		Logo: s.config().Branding.Logo,
 	}
+	// Announcers keep the contacts, and stewards the rest.
+	c, duty := s.config(), s.duty(r)
+	if !duty.Announcer() {
+		next.About, next.Contacts = c.Branding.About, c.Branding.Contacts
+	}
+	if !duty.Steward() {
+		name, limit, next.Tagline, next.Colour = c.Name, c.ImageLimit, c.Branding.Tagline, c.Branding.Colour
+		if limit <= 0 {
+			limit = defaultMax
+		}
+	}
 	err := func() error {
 		if name == "" || len(name) > 80 {
 			return errors.New("Give the outpost a name of up to 80 characters.")
@@ -240,6 +251,9 @@ func (s *Server) brandingSave(w http.ResponseWriter, r *http.Request) {
 		}
 		if limit < 1 {
 			return errors.New("Space for pictures must be at least 1 MB.")
+		}
+		if !duty.Steward() {
+			return nil
 		}
 		if r.FormValue("remove_logo") != "" {
 			next.Logo = ""
@@ -267,7 +281,7 @@ func (s *Server) brandingSave(w http.ResponseWriter, r *http.Request) {
 	}()
 	// The first real name also gives the outpost its address. After that people
 	// may rely on it, so it only changes if the operator says so.
-	if err == nil && (s.unnamed() || r.FormValue("move") != "") {
+	if err == nil && duty.Steward() && (s.unnamed() || r.FormValue("move") != "") {
 		err = s.moveAddress(s.addressFor(name))
 	}
 	if err == nil {

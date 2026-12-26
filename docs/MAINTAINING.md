@@ -99,7 +99,7 @@ Then run `launchctl load ~/Library/LaunchAgents/openoutpost.plist`. In System Se
 
 ## Back it up
 
-**In the app.** Under Operator, **Backup**, press **Download a backup**. The outpost keeps running. Give the file a password, because it holds the key the outpost signs with, its certificate key and everyone's accounts. Write the password down. Without it nobody can open the file.
+**In the app.** Under Duties, **Backup**, press **Download a backup**. The outpost keeps running. Give the file a password, because it holds the key the outpost signs with, its certificate key and everyone's accounts. Write the password down. Without it nobody can open the file.
 
 A backup holds everything that cannot be replaced: posts, pages, pictures, accounts, settings and plugins. It leaves out the library unless you tick it. Search indexes, the dev kit and waiting parcels are never inside.
 
@@ -117,7 +117,7 @@ Keep a copy in another building. Try restoring one on another computer before yo
 
 ## Restore a backup
 
-**In the app.** Under Operator, **Backup**, choose the file. It is checked first, and you see which outpost it is and from when. Nothing changes until you press **Restore and restart**. Afterwards, the passwords are the ones from then.
+**In the app.** Under Duties, **Backup**, choose the file. It is checked first, and you see which outpost it is and from when. Nothing changes until you press **Restore and restart**. Afterwards, the passwords are the ones from then.
 
 **By command.** Stop the outpost, then run `openoutpost restore FILE` in its folder. This also works in an empty folder on a new computer.
 
@@ -136,7 +136,7 @@ Drives formatted as FAT32 cannot hold files over 4 GB, which many archives are. 
 
 ## Update it
 
-**From a parcel.** Under Operator, **Other outposts**, agree to new versions from an outpost you trust. When one arrives, press **Install and restart**.
+**From a parcel.** Under Duties, **Other outposts**, agree to new versions from an outpost you trust. When one arrives, press **Install and restart**.
 
 **By hand.** Stop the outpost, replace the program and start it again. Keep the old file until you know the new one works.
 

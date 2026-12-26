@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"openoutpost/internal/accounts"
 	"openoutpost/internal/library"
 	"openoutpost/internal/plugins"
 	"openoutpost/internal/store"
@@ -79,18 +80,6 @@ func (s *Server) sign(expiry string) string {
 	return hex.EncodeToString(h.Sum(nil))
 }
 
-// isOperator reports whether a visitor acts as the operator right now: with
-// the operator password, or an account that has the role and is switched to it.
-func (s *Server) isOperator(r *http.Request) bool {
-	return s.opt.Demo == 0 && (s.hasPassword(r) || s.acc.Operating(s.token(r)))
-}
-
-// mayOperate also counts operators who are in their normal view.
-func (s *Server) mayOperate(r *http.Request) bool {
-	u := s.user(r)
-	return s.opt.Demo == 0 && u != nil && u.Operator || s.isOperator(r)
-}
-
 func (s *Server) hasPassword(r *http.Request) bool {
 	c, err := r.Cookie(s.cookie(sessionCookie))
 	if err != nil {
@@ -106,20 +95,6 @@ func (s *Server) hasPassword(r *http.Request) bool {
 	return err == nil && time.Now().Unix() < t
 }
 
-func (s *Server) requireOperator(next http.HandlerFunc) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		if !s.isOperator(r) {
-			if s.mayOperate(r) {
-				s.message(w, r, http.StatusForbidden, "Switch to the operator view", "You are in your normal view. Switch to Operator at the top of the page to open this.")
-				return
-			}
-			s.message(w, r, http.StatusForbidden, "Operators only", "Sign in as an operator to do that.")
-			return
-		}
-		next(w, r)
-	}
-}
-
 func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	if !s.limit.allow("login "+visitor(clientIP(r)), 5, 2) {
 		s.message(w, r, http.StatusTooManyRequests, "Too many attempts", "Wait a minute, then try again.")
@@ -130,8 +105,9 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if u := s.user(r); u != nil && r.FormValue("mine") != "" {
-		err := s.acc.SetOperator(u.ID, true)
+		err := s.acc.SetAllRoles(u.ID)
 		if err == nil {
+			s.note(entry{Time: time.Now().Unix(), Who: u.ID, Name: u.Username, What: "claimed"})
 			err = s.acc.Operate(s.token(r), true)
 		}
 		if err != nil {
@@ -141,16 +117,21 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/operator", http.StatusSeeOther)
 		return
 	}
+	e := entry{Time: time.Now().Unix(), What: "password"}
+	if u := s.user(r); u != nil {
+		e.Who, e.Name = u.ID, u.Username
+	}
+	s.note(e)
 	exp := strconv.FormatInt(time.Now().Add(sessionLength).Unix(), 10)
 	http.SetCookie(w, &http.Cookie{Name: s.cookie(sessionCookie), Value: exp + "." + s.sign(exp), Path: "/", HttpOnly: true, Secure: r.TLS != nil, SameSite: http.SameSiteStrictMode, MaxAge: int(sessionLength.Seconds())})
 	http.Redirect(w, r, "/operator", http.StatusSeeOther)
 }
 
-// operatorView switches someone who has the role between the two views.
+// operatorView switches someone who has a role between the two views.
 func (s *Server) operatorView(w http.ResponseWriter, r *http.Request) {
 	on := r.FormValue("as") == "operator"
 	if err := s.acc.Operate(s.token(r), on); err != nil {
-		s.message(w, r, http.StatusForbidden, "Operators only", sentence(err)+".")
+		s.message(w, r, http.StatusForbidden, "You need a role for this", sentence(err)+".")
 		return
 	}
 	if !on { // or a password typed earlier would keep it going
@@ -172,7 +153,7 @@ func (s *Server) dropPassword(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
 	s.dropPassword(w, r)
-	if s.acc.Operating(s.token(r)) {
+	if s.acc.OnDuty(s.token(r)) != 0 {
 		s.acc.Operate(s.token(r), false)
 	}
 	http.Redirect(w, r, "/", http.StatusSeeOther)
@@ -182,7 +163,8 @@ func (s *Server) operator(w http.ResponseWriter, r *http.Request) { s.showOperat
 
 func (s *Server) showOperator(w http.ResponseWriter, r *http.Request, status int, msg string) {
 	d := map[string]any{"Error": msg, "Secure": r.TLS != nil}
-	if s.isOperator(r) {
+	duty := s.duty(r)
+	if duty.Librarian() {
 		var changed []string
 		for _, x := range s.lib.Docs() {
 			if x.Prov.Integrity == library.Changed {
@@ -195,38 +177,163 @@ func (s *Server) showOperator(w http.ResponseWriter, r *http.Request, status int
 			}
 		}
 		d["Problems"], d["Changed"] = s.lib.Problems(), changed
-		d["Removed"], d["Accepted"] = s.db.Removed(), r.URL.Query().Get("accepted") != ""
+	}
+	if duty.Moderator() {
+		d["Reported"] = s.openReports(r)
+	}
+	if duty.Sees() {
+		d["Looks"] = s.looks(r)
 		d["Hidden"] = s.presentAll(s.db.List(func(i store.Item) bool { return i.Hidden }))
-		d["Keys"], d["Reported"] = s.allKeys(), s.openReports()
+	}
+	if duty.Steward() {
+		d["Agree"] = s.pendingViews(r)
+		d["Removed"], d["Accepted"] = s.db.Removed(), r.URL.Query().Get("accepted") != ""
+		d["Few"] = len(s.acc.Holders(accounts.Steward)) < 2
+	}
+	if duty.Liaison() {
+		d["Keys"] = s.allKeys()
+	}
+	if duty.Technician() {
+		d["LastBackup"], d["NeedsBackup"] = s.needsBackup()
+	}
+	if duty != 0 {
 		// Machines without a clock battery start up in the past.
 		d["BadClock"] = time.Now().Year() < 2026
 		d["Now"] = time.Now().Unix()
-		d["LastBackup"], d["NeedsBackup"] = s.needsBackup()
+		var mine []roleInfo
+		for _, x := range Roles {
+			if duty&x.Duty != 0 {
+				mine = append(mine, x)
+			}
+		}
+		d["Mine"] = mine
 	}
-	s.render(w, r, status, "operator", "Operator", "operator", d)
+	s.render(w, r, status, "operator", "Duties", "operator", d)
+}
+
+// keepers are the roles that may do something with a contribution.
+func keepers(kind, action string) accounts.Duty {
+	switch kind {
+	case store.Bulletin:
+		return accounts.Announcer
+	case store.Key:
+		return accounts.Liaison
+	}
+	switch action {
+	case store.Pin, store.Unpin:
+		return accounts.Announcer
+	case store.Endorse, store.Unendorse:
+		if kind == store.Page || kind == store.Place {
+			return accounts.Librarian
+		}
+	case store.Remove, store.Allow:
+		return accounts.Steward
+	}
+	return accounts.Moderator
 }
 
 func (s *Server) moderate(w http.ResponseWriter, r *http.Request) {
-	if r.FormValue("action") == store.Remove && r.FormValue("sure") == "" {
-		it, ok := s.db.Get(r.FormValue("target"))
+	id, action := r.FormValue("target"), r.FormValue("action")
+	it, ok := s.db.Raw(id)
+	s.need(keepers(it.Kind, action), func(w http.ResponseWriter, r *http.Request) {
+		if action == store.Allow {
+			if err := s.acceptAgain(id); err != nil {
+				s.message(w, r, 400, "That did not work", err.Error())
+				return
+			}
+			s.note(s.signed(r, accounts.Steward, "accept"))
+			http.Redirect(w, r, "/operator?accepted=1#removed", http.StatusSeeOther)
+			return
+		}
 		if !ok {
 			s.notFound(w, r)
 			return
 		}
-		s.render(w, r, 200, "remove", "Remove for good?", "", map[string]any{"Item": s.present(it), "Back": r.FormValue("back")})
-		return
-	}
-	if r.FormValue("action") == store.Allow {
-		if err := s.acceptAgain(r.FormValue("target")); err != nil {
-			s.message(w, r, 400, "That did not work", err.Error())
+		s.decide(w, r, it, action)
+	})(w, r)
+}
+
+// decide does what someone with the right role wants done with a contribution.
+func (s *Server) decide(w http.ResponseWriter, r *http.Request, it store.Item, action string) {
+	fail := func(err error) { s.message(w, r, 400, "That did not work", full(err)) }
+	role := keepers(it.Kind, action)
+	e := s.signed(r, role, action)
+	e.Kind = it.Kind
+	content := it.Kind != store.Bulletin && it.Kind != store.Key
+	switch action {
+	case store.Remove:
+		if r.FormValue("sure") == "" {
+			shown, _ := s.db.Get(it.ID)
+			s.render(w, r, 200, "remove", "Remove for good?", "", map[string]any{"Item": s.present(shown), "Back": local(r.FormValue("back")), "Two": content && !s.alone(r)})
 			return
 		}
-		http.Redirect(w, r, "/operator?accepted=1#removed", http.StatusSeeOther)
-		return
-	}
-	if err := s.moderateItem(r.FormValue("target"), r.FormValue("action")); err != nil {
-		s.message(w, r, 400, "That did not work", err.Error())
-		return
+		if content && !s.alone(r) {
+			if err := s.propose(r, "remove", it.ID, 0); err != nil {
+				fail(err)
+				return
+			}
+			s.message(w, r, 200, "Another steward has to agree", "Nothing was removed yet. The other stewards see what you asked for under Duties. It stays there for 30 days.")
+			return
+		}
+		if err := s.carryOut(e, "remove", it.ID, 0); err != nil {
+			fail(err)
+			return
+		}
+	case store.Hide:
+		e.Reason = r.FormValue("reason")
+		note, problem := strings.TrimSpace(clip(r.FormValue("note"), 300)), ""
+		switch {
+		case reasonName(e.Reason) == "" && r.Form.Has("reason"):
+			problem = "Choose why"
+		case e.Reason == "other" && note == "":
+			problem = "Say why"
+		}
+		if problem != "" || e.Reason == "" {
+			shown, _ := s.db.Get(it.ID)
+			status := 200
+			if problem != "" {
+				status = 400
+			}
+			p := s.present(shown)
+			s.render(w, r, status, "hide", "Hide this?", "", map[string]any{"Item": p, "Text": shorten(p.Text(), 200), "Reasons": Reasons, "Reason": e.Reason, "Note": note, "Error": problem, "Back": local(r.FormValue("back"))})
+			return
+		}
+		if err := s.moderateItem(it.ID, action); err != nil {
+			fail(err)
+			return
+		}
+		full := e
+		full.Note = note
+		warn("log of duties", s.book.change(func() {
+			s.book.Log = append(s.book.Log, e)
+			s.book.Hidden[it.ID] = &decision{entry: full}
+		}))
+	case store.Unhide:
+		d, _ := s.book.decision(it.ID)
+		if !s.fair(r, role, s.writers(it)...) {
+			fail(errOwnCase)
+			return
+		}
+		if err := s.moderateItem(it.ID, action); err != nil {
+			fail(err)
+			return
+		}
+		if d.Asked != 0 && d.Closed == 0 {
+			e.What = "overturned"
+		}
+		warn("log of duties", s.book.change(func() {
+			s.book.Log = append(s.book.Log, e)
+			delete(s.book.Hidden, it.ID)
+		}))
+	default:
+		if action == store.Endorse && content && !s.fair(r, role, s.writers(it)...) {
+			fail(errOwnCase)
+			return
+		}
+		if err := s.moderateItem(it.ID, action); err != nil {
+			fail(err)
+			return
+		}
 	}
 	back(w, r)
 }

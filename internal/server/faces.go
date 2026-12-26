@@ -31,7 +31,7 @@ func faceURL(a *accounts.Account) string {
 
 func (s *Server) face(w http.ResponseWriter, r *http.Request) {
 	a := s.acc.ByName(r.PathValue("username"))
-	if a == nil || a.Username != r.PathValue("username") || a.Picture == "" || a.Suspended && !s.isOperator(r) {
+	if a == nil || a.Username != r.PathValue("username") || a.Picture == "" || a.Suspended && !s.duty(r).Sees() {
 		http.NotFound(w, r)
 		return
 	}

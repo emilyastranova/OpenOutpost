@@ -16,7 +16,7 @@ var (
 )
 
 // mayEdit reports whether someone may change the words of a post or reply.
-// That is only for its author. Operators can hide or remove it.
+// That is only for its author. Moderators can hide it.
 func (s *Server) mayEdit(old store.Item, by actor) error {
 	if x := s.acc.Right(old.ID, by.user, by.code); old.From != nil || x != accounts.Own && x != accounts.ByCode {
 		return errNotAuthor
@@ -88,7 +88,7 @@ type version struct {
 func (s *Server) history(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	it, ok := s.db.Raw(id)
-	if !ok || it.Hidden && !s.isOperator(r) || it.Kind == store.Key || it.Kind == store.Bulletin {
+	if !ok || it.Hidden && !s.duty(r).Sees() || it.Kind == store.Key || it.Kind == store.Bulletin {
 		s.notFound(w, r)
 		return
 	}
@@ -104,7 +104,7 @@ func (s *Server) history(w http.ResponseWriter, r *http.Request) {
 		slices.Reverse(later)
 		list = append(list, later...)
 	}
-	if !s.isOperator(r) {
+	if !s.duty(r).Sees() {
 		list = slices.DeleteFunc(list, func(i store.Item) bool { return i.Hidden })
 	}
 	out := make([]version, len(list))
@@ -152,8 +152,8 @@ func (s *Server) deletePage(w http.ResponseWriter, r *http.Request) {
 		s.notFound(w, r)
 		return
 	}
-	if !controls(s.rightTo(it.ID, s.actor(r, ""))) {
-		s.message(w, r, http.StatusForbidden, "Nothing was changed", "Only the person who added this and the operator can delete it.")
+	if x := s.rightTo(it.ID, s.actor(r, "")); !controls(x) || x == right {
+		s.message(w, r, http.StatusForbidden, "Nothing was changed", "Only the person who added this can delete it. A moderator can hide it.")
 		return
 	}
 	p := s.present(it)

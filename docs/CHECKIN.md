@@ -2,7 +2,7 @@
 
 After a storm, a fire or a long power cut, the first question is who is safe. With **Check-in**, people answer it themselves, and runners carry the answer to other outposts.
 
-It is off until the operator turns it on under Operator, **Plugins**. Turn it on and try it before you need it.
+It is off until a technician turns it on under Duties, **Plugins**. Turn it on and try it before you need it.
 
 ## Using it
 
@@ -27,7 +27,7 @@ Where someone is can put them in danger, for example from a violent partner, or 
 
 - If you choose the last one, people who look for you are not told that you checked in. You are told that they are looking, and you decide whether to answer.
 - Anyone who knows your name can still find it with the last choice. If someone must not find you, do not check in. Ask a person you trust to pass on a message.
-- The operator of the outpost can see every check-in, and so can anyone with a backup of it that they can open.
+- Moderators of the outpost can see every check-in, and so can anyone with a backup of it that they can open.
 - What travels is signed but not encrypted. Every runner and outpost on the way can read it.
 
 ## When it ends
@@ -36,7 +36,7 @@ Everything is erased after the time its writer chose, from 3 days to 1 month. Ot
 
 If you remove it earlier, other outposts hear of that when the next runner comes by.
 
-## For operators
+## For those who look after an outpost
 
 - Nobody checks what people write. Someone could check in for another person, or as another person. Before you act on it, ask.
 - Do not list people who are hurt or have died. Tell their families in person.

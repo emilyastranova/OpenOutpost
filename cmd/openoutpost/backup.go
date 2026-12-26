@@ -68,7 +68,7 @@ func makeBackup(data, lib, secret string, withLib bool, to string) error {
 
 func restoreBackup(data, lib, secret, httpAddr, from string) error {
 	if running(data, httpAddr) {
-		return errors.New("this outpost is running. Stop it first, or restore under Operator, Backup")
+		return errors.New("this outpost is running. Stop it first, or restore under Duties, Backup")
 	}
 	pass, err := secretIn(secret)
 	if err != nil {

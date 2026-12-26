@@ -256,7 +256,7 @@ func (s *Server) readArticle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		s.message(w, r, 500, "Could not open this article", "The archive "+z.Title+" may be damaged. An operator can check it with: openoutpost check")
+		s.message(w, r, 500, "Could not open this article", "The archive "+z.Title+" may be damaged. Whoever runs this outpost can check it with: openoutpost check")
 		return
 	}
 	if a, b := strings.Index(c.HTML, "<video"), strings.Index(c.HTML, "</video>"); c.Script && a >= 0 && b > a && strings.Count(c.HTML, "<video") == 1 {
@@ -555,7 +555,7 @@ func (s *Server) pluginPage(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	req := plugins.Request{Method: r.Method, Path: "/" + strings.Trim(file, "/"), Query: map[string]string{}, Form: map[string]string{}, Operator: s.isOperator(r), Hide: s.hides(r), Code: s.guestCode(r), Lang: tongueOf(r).language()}
+	req := plugins.Request{Method: r.Method, Path: "/" + strings.Trim(file, "/"), Query: map[string]string{}, Form: map[string]string{}, Operator: s.duty(r).Moderator(), Roles: s.duty(r).IDs(), Hide: s.hides(r), Code: s.guestCode(r), Lang: tongueOf(r).language()}
 	if u := s.user(r); u != nil && p.Can("accounts") {
 		req.User = pluginUser(u)
 	}

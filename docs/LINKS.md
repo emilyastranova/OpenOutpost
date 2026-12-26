@@ -35,10 +35,10 @@ Nothing has to be sorted by hand. The next parcel holds everything, and what alr
 ## Setting one up
 
 1. Connect the radio or the cable.
-2. Open Operator, **Links**, and choose the kind. Say where the device is, such as `/dev/ttyACM0`, `COM3` or `192.168.1.40`.
+2. Open Duties, **Links**, and choose the kind. Say where the device is, such as `/dev/ttyACM0`, `COM3` or `192.168.1.40`.
 3. Press **Test it first**, and do the same at the other outposts.
 4. When the test says that it works, press **Start using it**.
-5. The outposts introduce themselves, and appear on the Links page with their codes. Compare each code with its operator, by voice if you can, and press **The code matches, trust it**. News goes over once both sides have done so. Outposts that trust each other already can skip this.
+5. The outposts introduce themselves, and appear on the Links page with their codes. Compare each code with someone there, by voice if you can, and press **The code matches, trust it**. News goes over once both sides have done so. Outposts that trust each other already can skip this.
 
 **Shared words** are optional. Outposts with different words ignore each other, so they keep strangers and their mistakes off your link. Without any, every outpost in reach can join, which is useful when you cannot agree on words first. Either way, only outposts you trust can bring you news.
 
@@ -83,7 +83,7 @@ What goes over a serial line is signed but not encrypted.
 | Nothing answered like a MeshCore radio | The radio needs companion firmware for the way you connect it. Close other programs that use the port. |
 | All channels are in use | Delete one in the MeshCore app. |
 | No other outpost was heard here yet | Check that both ends have the same settings and the same shared words. Bring radios closer together, or swap the TX and RX wires of a cable. |
-| Does not answer | It was heard before. It may be off or out of reach, or its operator has not trusted this outpost yet. |
+| Does not answer | It was heard before. It may be off or out of reach, or it has not trusted this outpost yet. |
 
 ### Trying it without equipment
 
@@ -127,7 +127,7 @@ Messages are framed as in SLIP: each one ends with the byte `C0`. Inside a messa
 
 ### In OpenOutpost itself
 
-A carrier is a small package like `internal/line`, which has about 150 lines. It provides a `link.Kind`: a name, the settings to ask the operator for, and a function that connects. That returns a `link.Carrier`, which sends and receives messages and states its `Traits`: how long a message can be, how long it takes, how patient to be, and how much is too much. Then add it to `carriers` in `internal/server/links.go`. The operator page, daily limit, resending, groups, trust, choice of what to send and filling in for other links all follow from that.
+A carrier is a small package like `internal/line`, which has about 150 lines. It provides a `link.Kind`: a name, the settings to ask the liaison for, and a function that connects. That returns a `link.Carrier`, which sends and receives messages and states its `Traits`: how long a message can be, how long it takes, how patient to be, and how much is too much. Then add it to `carriers` in `internal/server/links.go`. The operator page, daily limit, resending, groups, trust, choice of what to send and filling in for other links all follow from that.
 
 `internal/link/carrier.go` explains every part. The tests in `internal/link` run the exchange over made-up carriers, so add the traits of yours there.
 

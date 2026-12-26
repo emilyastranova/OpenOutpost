@@ -14,5 +14,5 @@
 </ul>{{else if not $d.Deep}}<p>Nothing matches “{{$d.Q}}”.{{if $d.Unindexed}} Try a deep search, or use fewer words.{{else}} Try fewer or simpler words.{{end}}</p>{{end}}
 {{if and $d.Unindexed (not $d.Deep)}}<section class="deep"><h2>Not what you need?</h2><p>{{if eq (len $d.Unindexed) 1}}This archive was{{else}}These archives were{{end}} only searched by title. A deep search reads every article, which can take a while with large archives.</p><ul>{{range $d.Unindexed}}<li>{{.Title}}, {{size .Size}}</li>{{end}}</ul>
 <form action="/search"><input type="hidden" name="q" value="{{$d.Q}}"><button name="deep" value="1">Deep search</button></form>
-{{if .Operator}}<p class="hint">You can make this instant by <a href="/operator/content#archives">building an index</a>.</p>{{end}}</section>{{end}}{{end}}
+{{if .Duty.Librarian}}<p class="hint">You can make this instant by <a href="/operator/content#archives">building an index</a>.</p>{{end}}</section>{{end}}{{end}}
 </div>{{end}}

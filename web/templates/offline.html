@@ -14,7 +14,7 @@
 <p>Pick collections to keep on this device. They are brought up to date whenever you open the site in range, and open when you are not. The Library, the Board and the other pages in the menu are always kept, so you can look around. Only what changed is fetched.</p>
 <form data-rules class="rules"><div data-packs></div>
 <fieldset><legend>Keep these, however old they are</legend>
-<label class="radio"><input type="checkbox" name="official" checked> Pinned or endorsed by the operator</label>
+<label class="radio"><input type="checkbox" name="official" checked> Pinned or endorsed</label>
 {{range $d.Categories}}<label class="radio"><input type="checkbox" name="category" value="{{.ID}}"> {{.Name}} posts</label>{{end}}
 <p class="hint">Pages and files you save one by one are always kept too.</p></fieldset>
 <label>Use at most <input type="number" name="limit" min="0" max="100000" inputmode="numeric" placeholder="no limit"> MB <span class="hint">When it is full, the oldest pages go first.</span></label></form>

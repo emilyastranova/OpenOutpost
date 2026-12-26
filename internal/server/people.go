@@ -20,11 +20,11 @@ import (
 
 // actor is whoever is making a change.
 type actor struct {
-	user     *accounts.Account
-	operator bool
-	system   bool   // the outpost itself or a plugin
-	code     string // a guest's code for something they added
-	brought  bool   // written by someone else, and brought here
+	user    *accounts.Account
+	duty    accounts.Duty // the roles they act with
+	system  bool          // the outpost itself or a plugin
+	code    string        // a guest's code for something they added
+	brought bool          // written by someone else, and brought here
 }
 
 // Browsers do not let a page without encryption replace a cookie set with it,
@@ -47,7 +47,7 @@ func (s *Server) actor(r *http.Request, code string) actor {
 	if strings.TrimSpace(code) == "" {
 		code = s.guestCode(r)
 	}
-	return actor{user: s.user(r), operator: s.isOperator(r), code: code}
+	return actor{user: s.user(r), duty: s.duty(r), code: code}
 }
 
 func (s *Server) token(r *http.Request) string {
@@ -98,17 +98,25 @@ func (s *Server) nameFree(name string, by actor) error {
 	if a := s.acc.ByName(name); a != nil {
 		return errors.New("that name belongs to someone with an account here. Sign in, or use a different name")
 	}
-	if !by.operator && (k == accounts.Key(s.config().Name) || k == "operator" || strings.Contains(strings.ToLower(name), "(plugin)")) {
-		return errors.New("that name is kept for the operator. Use a different name")
+	if by.duty == 0 && (k == accounts.Key(s.config().Name) || k == "operator" || accounts.Role(k) != 0 || strings.Contains(strings.ToLower(name), "(plugin)")) {
+		return errors.New("that name is kept for the people who look after this outpost. Use a different name")
 	}
 	return nil
 }
 
-const right = "operator" // on top of those in the accounts package
+const right = "role" // on top of those in the accounts package
+
+// lookAfter are the roles that may change what others added.
+func (s *Server) lookAfter(thing string) accounts.Duty {
+	if it, ok := s.db.Raw(thing); ok && (it.Kind == store.Page || it.Kind == store.Place) {
+		return accounts.Librarian
+	}
+	return accounts.Moderator
+}
 
 func (s *Server) rightTo(thing string, by actor) string {
 	r := s.acc.Right(thing, by.user, by.code)
-	if by.operator || by.system {
+	if by.system || by.duty&s.lookAfter(thing) != 0 {
 		if r == accounts.Own {
 			return r
 		}
@@ -127,9 +135,9 @@ func (s *Server) mayChange(thing string, by actor) error {
 		return errors.New("that code does not belong to this")
 	}
 	if s.acc.Owner(thing).Code != "" {
-		return errors.New("enter the code you got when you added this. If it is lost, ask the operator")
+		return errors.New("enter the code you got when you added this. If it is lost, ask someone who looks after this outpost")
 	}
-	return errors.New("only the person who added this, their helpers and the operator can change it")
+	return errors.New("only the person who added this, their helpers and those who look after it here can change it")
 }
 
 // access is what a page shows about changing the thing on it.
@@ -143,7 +151,7 @@ type access struct {
 
 func (a access) May() bool      { return a.Right != accounts.None }
 func (a access) Controls() bool { return controls(a.Right) }
-func (a access) Operator() bool { return a.Right == right }
+func (a access) ByRole() bool   { return a.Right == right }
 func (a access) ByCode() bool   { return a.Right == accounts.ByCode }
 
 // Mine reports whether the reader added it, rather than helps with it.
@@ -157,7 +165,7 @@ func (s *Server) access(r *http.Request, i store.Item) access {
 	if x.Controls() {
 		x.Helpers = s.acc.Usernames(o.Helpers)
 	}
-	if x.Operator() {
+	if x.ByRole() {
 		x.Owner = s.acc.Usernames([]string{o.Account})
 	}
 	return x
@@ -166,7 +174,7 @@ func (s *Server) access(r *http.Request, i store.Item) access {
 // counts reports whether a new revision may stand in for the page or place it
 // replaces. Everything written here was checked when it was saved. What
 // another outpost says about a page it did not start is only a suggestion,
-// until the operator endorses it.
+// until a librarian endorses it.
 func (s *Server) counts(i store.Item) bool {
 	if i.Replaces == "" || i.From == nil || i.Endorsed {
 		return true
@@ -177,7 +185,7 @@ func (s *Server) counts(i store.Item) bool {
 
 // current picks the revision to show. The list has the newest first.
 func (s *Server) current(revs []post) post {
-	for _, p := range revs { // operators see hidden revisions, but not first
+	for _, p := range revs { // moderators see hidden revisions, but not first
 		if !p.Hidden && s.counts(p.Item) {
 			return p
 		}
@@ -187,7 +195,7 @@ func (s *Server) current(revs []post) post {
 
 // claim notes who added something, and gives a guest their code.
 func (s *Server) claim(id string, by actor) string {
-	if by.system || by.user == nil && by.operator {
+	if by.system || by.user == nil && by.duty != 0 {
 		return ""
 	}
 	code, err := s.acc.Claim(id, by.user)
@@ -290,11 +298,15 @@ func (s *Server) own(w http.ResponseWriter, r *http.Request) {
 	}
 	got := s.rightTo(thing, by)
 	if !controls(got) {
-		fail(errors.New("only the person who added this and the operator can do that"))
+		fail(errors.New("only the person who added this and those who look after it here can do that"))
 		return
 	}
 	switch r.FormValue("do") {
 	case "remove":
+		if got == right {
+			fail(errors.New("only the person who added this can delete it. A moderator can hide it"))
+			return
+		}
 		if r.FormValue("sure") == "" {
 			fail(errors.New("tick the box to confirm, because this cannot be undone"))
 			return
@@ -312,6 +324,12 @@ func (s *Server) own(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, to, http.StatusSeeOther)
 		return
 	case "share":
+		// Whoever owns a post can edit it, so nobody may hand out what others
+		// wrote.
+		if got == right && it.Kind != store.Page && it.Kind != store.Place {
+			fail(errors.New("only the person who added this can do that"))
+			return
+		}
 		ids, err := s.acc.Helpers(r.FormValue("helpers"))
 		if err != nil {
 			fail(err)
@@ -438,18 +456,18 @@ func (s *Server) slow(w http.ResponseWriter, r *http.Request, name string) bool 
 // reserved keeps people from using a name that would mislead others.
 func (s *Server) reserved(name string) error {
 	k := accounts.Key(name)
-	if slices.Contains([]string{"operator", "admin", "administrator", "anonymous", "guest", "outpost", accounts.Key(s.config().Name)}, k) {
+	if slices.Contains([]string{"operator", "admin", "administrator", "anonymous", "guest", "outpost", "steward", "moderator", "librarian", "announcer", "liaison", "technician", accounts.Key(s.config().Name)}, k) {
 		return errors.New("that name is kept for the outpost. Choose another")
 	}
 	for _, x := range s.allKeys() {
 		if x.Endorsed && accounts.Key(x.Author) == k {
-			return errors.New("that name belongs to a verified signing key. Choose another, or ask the operator")
+			return errors.New("that name belongs to a verified signing key. Choose another, or ask a liaison")
 		}
 	}
 	return nil
 }
 
-var errClosed = errors.New("the operator has turned off new accounts")
+var errClosed = errors.New("new accounts are turned off here. Ask a steward for one")
 
 func (s *Server) accountNew(w http.ResponseWriter, r *http.Request) {
 	name := r.FormValue("username")
@@ -459,7 +477,7 @@ func (s *Server) accountNew(w http.ResponseWriter, r *http.Request) {
 		}
 		s.showAccount(w, r, 400, accountPage{NewError: full(err), Name: name, New: true})
 	}
-	if s.config().NoSignUp && !s.isOperator(r) {
+	if s.config().NoSignUp && !s.duty(r).Steward() {
 		fail(errClosed)
 		return
 	}
@@ -471,9 +489,9 @@ func (s *Server) accountNew(w http.ResponseWriter, r *http.Request) {
 		fail(err)
 		return
 	}
-	// The operator can make one for someone else, who then chooses how to
+	// A steward can make one for someone else, who then chooses how to
 	// sign in with the recovery code.
-	other := s.isOperator(r) && r.FormValue("for") != ""
+	other := s.duty(r).Steward() && r.FormValue("for") != ""
 	var a *accounts.Account
 	var code string
 	var err error
@@ -597,6 +615,8 @@ func (s *Server) accountChange(w http.ResponseWriter, r *http.Request) {
 		case "delete":
 			if r.FormValue("sure") == "" {
 				err = errors.New("tick the box to confirm")
+			} else if s.lastSteward(u.ID) {
+				err = errLastSteward
 			} else if err = s.acc.Delete(u.ID); err == nil {
 				s.dropFace(u.ID)
 				s.accountSignOut(w, r)
@@ -661,13 +681,20 @@ func (s *Server) person(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a := s.acc.ByName(r.PathValue("username"))
-	if a == nil || a.Username != r.PathValue("username") || a.Suspended && !s.isOperator(r) {
+	if a == nil || a.Username != r.PathValue("username") || a.Suspended && !s.duty(r).Sees() {
 		s.notFound(w, r)
 		return
 	}
 	u := s.user(r)
-	d := map[string]any{"Name": a.Shown(), "Username": a.Username, "Pronouns": a.Pronouns, "Bio": bio(a.Bio, s.mentions("", 0)), "Face": faceURL(a), "Self": u != nil && u.ID == a.ID, "Has": len(a.Contacts) > 0, "Operator": a.Operator}
-	if !a.Members || u != nil || s.isOperator(r) {
+	d := map[string]any{"Name": a.Shown(), "Username": a.Username, "Pronouns": a.Pronouns, "Bio": bio(a.Bio, s.mentions("", 0)), "Face": faceURL(a), "Self": u != nil && u.ID == a.ID, "Has": len(a.Contacts) > 0, "Roles": roleNames(a.Duty())}
+	if s.duty(r)&judges != 0 || u != nil && u.ID == a.ID {
+		d["Paused"] = a.IsPaused()
+		d["PausedUntil"] = a.Paused
+	}
+	d["Account"], d["Reasons"], d["Suspended"] = true, Reasons, a.Suspended
+	d["Closed"] = a.Duty() != 0 && !s.duty(r).Steward()
+	d["Full"] = a.Name != "" || a.Pronouns != "" || a.Bio != "" || a.Picture != "" || len(a.Contacts) > 0
+	if !a.Members || u != nil || s.duty(r) != 0 {
 		var l []way
 		for _, c := range a.Contacts {
 			l = append(l, way{Contact{Name: c.How, Detail: c.Detail}})
@@ -702,7 +729,7 @@ func (s *Server) passkey(w http.ResponseWriter, r *http.Request) {
 		apiError(w, r, 403, "that took too long. Reload this page and confirm it is you")
 		return
 	}
-	if (step == "join" || step == "create") && s.config().NoSignUp && !s.isOperator(r) {
+	if (step == "join" || step == "create") && s.config().NoSignUp && !s.duty(r).Steward() {
 		apiError(w, r, 403, errClosed.Error())
 		return
 	}
@@ -783,7 +810,7 @@ func (s *Server) passkey(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, 200, map[string]bool{"ok": true})
 }
 
-// --- For the operator -----------------------------------------------------
+// --- For stewards ---------------------------------------------------------
 
 func (s *Server) accountsPage(w http.ResponseWriter, r *http.Request) {
 	s.showAccounts(w, r, 200, map[string]any{})
@@ -792,32 +819,60 @@ func (s *Server) accountsPage(w http.ResponseWriter, r *http.Request) {
 func (s *Server) showAccounts(w http.ResponseWriter, r *http.Request, status int, d map[string]any) {
 	c := s.config()
 	d["List"], d["AccountsOnly"], d["NoSignUp"], d["Today"] = s.acc.List(), c.AccountsOnly, c.NoSignUp, time.Now().Unix()/86400*86400
+	d["Roles"], d["Alone"], d["Asked"] = Roles, s.alone(r), r.URL.Query().Get("asked") != ""
 	s.render(w, r, status, "accounts", "Accounts", "operator", d)
 }
 
 func (s *Server) accountsSave(w http.ResponseWriter, r *http.Request) {
-	id := r.FormValue("id")
-	do := r.FormValue("do")
-	if u := s.user(r); u != nil && u.ID == id && (do == "suspend" || do == "delete") {
-		s.showAccounts(w, r, 400, map[string]any{"Error": "That is your own account. Delete it under My account, or ask another operator."})
+	id, do := r.FormValue("id"), r.FormValue("do")
+	fail := func(err error) { s.showAccounts(w, r, 400, map[string]any{"Error": full(err)}) }
+	u, a := s.user(r), s.acc.Get(id)
+	if a == nil && do != "settings" {
+		fail(accounts.ErrGone)
 		return
 	}
+	self := u != nil && u.ID == id
+	switch do {
+	case "suspend", "delete":
+		if self {
+			fail(errors.New("that is your own account. Delete it under My account, or ask another steward"))
+			return
+		}
+		if a.Duty().Steward() {
+			fail(errors.New("they are a steward. Take that role away first"))
+			return
+		}
+	case "recovery":
+		// Or one steward could get into the account of another.
+		if a.Duty().Steward() && !self && !s.hasPassword(r) {
+			fail(errors.New("a new code for a steward takes the operator password"))
+			return
+		}
+	}
+	e := s.signed(r, accounts.Steward, do)
 	var err error
 	switch do {
-	case "operator", "member":
-		err = s.acc.SetOperator(id, do == "operator")
-	case "settings":
-		s.mu.Lock()
-		c := s.cfg
-		c.AccountsOnly, c.NoSignUp = r.FormValue("posting") == "accounts", r.FormValue("signup") == "closed"
-		if err = SaveConfig(s.opt.DataDir, c); err == nil {
-			s.cfg = c
+	case "give", "take":
+		waits, err := s.roleSave(r, id)
+		if err != nil {
+			fail(err)
+			return
 		}
-		s.mu.Unlock()
+		to := "/operator/accounts"
+		if waits {
+			to += "?asked=1"
+		}
+		http.Redirect(w, r, to, http.StatusSeeOther)
+		return
+	case "settings":
+		err = s.update(func(c *Config) error {
+			c.AccountsOnly, c.NoSignUp = r.FormValue("posting") == "accounts", r.FormValue("signup") == "closed"
+			return nil
+		})
 	case "recovery":
-		a := s.acc.Get(id)
 		var code string
 		if code, err = s.acc.NewRecovery(id); err == nil {
+			s.note(e)
 			s.showAccounts(w, r, 200, map[string]any{"Code": code, "CodeFor": a.Username})
 			return
 		}
@@ -830,16 +885,18 @@ func (s *Server) accountsSave(w http.ResponseWriter, r *http.Request) {
 	case "delete":
 		if r.FormValue("sure") == "" {
 			err = errors.New("tick the box to confirm")
-		} else {
-			if err = s.acc.Delete(id); err == nil {
-				s.dropFace(id)
-			}
+		} else if err = s.acc.Delete(id); err == nil {
+			s.dropFace(id)
 		}
-	}
-	if err != nil {
-		s.showAccounts(w, r, 400, map[string]any{"Error": full(err)})
+	default:
+		s.notFound(w, r)
 		return
 	}
+	if err != nil {
+		fail(err)
+		return
+	}
+	s.note(e)
 	http.Redirect(w, r, "/operator/accounts", http.StatusSeeOther)
 }
 
@@ -881,7 +938,10 @@ func pluginUser(a *accounts.Account) *plugins.User {
 }
 
 func (s *Server) PluginNameFree(name string, user, operator bool) error {
-	by := actor{operator: operator}
+	by := actor{}
+	if operator {
+		by.duty = accounts.Moderator
+	}
 	if user {
 		return nil
 	}

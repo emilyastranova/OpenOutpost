@@ -123,7 +123,7 @@ func TestPictures(t *testing.T) {
 
 	// Hiding and removing.
 	x.login()
-	x.form("/operator/moderate", "target", post.ID, "action", "hide")
+	x.form("/operator/moderate", "target", post.ID, "action", "hide", "reason", "spam")
 	if r, _ := x.do("GET", "/images/"+id[1]+".jpg", "", ""); r.StatusCode != 200 {
 		t.Error("operators should still see hidden pictures")
 	}

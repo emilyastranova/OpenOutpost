@@ -3,6 +3,7 @@ package server
 import (
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"regexp"
 	"strings"
@@ -28,7 +29,7 @@ func TestReports(t *testing.T) {
 
 	has(t, guest.get("/board/"+bad.ID), "/report/"+bad.ID)
 	hasNot(t, op.get("/board/"+bad.ID), "/report/")
-	has(t, guest.get("/report/"+bad.ID), "Drink bleach", "Neither the operator")
+	has(t, guest.get("/report/"+bad.ID), "Drink bleach", "Neither the moderators")
 	if a, b := guest.report(bad.ID, "", ""), guest.report(bad.ID, "other", " "); a != 400 || b != 400 {
 		t.Error("an empty report:", a, b)
 	}
@@ -37,7 +38,7 @@ func TestReports(t *testing.T) {
 	guest.report(bad.ID, "danger", "Really, <b>do</b> something") // the same person again
 	ann.report(bad.ID, "spam", "")
 	page := op.get("/operator")
-	has(t, page, "Drink bleach", "Really, &lt;b&gt;do&lt;/b&gt; something", "a guest", "@ann", "Operator (1)")
+	has(t, page, "Drink bleach", "Really, &lt;b&gt;do&lt;/b&gt; something", "a guest", "@ann", "Duties (1)")
 	hasNot(t, page, "neighbour")
 	has(t, op.get("/api/v1/news"), "Reported: Drink bleach")
 
@@ -62,11 +63,11 @@ func TestReports(t *testing.T) {
 	}
 	hasNot(t, op.get("/operator"), "Drink bleach")
 	x.visitor().join("Bo").report(bad.ID, "danger", "")
-	has(t, op.get("/operator"), "Drink bleach", "You kept it before", "@bo")
+	has(t, op.get("/operator"), "Drink bleach", "A moderator kept it before", "@bo")
 
 	// Hidden: closed, and no longer there to report.
-	op.form("/operator/moderate", "target", bad.ID, "action", store.Hide, "back", "/operator#reports")
-	if len(x.s.openReports()) != 0 || len(x.s.reports.Things) != 0 {
+	op.form("/operator/moderate", "target", bad.ID, "action", store.Hide, "reason", "danger", "back", "/operator#reports")
+	if len(x.s.openReports(httptest.NewRequest("GET", "/", nil))) != 0 || len(x.s.reports.Things) != 0 {
 		t.Error("still open after hiding it")
 	}
 	if st := guest.report(bad.ID, "danger", ""); st != 404 {
@@ -93,12 +94,12 @@ func TestReportKinds(t *testing.T) {
 		t.Error("bulletin:", st)
 	}
 	g.report(first.ID, "danger", "") // by an old address: the same page
-	if n := len(x.s.openReports()); n != 3 {
+	if n := len(x.s.openReports(httptest.NewRequest("GET", "/", nil))); n != 3 {
 		t.Error("open:", n)
 	}
 	op := x.visitor()
 	op.login()
-	has(t, op.get("/operator"), "A nasty reply", "Do not boil it", "Ann&#39;s empty house", "Operator (3)")
+	has(t, op.get("/operator"), "A nasty reply", "Do not boil it", "Ann&#39;s empty house", "Duties (3)")
 
 	// A change after the report shows, and reports survive a restart.
 	x.add(store.Record{Kind: store.Page, Title: "Water", Body: "Boil it for a minute", Author: "A", Replaces: first.ID})
@@ -111,7 +112,7 @@ func TestReportKinds(t *testing.T) {
 	if err := x.s.moderateItem(reply.ID, store.Remove); err != nil {
 		t.Fatal(err)
 	}
-	if n := len(x.s.openReports()); n != 2 {
+	if n := len(x.s.openReports(httptest.NewRequest("GET", "/", nil))); n != 2 {
 		t.Error("open after one was removed:", n)
 	}
 }

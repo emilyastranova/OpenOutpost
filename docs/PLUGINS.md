@@ -9,11 +9,11 @@ data/plugins/hello/
   assets/        optional images and CSS, served at /x/hello/assets/
 ```
 
-`openoutpost plugin hello` creates one to start from. Turn it on under Operator, **Plugins**. After editing, press **Start again** there. Only that plugin restarts, never the outpost. The plugins that come with OpenOutpost are inside the program, and their source is in `plugins/`. `plugins/jobs` is a good one to read first. A folder in `data/plugins/` with the same name as one of them takes its place.
+`openoutpost plugin hello` creates one to start from. Turn it on under Duties, **Plugins**. After editing, press **Start again** there. Only that plugin restarts, never the outpost. The plugins that come with OpenOutpost are inside the program, and their source is in `plugins/`. `plugins/jobs` is a good one to read first. A folder in `data/plugins/` with the same name as one of them takes its place.
 
 ## Passing it on
 
-Zip the folder, and any operator can add it under Operator, **Plugins**. Adding a zip file with the same `id` updates the plugin. It keeps what it stored, so read old data with care. If the new version does not start, the old one runs again, and **Back to** returns to it later. A version that asks for more permissions stays off until the operator agrees. **Download** makes a zip file of any plugin.
+Zip the folder, and any technician can add it under Duties, **Plugins**. Adding a zip file with the same `id` updates the plugin. It keeps what it stored, so read old data with care. If the new version does not start, the old one runs again, and **Back to** returns to it later. A version that asks for more permissions stays off until the operator agrees. **Download** makes a zip file of any plugin.
 
 A zip file can have up to 500 files and 32 MB.
 
@@ -24,7 +24,7 @@ A zip file can have up to 500 files and 32 MB.
   "id": "hello",
   "name": "Hello",
   "version": "0.1.0",
-  "description": "Shown to the operator.",
+  "description": "Shown to technicians.",
   "api": 1,
   "permissions": ["storage"]
 }
@@ -45,8 +45,8 @@ A zip file can have up to 500 files and 32 MB.
 | `share` | `outpost.share`, which sends entries to other outposts and reads theirs |
 | `links` | `outpost.link`, which adds a kind of [link](LINKS.md) |
 | `sound` | Links that use the speaker and microphone |
-| `devices` | Links that use a serial port or a network address the operator enters |
-| `browser.scripts` | Serving `.js` files from `assets/`. They can do anything a visitor can, including an operator. |
+| `devices` | Links that use a serial port or a network address a liaison enters |
+| `browser.scripts` | Serving `.js` files from `assets/`. They can do anything a visitor can, including someone on duty. |
 
 ## Pages
 
@@ -58,7 +58,7 @@ outpost.page("/", { title: "Hello", nav: true }, function (req) {
 
 The address is `/x/<id>` plus the path. `nav: true` adds it to the site menu. `offline: true` lists it on the Offline page, so people can save and download it. With `also: fn`, a function that returns `[{path, version, time}]`, further pages such as single entries are saved along with it. Change `version` when the page changes. `carry: "By sound"`, with `about: "…"`, lists the page under **Carry updates** as a way for runners to carry news. Use it instead of `nav` for that. The app keeps such pages for use out of range, as it does with those in the menu, and if the plugin adds a kind of link, the list shows whether one is on here. `keep: ["/add"]` names further pages that every device should have out of range, up to ten, such as a [form](#forms-that-work-out-of-range). They are stored on the device, so leave out what others who use it must not see. Paths match exactly.
 
-`req` has `method` ("GET" or "POST"), `path`, `query`, `form`, `body` (for JSON posts), `operator` (true if an operator is signed in), `user` (with `accounts`: the account signed in, or null, with `id`, `username`, the `name` to show, `pronouns`, `picture` (an address, or "") and `contact`, the first way to reach them), `download` (true if the page is going into a file, so forms are no use), and `from` and `to` (with `download`, the dates to include, in milliseconds, or 0 for no limit).
+`req` has `method` ("GET" or "POST"), `path`, `query`, `form`, `body` (for JSON posts), `operator` (true if a moderator is on duty, who may change any entry), `roles` (every [role](ROLES.md) they act with, such as `["librarian"]`), `user` (with `accounts`: the account signed in, or null, with `id`, `username`, the `name` to show, `pronouns`, `picture` (an address, or "") and `contact`, the first way to reach them), `download` (true if the page is going into a file, so forms are no use), and `from` and `to` (with `download`, the dates to include, in milliseconds, or 0 for no limit).
 
 Return a string of HTML, shown inside the site layout, or an object:
 
@@ -88,7 +88,7 @@ if (!own.may(req, entry)) error = own.refusal(entry);    // when changing
 | --- | --- |
 | `claim(req, x)` | Makes whoever sent the form the owner. Returns a code for guests, and "" for others. |
 | `receipt(code, what)` | HTML that tells them how to change it later. The code cannot be shown again. |
-| `may(req, x)` | Whether they may change it: the operator, the owner, a helper, or the right `code` in the form |
+| `may(req, x)` | Whether they may change it: a moderator, the owner, a helper, or the right `code` in the form |
 | `controls(req, x)` | The same without helpers, for removing it |
 | `possible(req, x)` | Whether to show a form for changing it at all. Guests see it once they enter their code on the page `/code`. |
 | `field(req, x)` | An input for the code, if this visitor sent one with the form. Usually "". |
@@ -127,7 +127,7 @@ if (!own.may(req, entry)) error = own.refusal(entry);    // when changing
 
 ## Adding a kind of link
 
-A plugin can add a way for outposts to exchange news. It turns messages into sound or bytes and back. The outpost does the rest: the device, resending, trust, daily limits, tests and the page for the operator. `plugins/sound` is a full example.
+A plugin can add a way for outposts to exchange news. It turns messages into sound or bytes and back. The outpost does the rest: the device, resending, trust, daily limits, tests and the page for liaisons. `plugins/sound` is a full example.
 
 ```js
 outpost.link.provide({
@@ -146,7 +146,7 @@ outpost.link.provide({
 });
 ```
 
-With `"stream"`, the operator enters a serial port or an address, and `encode` and `decode` work with a `Uint8Array`. If a field has the ID `speed`, a serial port is opened at that speed. With `"sound"`, they work with a `Float32Array` of samples from -1 to 1, 48000 a second. Fields have either `options` or `check: true`. A second kind in the same plugin needs an `id`.
+With `"stream"`, a liaison enters a serial port or an address, and `encode` and `decode` work with a `Uint8Array`. If a field has the ID `speed`, a serial port is opened at that speed. With `"sound"`, they work with a `Float32Array` of samples from -1 to 1, 48000 a second. Fields have either `options` or `check: true`. A second kind in the same plugin needs an `id`.
 
 Messages may get lost or damaged. The outpost notices, and sends them again. `open` can also return:
 
@@ -160,7 +160,7 @@ Messages may get lost or damaged. The outpost notices, and sends them again. `op
 | `quiet` | `true` to say nothing until someone calls |
 | `relayed` | `true` if others pass messages on, so answers can take longer |
 | `busy()` | `true` while a message is arriving |
-| `facts()` | `[[label, text]]` for the operator, such as how strong the signal is |
+| `facts()` | `[[label, text]]` for liaisons, such as how strong the signal is |
 
 `outpost.sound.fft(re, im)` and `outpost.sound.find(samples, pattern)` do the slow parts of a modem outside the interpreter. The first is a Fourier transform in place, for lengths that are a power of two. The second returns where a pattern fits best and how well, from 0 to 1.
 

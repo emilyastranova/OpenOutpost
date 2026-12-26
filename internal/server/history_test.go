@@ -2,6 +2,7 @@ package server
 
 import (
 	"encoding/json"
+	"openoutpost/internal/accounts"
 	"regexp"
 	"strings"
 	"testing"
@@ -94,7 +95,7 @@ func TestEditing(t *testing.T) {
 	}
 
 	// A hidden post hides its history. Starting again changes nothing.
-	bo.form("/operator/moderate", "target", id, "action", "hide")
+	bo.form("/operator/moderate", "target", id, "action", "hide", "reason", "spam")
 	if r, _ := guest.do("GET", "/history/"+id, "", ""); r.StatusCode != 404 {
 		t.Error("the history of a hidden post can be read")
 	}
@@ -143,7 +144,7 @@ func TestEditsTravel(t *testing.T) {
 		}
 	}
 	// Nobody elsewhere can put an edit on it.
-	if _, _, err := b.s.contributeAs(store.Record{Kind: store.Post, Title: "Bridge open", Body: "x", Replaces: id}, actor{operator: true}); err == nil {
+	if _, _, err := b.s.contributeAs(store.Record{Kind: store.Post, Title: "Bridge open", Body: "x", Replaces: id}, actor{duty: accounts.Every}); err == nil {
 		t.Error("another outpost edited it")
 	}
 

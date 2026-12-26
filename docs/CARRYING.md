@@ -1,6 +1,6 @@
 # Carrying updates between outposts
 
-When there is no network between outposts, people walk the news from one to the next. OpenOutpost calls what they carry a **parcel**: one file with everything new since the last visit. This page is for operators and runners. The [last part](#file-format) describes the format.
+When there is no network between outposts, people walk the news from one to the next. OpenOutpost calls what they carry a **parcel**: one file with everything new since the last visit. This page is for runners and for those who look after an outpost. The [last part](#file-format) describes the format.
 
 ## For runners
 
@@ -12,7 +12,7 @@ The **Carry updates** page lists the ways to carry news. A file works at every o
 
 **Loading it into the app.** Open **Read what you carry** on the Carry updates page, or press **Load a parcel into the app** on the Offline page, and choose the parcel. Everything in it is then saved in the app like other offline pages. Out of range, posts are on the Board, pages and files in the Library, places on the map, bulletins on their page, and listings with their plugin. Search on the Offline page finds them too. In range, the pages show what the outpost has, and what you carry stays under **Offline**.
 
-- The app says which outpost each thing is from, and whether the operator of your outpost trusts it. It checks every signature if the browser can, and says so if it cannot.
+- The app says which outpost each thing is from, and whether your outpost trusts it. It checks every signature if the browser can, and says so if it cannot.
 - Files that a browser can open are saved too: text, web pages, PDF, e-books, pictures, sound and video, up to 300 MB each. Archives, maps and apps need an outpost to open them, so they stay in the parcel file.
 - A new name, new pronouns or a new picture count for what people wrote before as well. Pictures of people come along if the parcel has pictures.
 - To save files and pages, the app needs the [secure address](../README.md). Without it, you can still read the news under **Read what you carry**.
@@ -25,11 +25,11 @@ A phone keeps the app of each outpost apart, so the app of the next outpost cann
 
 If you often go between outposts, turn on **Carry news by itself** under **Carry updates**. Whenever the app is open and in range of an outpost, it hands over what you have from others and picks up what is new. This is off unless you turn it on, and only counts for that device.
 
-- Each address is an app of its own to a phone. Use the same app on the whole round. It also looks for outposts at other addresses: those the operator trusts are found by themselves if they have told their address, and you can add more.
+- Each address is an app of its own to a phone. Use the same app on the whole round. It also looks for outposts at other addresses: those your outpost trusts are found by themselves if they have told their address, and you can add more.
 - A phone only talks to an outpost whose certificate it has accepted. Open each one once in the browser.
 - Phones stop apps that are not open, so open it when you arrive.
 - Library files and maps are not included. Take those along in a parcel file.
-- Operators see these deliveries in their log like any other, and unconfirmed outposts still have to wait.
+- Liaisons see these deliveries in their log like any other, and unconfirmed outposts still have to wait.
 
 ### Bringing news to people
 
@@ -73,11 +73,13 @@ A parcel is not secret. Anyone who finds it can read it, though everything in it
 
 Between visits, two outposts can also exchange news over a [link](LINKS.md), such as a pair of radios.
 
-## For operators
+## For those who look after an outpost
+
+Most of this is for liaisons, one of the [roles](ROLES.md) at an outpost.
 
 ### Knowing who sent it
 
-Every outpost has a **code**, such as `R7A99-Z7AAA-3852Q-C2NNE`. It is on the Carry updates page and under Operator, **Other outposts**. Compare codes once with the other operator, in person, over the radio or on paper. If they match, press **The code matches, trust it**.
+Every outpost has a **code**, such as `R7A99-Z7AAA-3852Q-C2NNE`. It is on the Carry updates page and under Duties, **Other outposts**. Compare codes once with someone there, in person, over the radio or on paper. If they match, press **The code matches, trust it**.
 
 | | Arrives | Shown |
 | --- | --- | --- |
@@ -85,15 +87,15 @@ Every outpost has a **code**, such as `R7A99-Z7AAA-3852Q-C2NNE`. It is on the Ca
 | From one you have not confirmed | Waits until you accept it, up to 64 MB | Marked as not confirmed |
 | From one you blocked | Refused | Hidden |
 
-When a parcel has to wait, operators see it at the top of every page and in What's new, also in their normal view. If they turned on notifications, their device tells them.
+When a parcel has to wait, liaisons see it at the top of every page and in What's new, also in their normal view. If they turned on notifications, their device tells them.
 
-Everyone else can choose to read waiting news before it is accepted, under **What's new** or in their account. This is off until they turn it on. The news stays on a page of its own, marked as not confirmed, and is not passed on, searched or put on the front page. Pictures and files still wait for the operator, and nothing from a blocked outpost is shown.
+Everyone else can choose to read waiting news before it is accepted, under **What's new** or in their account. This is off until they turn it on. The news stays on a page of its own, marked as not confirmed, and is not passed on, searched or put on the front page. Pictures and files still wait, and nothing from a blocked outpost is shown.
 
 Every item keeps the signature of the outpost where it was written, and lists the outposts it passed through. So if Birch hands you something from Cedar, you can see that Cedar wrote it and that Birch did not change it.
 
 ### Official news
 
-Under **Bulletins**, an operator can publish notices that appear at the top of the front page, here and at every outpost that trusts this one. Publishing a new version of a bulletin replaces the old one wherever it has gone, and a bulletin can end on a set date.
+Under **Bulletins**, an announcer can publish notices that appear at the top of the front page, here and at every outpost that trusts this one. Publishing a new version of a bulletin replaces the old one wherever it has gone, and a bulletin can end on a set date.
 
 ### What travels
 
@@ -110,19 +112,19 @@ People who wrote something that travels are described along with it: username, d
 
 ### Removing something from elsewhere
 
-**Hide** keeps a post where only operators can see it, and can be undone at any time. **Remove for good** erases it, and the outpost refuses it whenever a parcel brings it again. If you change your mind, press **Accept it again** in the list of removed posts on the Operator page. The post comes back with the next parcel that has it. That is one made for **Any outpost**, or one made for yours after a runner has taken a new parcel from you to there.
+**Hide** keeps a post where only moderators and stewards can see it, and can be undone at any time. **Remove for good** is for stewards. It erases the post, and the outpost refuses it whenever a parcel brings it again. If you change your mind, press **Accept it again** in the list of removed posts under **Duties**. The post comes back with the next parcel that has it. That is one made for **Any outpost**, or one made for yours after a runner has taken a new parcel from you to there.
 
 ### Hiding an outpost
 
-Blocking is for operators, and applies to everyone. Anyone can also hide an outpost for themselves, under **Outposts** at the foot of every page. Its news still arrives, and others still see it.
+Blocking is for liaisons, and applies to everyone. Anyone can also hide an outpost for themselves, under **Outposts** at the foot of every page. Its news still arrives, and others still see it.
 
-What someone wrote can only be changed at the outpost where they wrote it. If a page is changed at another outpost, that arrives as a suggestion, and the operator can endorse it.
+What someone wrote can only be changed at the outpost where they wrote it. If a page is changed at another outpost, that arrives as a suggestion, and a librarian can endorse it.
 
 ### Updating OpenOutpost by hand
 
 1. On any computer with the source, run `./build.sh kit` and copy `dist/` to `data/kit/` at one outpost.
 2. Tick **OpenOutpost itself** when packing a parcel there. **OpenOutpost and the dev kit** also takes the Go tools along, which are much larger.
-3. The receiving operator must have allowed new versions from that outpost, which is a separate step from trusting its news. The version then shows under **Other outposts**, and is installed when they press **Install and restart**.
+3. A liaison at the receiving outpost must have allowed new versions from that outpost, which is a separate step from trusting its news. The version then shows under **Other outposts**, and is installed when they press **Install and restart**.
 
 Before it replaces anything, the outpost checks the signature and checksum again and runs the new program once. The old program stays next to it with `.old` added to its name.
 
@@ -136,7 +138,7 @@ To check a parcel without an outpost:
 openoutpost verify FILE.parcel
 ```
 
-Keep a backup of `data/identity.json`. It is the outpost's signing key. If you lose it, others have to compare codes again. If someone copies it, they can sign as you, so delete the file to get a new identity and tell the other operators to block the old code.
+Keep a backup of `data/identity.json`. It is the outpost's signing key. If you lose it, others have to compare codes again. If someone copies it, they can sign as you, so delete the file to get a new identity and tell the other outposts to block the old code.
 
 ## File format
 

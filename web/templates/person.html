@@ -1,9 +1,13 @@
 {{define "content"}}{{$d := .Data}}<div class="wrap read">{{if $d.Face}}<img class="face big" src="{{$d.Face}}" alt="Picture of {{$d.Name}}" width="160" height="160">{{end}}<h1>{{$d.Name}}</h1>
-<p class="meta">{{if not $d.Home}}@{{end}}{{$d.Username}}{{if $d.Pronouns}}, {{$d.Pronouns}}{{end}}{{if $d.Operator}} <span class="tag outpost">Operator</span>{{end}}</p>
+<p class="meta">{{if not $d.Home}}@{{end}}{{$d.Username}}{{if $d.Pronouns}}, {{$d.Pronouns}}{{end}}{{range $d.Roles}} <span class="tag outpost">{{t .}}</span>{{end}}{{if $d.Suspended}} <span class="tag bad">Suspended</span>{{end}}</p>
+{{if $d.Paused}}<p class="notice">Posting is paused until {{date $d.PausedUntil}}.</p>{{end}}
 {{if $d.Home}}<aside class="prov community" aria-label="Where this person is from"><p>{{$d.Name}} has an account at <strong>{{$d.Home}}</strong>, not here.{{with $d.HomeAbout}} That outpost says it is for: {{.}}.{{end}}</p>{{if not $d.Trusted}}<p class="warn">Nobody here has confirmed that outpost.</p>{{end}}<p class="fp">Outpost {{$d.HomeCode}}. <a href="/outposts#{{$d.HomeCode}}">About it</a></p></aside>{{end}}
 {{with $d.Bio}}<div class="prose bio">{{.}}</div>{{end}}
 {{if $d.Self}}<p><a class="button" href="/account">Change this page</a></p>{{end}}
 {{if $d.Contacts}}<section><h2>How to reach {{$d.Name}}</h2><ul class="list">{{range $d.Contacts}}<li class="item"><strong>{{.Name}}</strong><p class="detail way">{{if .Link}}<a href="{{.Link}}">{{.Detail}}</a>{{else}}{{.Detail}}{{end}}</p></li>{{end}}</ul></section>
 {{else if $d.Has}}<p><a href="/account?back={{.Here}}">Sign in</a> to see how to reach {{$d.Name}}.</p>{{end}}
+{{if and $d.Account .Duty.Sees (not $d.Self)}}<details class="own"><summary>Tools for your roles</summary>{{if $d.Closed}}<p>They have a role here, so only a steward can pause their posting.</p>{{else}}{{if $d.Paused}}<form method="post" action="/people/{{$d.Username}}"><button name="do" value="unpause">Let them post again</button></form>
+{{else}}<form method="post" action="/people/{{$d.Username}}" class="form"><label>Pause their posting for<select name="days"><option value="1">1 day</option><option value="3">3 days</option><option value="7">1 week</option></select></label>{{template "why" args $d.Reasons ""}}<p class="hint">They can still read everything. If guests may post here, they could write as a guest.</p><button name="do" value="pause">Pause</button></form>{{end}}
+{{if $d.Full}}<form method="post" action="/people/{{$d.Username}}"><button name="do" value="clear">Clear their profile</button></form>{{end}}{{end}}</details>{{end}}
 <section><h2>{{if $d.Home}}Brought here{{else}}Contributions{{end}}</h2><div data-fresh="posts">{{if $d.Posts}}<ul class="list">{{range $d.Posts}}{{template "row" .}}{{end}}</ul>{{else}}<p>Nothing yet.</p>{{end}}</div></section>
 </div>{{end}}

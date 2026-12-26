@@ -214,7 +214,7 @@ func TestContributionsAndModeration(t *testing.T) {
 	}
 	id := p["id"].(string)
 	b := x.get("/board/" + id)
-	has(t, b, "Community contribution", "The operator has not checked it", "<strong>north</strong>")
+	has(t, b, "Community contribution", "Nobody has checked it yet", "<strong>north</strong>")
 	hasNot(t, b, "onerror")
 	if code, _ := x.post(map[string]string{"kind": "reply", "parent": id, "body": "Thanks"}); code != 201 {
 		t.Error("reply", code)
@@ -224,7 +224,7 @@ func TestContributionsAndModeration(t *testing.T) {
 			t.Errorf("%v: %d", bad, code)
 		}
 	}
-	if code, _ := x.form("/operator/moderate", "target", id, "action", "hide"); code != 403 {
+	if code, _ := x.form("/operator/moderate", "target", id, "action", "hide", "reason", "spam"); code != 403 {
 		t.Error("moderation without signing in:", code)
 	}
 	if r, _ := x.do("POST", "/board", "application/x-www-form-urlencoded", "title=x", "Origin", "null", "Sec-Fetch-Site", "cross-site"); r.StatusCode != 403 {
@@ -236,9 +236,9 @@ func TestContributionsAndModeration(t *testing.T) {
 	root := pg["id"].(string)
 	x.login()
 	x.form("/operator/moderate", "target", root, "action", "endorse")
-	has(t, x.get("/community/"+root), "The operator has endorsed it")
+	has(t, x.get("/community/"+root), "It was checked and endorsed here")
 	x.post(map[string]string{"kind": "page", "title": "Rope", "body": "v2", "replaces": root})
-	has(t, x.get("/community/"+root), "v2", "The operator has not checked it", "Versions")
+	has(t, x.get("/community/"+root), "v2", "Nobody has checked it yet", "Versions")
 	has(t, x.get("/community/"+root+"?rev="+root), "v1", "earlier version")
 
 	var ch struct {
@@ -250,7 +250,7 @@ func TestContributionsAndModeration(t *testing.T) {
 	if len(ch.Items) != 4 {
 		t.Errorf("%d items", len(ch.Items))
 	}
-	x.form("/operator/moderate", "target", id, "action", "hide")
+	x.form("/operator/moderate", "target", id, "action", "hide", "reason", "spam")
 	json.Unmarshal([]byte(x.get(fmt.Sprintf("/api/v1/changes?since=%d", ch.Cursor))), &ch)
 	if len(ch.Removed) != 1 || ch.Removed[0] != id {
 		t.Errorf("removed %v", ch.Removed)
@@ -343,7 +343,7 @@ func TestSigning(t *testing.T) {
 	x.login()
 	k := x.s.allKeys()[0]
 	x.form("/operator/moderate", "target", k.ID, "action", "endorse")
-	has(t, x.get(page), "the operator has confirmed who holds the key")
+	has(t, x.get(page), "someone here has confirmed who holds the key")
 	if code, _ := x.post(map[string]string{"title": "x", "author": "dr ada"}); code != 400 {
 		t.Error("unsigned post used a verified name")
 	}

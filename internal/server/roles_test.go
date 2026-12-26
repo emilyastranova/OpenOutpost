@@ -2,6 +2,7 @@ package server
 
 import (
 	"encoding/json"
+	"openoutpost/internal/accounts"
 	"os"
 	"path/filepath"
 	"strings"
@@ -12,13 +13,28 @@ import (
 
 func (x *site) id(name string) string { return x.s.acc.ByName(name).ID }
 
-// role has the operator, signed in with the password, change someone's role.
+// role has someone with the password give or take roles, all of them for
+// "operator" and "member".
 func (x *site) role(name, do string) {
 	x.t.Helper()
 	boss := x.visitor()
 	boss.login()
-	if st, _ := boss.form("/operator/accounts", "id", x.id(name), "do", do); st != 200 {
-		x.t.Fatal(st)
+	x.s.limit = limiter{}
+	try := func(kv ...string) {
+		x.t.Helper()
+		if st, page := boss.form("/operator/accounts", append([]string{"id", x.id(name)}, kv...)...); st != 200 {
+			x.t.Fatal(st, page)
+		}
+	}
+	switch {
+	case do == "operator" || do == "member":
+		for i := range Roles { // the steward role goes last
+			try("do", map[string]string{"operator": "give", "member": "take"}[do], "role", Roles[len(Roles)-1-i].ID)
+		}
+	case accounts.Role(do) != 0:
+		try("do", "give", "role", do)
+	default:
+		try("do", do)
 	}
 }
 
@@ -34,8 +50,8 @@ func TestOperatorRole(t *testing.T) {
 				t.Error(why, u, r.StatusCode)
 			}
 		}
-		for _, f := range [][]string{{"/operator/moderate", "target", post, "action", "hide"}, {"/operator/accounts", "id", x.id("Bo"), "do", "suspend"},
-			{"/operator/accounts", "id", x.id("Ann"), "do", "operator"}, {"/bulletins", "title", "Fake", "body", "x"}, {"/operator/outposts", "do", "delete", "file", "x.parcel"}} {
+		for _, f := range [][]string{{"/operator/moderate", "target", post, "action", "hide", "reason", "spam"}, {"/operator/accounts", "id", x.id("Bo"), "do", "suspend"},
+			{"/operator/accounts", "id", x.id("Ann"), "do", "give", "role", "steward"}, {"/bulletins", "title", "Fake", "body", "x"}, {"/operator/outposts", "do", "delete", "file", "x.parcel"}} {
 			if st, _ := v.form(f[0], f[1:]...); st != 403 {
 				t.Error(why, f, st)
 			}
@@ -49,22 +65,22 @@ func TestOperatorRole(t *testing.T) {
 		t.Error("switched without the role:", st)
 	}
 	closed(ann, "after trying to switch")
-	hasNot(t, ann.get("/"), "View as")
+	hasNot(t, ann.get("/"), "On duty")
 
 	x.role("Ann", "operator")
-	has(t, ann.get("/"), "View as")
-	hasNot(t, ann.get("/"), `<a href="/operator">Operator</a>
+	has(t, ann.get("/"), "On duty")
+	hasNot(t, ann.get("/"), `<a href="/operator">Duties</a>
 `)
 	closed(ann, "normal view")
-	has(t, ann.get("/operator"), "Switch to the operator view")
+	has(t, ann.get("/operator"), "Go on duty")
 	hasNot(t, ann.get("/board/"+post), "/operator/moderate")
-	has(t, x.visitor().get("/people/ann"), "Operator</span>")
+	has(t, x.visitor().get("/people/ann"), "Steward</span>", "Librarian</span>")
 
 	if st, page := ann.form("/operator/view", "as", "operator", "back", "/board/"+post); st != 200 || !strings.Contains(page, "/operator/moderate") {
 		t.Error("no operator view:", st)
 	}
 	ann.get("/operator/accounts")
-	if st, _ := ann.form("/operator/moderate", "target", post, "action", "hide"); st != 200 {
+	if st, _ := ann.form("/operator/moderate", "target", post, "action", "hide", "reason", "spam"); st != 200 {
 		t.Error(st)
 	}
 	ann.form("/operator/moderate", "target", post, "action", "unhide")
@@ -72,7 +88,7 @@ func TestOperatorRole(t *testing.T) {
 	other := x.visitor()
 	x.s.limit = limiter{}
 	other.form("/account/sign-in", "username", "ann", "password", "a good password")
-	has(t, other.get("/"), "View as")
+	has(t, other.get("/"), "On duty")
 	closed(other, "their other device")
 	closed(bo, "someone else")
 
@@ -93,6 +109,8 @@ func TestOperatorRole(t *testing.T) {
 	x.role("Ann", "operator")
 	closed(ann, "given again, but not switched")
 	ann.form("/operator/view", "as", "operator")
+	x.role("Ann", "member") // a steward has to lose that role first
+	x.role("Ann", "moderator")
 	x.role("Ann", "suspend")
 	closed(ann, "suspended")
 	x.role("Ann", "allow")
@@ -102,15 +120,15 @@ func TestOperatorRole(t *testing.T) {
 func TestOperatorClaim(t *testing.T) {
 	x := start(t)
 	ann := x.join("Ann")
-	if st, _ := ann.form("/operator/login", "password", "wrong password", "mine", "1"); st != 403 || x.s.acc.ByName("Ann").Operator {
+	if st, _ := ann.form("/operator/login", "password", "wrong password", "mine", "1"); st != 403 || (x.s.acc.ByName("Ann").Duty() != 0) {
 		t.Error("became an operator with a wrong password")
 	}
 	ann.login()
-	if x.s.acc.ByName("Ann").Operator {
+	if x.s.acc.ByName("Ann").Duty() != 0 {
 		t.Error("became an operator without asking for it")
 	}
 	ann.form("/operator/logout")
-	if st, _ := ann.form("/operator/login", "password", x.s.FirstPassword, "mine", "1"); st != 200 || !x.s.acc.ByName("Ann").Operator {
+	if st, _ := ann.form("/operator/login", "password", x.s.FirstPassword, "mine", "1"); st != 200 || x.s.acc.ByName("Ann").Duty() != accounts.Every {
 		t.Error("did not become an operator:", st)
 	}
 	has(t, ann.get("/operator"), "Back to my normal view")
@@ -122,7 +140,7 @@ func TestOperatorClaim(t *testing.T) {
 	bo := x.join("Bo")
 	bo.form("/account", "do", "profile", "display", "Bo", "operator", "true", "Operator", "1")
 	bo.form("/account", "do", "operator", "id", x.id("Bo"))
-	if x.s.acc.ByName("Bo").Operator {
+	if x.s.acc.ByName("Bo").Duty() != 0 {
 		t.Error("made themselves an operator")
 	}
 }
@@ -169,7 +187,7 @@ func TestUnconfirmed(t *testing.T) {
 			hasNot(t, page, "<script>alert")
 			has(t, page, "Spare rope", "Ten metres")
 		}
-		has(t, v.get("/new"), "Well is safe again", "has not confirmed")
+		has(t, v.get("/new"), "Well is safe again", "nobody here has confirmed")
 		has(t, v.get("/api/v1/news"), "Boil all water", "/unconfirmed#h-")
 		// It stays in its place.
 		hasNot(t, v.get("/")+v.get("/bulletins")+v.get("/board")+v.get("/search?q=well")+v.get("/x/market")+v.get("/api/v1/changes?since=0"), "Boil all water", "Well is safe", "Spare rope")

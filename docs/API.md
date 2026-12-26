@@ -24,7 +24,7 @@ To leave out what came from certain outposts, send their codes in an `X-Hide` he
 | `GET posts?limit=50` | Board posts, newest first |
 | `GET posts/ID` | A post with `replies`, a community page, or a collection with the IDs of its `pages` and the paths of its `files`. `reactions` says how many there are of each kind, such as `{"like": 3}` |
 | `GET pages` | Community pages |
-| `GET keys` | PGP public keys, and whether the operator has confirmed them |
+| `GET keys` | PGP public keys, and whether someone at the outpost has confirmed them |
 | `GET changes?since=CURSOR` | What is new. See below. |
 | `GET people` | People to mention, latest writers first, up to 300: `handle` (what to type after the `@`), `name`, `url` and `picture`. Whoever has an account but wrote nothing is not listed. `?q=ann` finds the one person here with exactly that username. |
 | `GET news` | What the What's new page lists, newest first: `key`, `version`, `kind`, `title`, `url`, `changed` (when it was added or arrived here) and `from`, if it came from another outpost. `mine` is there if the person asking is signed in and wrote it, and `you` if it mentions them. Anything else is unread if you have not seen that `key` with that `version`. Send `If-None-Match` to ask again cheaply. With an operator's cookie it also lists parcels that wait, and for people who chose to see unconfirmed news, that too. |
@@ -59,14 +59,14 @@ Everything readable has a `provenance` object. **Show it to the reader.**
 
 | Field | Meaning |
 | --- | --- |
-| `kind` | `source` (backup of something published elsewhere), `outpost` (added by the operator) or `community` |
+| `kind` | `source` (backup of something published elsewhere), `outpost` (added by the outpost) or `community` |
 | `origin`, `retrieved`, `license` | For backups |
 | `integrity` | `verified`, `changed` or `checking`. Missing if no checksum was recorded. |
 | `author`, `endorsed` | For community items |
 | `user`, `pronouns` | The username and pronouns of an author with an account. `author` is the name to show. |
 | `handle` | `username@outpost`, if that account is at another outpost. Show it next to the name. |
 | `guest` | `true` if the author was not signed in, so the name could be anyone's. Say so next to the name. |
-| `signature` | `signed` (valid, but the key's owner is unconfirmed) or `vouched` (the operator confirmed the owner) |
+| `signature` | `signed` (valid, but the key's owner is unconfirmed) or `vouched` (someone there confirmed the owner) |
 | `fingerprint` | The signing key |
 
 ## Keeping a copy up to date
@@ -102,7 +102,7 @@ The answer is the new item, with status 201. If it has a `code`, show it to the 
 
 `POST preview` with `{"body": "…"}` answers with the `html` that text would have, and keeps nothing. In posts a new line stays a new line, `#` becomes a second-level heading, and pictures from other sites become links.
 
-Requests with an account's cookie post under that account, and get no code. An operator can turn guests away. `status` then has `"guests": false`, and posting needs an account.
+Requests with an account's cookie post under that account, and get no code. A steward can turn guests away. `status` then has `"guests": false`, and posting needs an account.
 
 To add pictures, send each file first, then use the `id` from the answer:
 

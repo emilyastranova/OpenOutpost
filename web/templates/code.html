@@ -6,4 +6,4 @@
 <p>When you add something without an account, you get a code. Enter it here to change that or take it down.</p>
 {{if $d.Error}}<p class="error" role="alert">{{t $d.Error}}</p>{{end}}
 <form method="post" action="/code" class="form"><input type="hidden" name="back" value="{{$d.Back}}"><label>Code<input name="code" required maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false"></label><button>Use it</button></form>
-<p>If you lost the code, ask the operator.</p>{{end}}</div>{{end}}
+<p>If you lost the code, ask someone who looks after this outpost.</p>{{end}}</div>{{end}}

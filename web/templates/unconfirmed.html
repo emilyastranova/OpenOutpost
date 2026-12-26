@@ -1,14 +1,14 @@
 {{define "content"}}{{$d := .Data}}{{$v := .}}<div class="wrap read"><h1>From unconfirmed outposts</h1>
 {{if $d.Sees}}<p class="notice">Nobody here has confirmed who sent any of this. It may be wrong, out of date or made up, so check it before you act on it.</p>
 {{range $d.Items}}<article class="item held" id="h-{{.ID}}"><h2><span class="kind">{{t .Kind}}</span> {{.Title}}</h2>
-{{if .Coords}}<p class="coords">{{.Coords}}</p>{{end}}<div class="prose">{{.HTML}}</div>{{if .Pictures}}<p class="hint">With {{count .Pictures "picture" "pictures"}}, shown once the operator takes it in.</p>{{end}}
+{{if .Coords}}<p class="coords">{{.Coords}}</p>{{end}}<div class="prose">{{.HTML}}</div>{{if .Pictures}}<p class="hint">With {{count .Pictures "picture" "pictures"}}, shown once someone here takes it in.</p>{{end}}
 <p class="meta"><span class="tag bad">Not confirmed</span> {{with .Author}}{{.}}, {{end}}{{if .Written}}{{date .Written}}, {{end}}says it is from {{.Outpost}}{{with .Via}}, passed on by {{.}}{{end}}</p><p class="fp">Outpost {{.Code}}. <a href="/outposts#{{.Code}}">Hide it</a></p></article>
-{{else}}<p>There is nothing right now. When a parcel arrives from an outpost the operator has not confirmed, you can read it here.</p>{{end}}
-{{if .Operator}}<p><a class="button" href="/operator/outposts#waiting">Decide about waiting parcels</a></p>{{end}}
+{{else}}<p>There is nothing right now. When a parcel arrives from an outpost that nobody here has confirmed, you can read it here.</p>{{end}}
+{{if .Duty.Liaison}}<p><a class="button" href="/operator/outposts#waiting">Decide about waiting parcels</a></p>{{end}}
 <form method="post" action="/unconfirmed" class="form"><button name="show" value="0">Stop showing me these</button></form>
 <p class="hint">You see these because you chose to. Other people here do not, unless they choose it too.</p>
-{{else}}<p>Runners sometimes bring news from outposts that the operator here has not confirmed yet. It waits until the operator has checked who sent it.</p>
-<p>You can choose to read it before then. It stays on this page and in your What's new, marked as not confirmed. Pictures and files still wait for the operator.</p>
+{{else}}<p>Runners sometimes bring news from outposts that nobody here has confirmed yet. It waits until someone has checked who sent it.</p>
+<p>You can choose to read it before then. It stays on this page and in your What's new, marked as not confirmed. Pictures and files still wait.</p>
 <p>{{if .Held}}{{count .Held "thing is" "things are"}} waiting now.{{else}}Nothing is waiting now.{{end}}</p>
 <p class="notice">Anyone can pack a parcel and give their outpost any name. Treat what you read as a rumor until it is confirmed.</p>
 <form method="post" action="/unconfirmed"><button name="show" value="1" class="main">Show me unconfirmed news</button></form>

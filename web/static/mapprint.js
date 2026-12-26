@@ -105,7 +105,7 @@
     note.push((n === 1 ? "One sheet" : commas(n) + " sheets, " + p.cols + " across and " + p.rows + " down") + " at 1:" + commas(p.scale) + ". " + (n === 1 ? "It covers " : "Each covers ") + dist(w) + " by " + dist(h) + " (" + miles(w) + " by " + miles(h) + " miles).");
     if (n > MOST) note.push("That is too many. Make the area smaller, or choose a scale with a larger number.");
     if (b && (M.toLon(area.x0) < b[0] || M.toLon(area.x1) > b[2] || M.toLat(area.y0) > b[3] || M.toLat(area.y1) < b[1])) note.push("Part of this is outside the map, and will be blank or rough.");
-    if (map && map.max < 14) note.push("This map was saved without trails and small streets. For those, the operator can get it again with more detail.");
+    if (map && map.max < 14) note.push("This map was saved without trails and small streets. For those, a librarian can get it again with more detail.");
     else if (p.scale > 150000) note.push("At this scale, trails run together. For walking, use 1:50,000 or closer.");
     $("[data-print-plan]").textContent = note.join(" ");
     $("[data-print-make]").disabled = working || n > MOST;

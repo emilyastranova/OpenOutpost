@@ -7,7 +7,7 @@ The **Sound link** plugin sends news through the air, from a speaker to a microp
 ## Setting it up
 
 1. Connect a speaker and a microphone to the outpost's computer. A USB conference speaker has both. The outpost has to run on Linux, with the package `alsa-utils`.
-2. Open Operator, **Plugins**, and turn on **Sound link**.
+2. Open Duties, **Plugins**, and turn on **Sound link**.
 3. Open **Links**, choose **Sound, by speaker and microphone**, and turn it on. **Test it first** also shows whether the outpost hears itself, so you can check the equipment without a second one.
 
 Set the speaker to the volume of someone talking. It sounds like a soft rushing noise after a short whistle. With **Stay silent until someone calls**, the outpost only makes a sound when a phone or another outpost does.
@@ -18,8 +18,8 @@ Think of two devices talking out loud. The outpost plays a rushing noise, and th
 
 ### 1. Set up the outpost
 
-1. Sign in as operator and write a new post on the Board. Sample posts do not travel.
-2. Open Operator, **Plugins**, and turn on **Sound link**.
+1. Sign in with the operator password and write a new post on the Board. Sample posts do not travel.
+2. Open Duties, **Plugins**, and turn on **Sound link**.
 3. Open **Links**, choose **Sound, by speaker and microphone**, and leave the settings as they are.
 4. Press **Test it first**. You should hear noise.
 5. Wait about a minute for "This outpost hears its own messages". The speaker and the microphone work. It also says that nobody has answered, because phones do not answer tests.
@@ -35,7 +35,7 @@ Think of two devices talking out loud. The outpost plays a rushing noise, and th
 
 ### 3. Deliver it to another outpost
 
-1. Set up the second outpost as in part 1. Its operator has to trust the first one, under **Other outposts**. If both are in the same room, turn off the link at the first one.
+1. Set up the second outpost as in part 1. It has to trust the first one, under **Other outposts**. If both are in the same room, turn off the link at the first one.
 2. On the phone, stay in the app of the **first** outpost. If it is still listening, press **Stop**. Then press **Start listening** again next to the second outpost.
 3. The post appears on the Board there.
 
@@ -66,7 +66,7 @@ Sound can also go one way only, for any number of listeners. Nobody answers, so 
 
 **To send, choose one:**
 
-- **From an outpost.** Under Operator, **Links**, open the settings of the sound link and set **What it does** to **Only sends, over and over**, or every 10 minutes or every hour. It repeats bulletins and the newest posts and replies, up to 60.
+- **From an outpost.** Under Duties, **Links**, open the settings of the sound link and set **What it does** to **Only sends, over and over**, or every 10 minutes or every hour. It repeats bulletins and the newest posts and replies, up to 60.
 - **From a phone.** Choose **Only play** on the same page. It plays what you carry for as long as the page is open. This also brings news from one runner's phone to another's.
 - **From a loudspeaker.** Choose **Only play**, then **Save as a sound file**. Play the file on repeat with anything that plays sound, such as an old phone. It is a WAV file of about 6 MB a minute. Do not turn it into an MP3 with a low quality, which removes parts of the signal.
 
@@ -74,7 +74,7 @@ A phone plays the most important news first, for up to 10 minutes. For a noisy p
 
 ## Is it safe?
 
-Every item keeps the signature of the outpost that wrote it, so a runner cannot change it. An outpost only takes in news that comes from, or was passed on by, an outpost its operator trusts. Runners need no account. They get what anyone can read on the site. Anyone in earshot can record it.
+Every item keeps the signature of the outpost that wrote it, so a runner cannot change it. An outpost only takes in news that comes from, or was passed on by, an outpost it trusts. Runners need no account. They get what anyone can read on the site. Anyone in earshot can record it.
 
 ## If it does not work
 

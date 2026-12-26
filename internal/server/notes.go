@@ -23,7 +23,7 @@ import (
 const mostNoteBytes = 48 << 20 // of pictures in one parcel, which are held in memory
 
 var (
-	errGone   = errors.New("the operator removed it here")
+	errGone   = errors.New("it was removed here")
 	errOther  = errors.New("an earlier copy of it came first, with a different text")
 	proofForm = regexp.MustCompile(`^[0-9a-f]{64}$`)
 )
@@ -100,8 +100,11 @@ func (s *Server) takeNote(n carry.Note, images []store.Image, by actor) (posted,
 		out.Known, out.URL = true, s.present(it).URL
 		return out, nil
 	}
-	if s.config().AccountsOnly && by.user == nil && !by.operator {
+	if s.config().AccountsOnly && by.user == nil && by.duty == 0 {
 		return out, errSignIn
+	}
+	if by.user.IsPaused() {
+		return out, pausedError(by.user)
 	}
 	rec := store.Record{ID: carry.NoteID(n.Ref), Written: written(n.Written), Kind: n.Kind, Title: n.Title, Body: n.Body, Author: s.guestName(n.Author), Category: n.Category, Parent: n.Parent, Images: images}
 	switch n.Kind {
@@ -168,7 +171,7 @@ func (s *Server) takeNotes(r *http.Request, rc *receipt) {
 			p.Later, err = true, errors.New("too much at once. Hand it over again in a few minutes")
 		}
 		var images []store.Image
-		if _, there, _ := s.knownNote(n.Ref, n.Title, n.Body); err == nil && !there && !(s.config().AccountsOnly && by.user == nil && !by.operator) {
+		if _, there, _ := s.knownNote(n.Ref, n.Title, n.Body); err == nil && !there && !(s.config().AccountsOnly && by.user == nil && by.duty == 0) {
 			images, err = s.notePictures(n, rc.notes.pictures)
 		}
 		if err == nil {

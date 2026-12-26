@@ -1,8 +1,8 @@
 {{define "content"}}{{$d := .Data}}{{$v := .}}<div class="wrap read"><h1>Bulletins</h1>
-<p>Official notices from the operator of this outpost, and from outposts the operator trusts.</p>
-{{template "heldnote" .}}{{range $d.Official}}{{template "bulletin" .}}{{if $v.Operator}}<div class="moderate">{{if not .From}}<a class="button" href="/bulletins?replaces={{.ID}}#write">Update</a>{{end}}{{template "act" args .ID "remove" "Remove for good" "/bulletins"}}</div>{{end}}{{else}}<p>There are none right now.</p>{{end}}
+<p>Official notices from this outpost, and from outposts it trusts.</p>
+{{template "heldnote" .}}{{range $d.Official}}{{template "bulletin" .}}{{if $v.Duty.Announcer}}<div class="moderate">{{if not .From}}<a class="button" href="/bulletins?replaces={{.ID}}#write">Update</a>{{end}}{{template "act" args .ID "remove" "Remove for good" "/bulletins"}}</div>{{end}}{{else}}<p>There are none right now.</p>{{end}}
 {{if $d.Unconfirmed}}<h2>Not confirmed</h2><p>These came from outposts that nobody here has vouched for. Check them before you act on them.</p>{{range $d.Unconfirmed}}{{template "bulletin" .}}{{end}}{{end}}
-{{if .Operator}}<section id="write"><h2>{{if $d.Draft.Replaces}}Update a bulletin{{else}}Write a bulletin{{end}}</h2>
+{{if .Duty.Announcer}}<section id="write"><h2>{{if $d.Draft.Replaces}}Update a bulletin{{else}}Write a bulletin{{end}}</h2>
 {{if $d.Draft.Error}}<p class="error" role="alert">Not published: {{t $d.Draft.Error}}.</p>{{end}}
 <form method="post" action="/bulletins" class="form"><input type="hidden" name="replaces" value="{{$d.Draft.Replaces}}">
 <label>Title<input name="title" maxlength="140" required value="{{$d.Draft.Title}}"></label><label>Details<textarea name="body" data-md rows="6">{{$d.Draft.Body}}</textarea></label>{{mdhelp}}

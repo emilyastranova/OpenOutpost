@@ -498,7 +498,8 @@ type Request struct {
 	Query    map[string]string `json:"query"`
 	Form     map[string]string `json:"form"`
 	Body     string            `json:"body"`
-	Operator bool              `json:"operator"`
+	Operator bool              `json:"operator"` // a moderator, who may change any entry
+	Roles    []string          `json:"roles"`    // every role they act with
 	User     *User             `json:"user"`     // the account signed in, with the "accounts" permission
 	Download bool              `json:"download"` // the page is going into a file, so leave out forms
 	From     int64             `json:"from"`     // with download: only what was added between these

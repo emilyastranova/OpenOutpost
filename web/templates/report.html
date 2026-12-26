@@ -1,11 +1,11 @@
 {{define "content"}}{{$d := .Data}}{{$i := $d.Item}}<div class="wrap read">{{if $d.Done}}<h1>Thank you</h1>
-<p>The operator will see your report. It stays up until they have looked at it.</p>
-<p>If someone is in danger now, tell people near you. Do not wait for the operator.</p>
-<p><a class="button" href="{{$i.URL}}">Go back</a></p>{{else}}<h1>Report to the operator</h1>
+<p>The moderators will see your report. This stays up until one of them has looked at it.</p>
+<p>If someone is in danger now, tell people near you. Do not wait for a moderator.</p>
+<p><a class="button" href="{{$i.URL}}">Go back</a></p>{{else}}<h1>Report to the moderators</h1>
 {{if $d.Error}}<p class="error" role="alert">{{t $d.Error}}.</p>{{end}}
 <div class="sheet reply">{{if $i.Title}}<p><strong>{{$i.Title}}</strong></p>{{end}}{{with $d.Text}}<p>{{.}}</p>{{end}}<p class="meta">{{$i.Author}}, {{date $i.Time}}</p></div>
 <form method="post" action="/report/{{$i.ID}}" class="form"><input type="hidden" name="version" value="{{$d.Version}}">
 <fieldset><legend>What is wrong with it?</legend>{{range $d.Reasons}}<label class="radio"><input type="radio" name="reason" value="{{.ID}}" required{{if eq .ID $d.Reason}} checked{{end}}> <span>{{t .Name}}</span></label>{{end}}</fieldset>
-<label>What should the operator know? <span class="hint">optional</span><textarea name="note" rows="3" maxlength="500">{{$d.Note}}</textarea></label>
-<p class="hint">{{if .User}}The operator sees your username. Whoever wrote this does not learn who reported it.{{else}}Neither the operator nor whoever wrote this is told who you are.{{end}} If you only disagree, write a reply instead.</p>
+<label>What should the moderators know? <span class="hint">optional</span><textarea name="note" rows="3" maxlength="500">{{$d.Note}}</textarea></label>
+<p class="hint">{{if .User}}Moderators see your username. Whoever wrote this does not learn who reported it.{{else}}Neither the moderators nor whoever wrote this are told who you are.{{end}} If you only disagree, write a reply instead.</p>
 <button>Send the report</button> <a class="button" href="{{$i.URL}}">Cancel</a></form>{{end}}</div>{{end}}

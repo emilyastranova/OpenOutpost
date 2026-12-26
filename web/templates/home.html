@@ -5,10 +5,10 @@
 <form action="/search" class="search" role="search"><input type="search" name="q" aria-label="Search this outpost" placeholder="Try burns, water or radio"><button>Search</button></form>
 </div></section>
 <div class="wrap">
-{{if .Operator}}{{if .Unnamed}}<p class="notice">This outpost has no name yet, so people cannot tell it from others. <a href="/operator/branding">Name it and say what it is for</a></p>{{end}}{{end}}<div data-fresh="bulletins">{{if $d.Bulletins}}<section class="bulletins"><h2><a href="/bulletins">Bulletins</a></h2>{{range $d.Bulletins}}{{template "bulletin" .}}{{end}}</section>{{end}}</div>
+{{if .Duty.Steward}}{{if .Unnamed}}<p class="notice">This outpost has no name yet, so people cannot tell it from others. <a href="/operator/branding">Name it and say what it is for</a></p>{{end}}{{end}}<div data-fresh="bulletins">{{if $d.Bulletins}}<section class="bulletins"><h2><a href="/bulletins">Bulletins</a></h2>{{range $d.Bulletins}}{{template "bulletin" .}}{{end}}</section>{{end}}</div>
 <p class="notice news-line" data-news-line hidden></p>
 <div data-fresh="soon">{{if $d.Soon}}<section class="soon-box"><h2>Coming up</h2>{{template "soon" $d.Soon}}</section>{{end}}</div>
-<div data-fresh="pinned">{{if $d.Pinned}}<section class="pinned"><h2>Pinned by the operator</h2><ul class="list">{{range $d.Pinned}}{{template "row" .}}{{end}}</ul></section>{{end}}</div>
+<div data-fresh="pinned">{{if $d.Pinned}}<section class="pinned"><h2>Pinned</h2><ul class="list">{{range $d.Pinned}}{{template "row" .}}{{end}}</ul></section>{{end}}</div>
 <div class="cols">
 <section><h2>Library</h2>
 <ul class="list"><li class="item"><a href="/library#basics"><strong>Basic skills</strong></a><p class="meta">{{range $i, $g := $d.Basics}}{{if $i}}, {{end}}{{t $g.Title}}{{end}}</p></li></ul>
@@ -16,7 +16,7 @@
 {{if $d.Shelves}}<ul class="list">{{range $d.Shelves}}<li class="item"><a href="/library#{{.Name}}"><strong>{{.Name}}</strong></a><p class="meta">{{count (len .Docs) "item" "items"}}</p></li>{{end}}</ul>{{end}}
 {{if $d.Collections}}<ul class="list">{{range $d.Collections}}<li class="item"><a href="{{.URL}}"><strong>{{.Title}}</strong></a><p class="meta">{{template "holds" .}} {{template "tag" .Prov}}</p></li>{{end}}</ul>{{end}}
 {{if $d.Community}}<ul class="list"><li class="item"><a href="/library#community"><strong>Community pages</strong></a><p class="meta">{{count (len $d.Community) "page" "pages"}} <span class="tag community">Community</span></p></li></ul>{{end}}
-{{if not (or $d.Archives $d.Shelves $d.Community $d.Collections)}}<p>There is nothing else here yet. An operator can add files to the library folder, and anyone can <a href="/community/new">write a page</a>.</p>{{end}}
+{{if not (or $d.Archives $d.Shelves $d.Community $d.Collections)}}<p>There is nothing else here yet. A librarian can add files, and anyone can <a href="/community/new">write a page</a>.</p>{{end}}
 </section>
 <section><h2>Board</h2>
 <div data-fresh="recent">{{if $d.Recent}}<ul class="list">{{range $d.Recent}}{{template "row" .}}{{end}}</ul>{{else}}<p>No posts yet.</p>{{end}}</div>

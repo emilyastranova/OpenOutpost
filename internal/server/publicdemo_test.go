@@ -104,7 +104,7 @@ func TestPublicDemo(t *testing.T) {
 	r := httptest.NewRequest("GET", "/", nil)
 	exp := "99999999999"
 	r.AddCookie(&http.Cookie{Name: s.cookie(sessionCookie), Value: exp + "." + s.sign(exp)})
-	if !s.hasPassword(r) || s.isOperator(r) || s.mayOperate(r) {
+	if !s.hasPassword(r) || s.duty(r) != 0 || s.duties(r) != 0 {
 		t.Error("someone is an operator in the demo")
 	}
 

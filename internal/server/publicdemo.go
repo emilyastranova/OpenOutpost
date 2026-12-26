@@ -148,7 +148,7 @@ func (s *Server) demoRefuses(w http.ResponseWriter, r *http.Request) bool {
 	}
 	switch p := r.URL.Path; {
 	case p == "/operator" || strings.HasPrefix(p, "/operator/"):
-		return no(http.StatusForbidden, "This demo has no operator", "Operators look after an outpost: they moderate, add library files and maps, and choose plugins. To see that side, run OpenOutpost yourself.")
+		return no(http.StatusForbidden, "Nobody has a role in this demo", "People with a role look after an outpost: they moderate, add library files and maps, and choose plugins. To see that side, run OpenOutpost yourself.")
 	case isParcel(r):
 		return no(http.StatusForbidden, "This demo does not take parcels", "You can pick up a parcel here and read it in the app. To hand one over, run OpenOutpost yourself.")
 	case r.Method != http.MethodGet && r.Method != http.MethodHead && p != "/view" && p != "/account/sign-out" && s.demoFull():

@@ -16,12 +16,12 @@
 {{block "scripts" .}}{{end}}</head>
 <body data-rendered="{{.Rendered}}" data-pulse="{{.Pulse}}" data-outpost="{{.Outpost}}" data-name="{{.Site}}"{{if .Hide}} data-hide="{{.Hide}}"{{end}}{{if .Kept}} data-keep="{{range $i, $u := .Kept}}{{if $i}} {{end}}{{$u}}{{end}}"{{end}}>
 <a class="skip" href="#main">Skip to content</a>
-<header class="top{{if .Operator}} operating{{end}}"><div class="wrap">
+<header class="top{{if .OnDuty}} operating{{end}}"><div class="wrap">
 <a class="brand" href="/">{{if .Brand.Logo}}<img class="seal" src="/branding/{{.Brand.Logo}}" alt="" height="44">{{else}}<span class="mark" aria-hidden="true"></span>{{end}}{{.Site}}</a>
-{{if not .Eink}}<a class="bell" href="/new" aria-label="What's new" title="What's new" data-bell><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15ZM10 21h4"/></svg><span class="badge" data-unread hidden></span></a>{{if .User}}<details class="who"><summary aria-label="{{.User.Shown}}{{if .CanOperate}}, viewing as {{if .Operator}}operator{{else}}normal user{{end}}{{end}}" title="{{.User.Shown}}">{{if .Face}}<img class="face" src="{{.Face}}" alt="" width="28" height="28">{{else}}<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"{{if .User}} class="in"{{end}}><circle cx="12" cy="8" r="4"/><path d="M4 21c.6-4.4 3.8-7 8-7s7.4 2.6 8 7"/></svg>{{end}}{{if and .CanOperate .Todo}}<span class="badge">{{.Todo}}</span>{{end}}</summary>
+{{if not .Eink}}<a class="bell" href="/new" aria-label="What's new" title="What's new" data-bell><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15ZM10 21h4"/></svg><span class="badge" data-unread hidden></span></a>{{if .User}}<details class="who"><summary aria-label="{{.User.Shown}}{{if .Serves}}, {{if .OnDuty}}on duty{{else}}in your normal view{{end}}{{end}}" title="{{.User.Shown}}">{{if .Face}}<img class="face" src="{{.Face}}" alt="" width="28" height="28">{{else}}<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"{{if .User}} class="in"{{end}}><circle cx="12" cy="8" r="4"/><path d="M4 21c.6-4.4 3.8-7 8-7s7.4 2.6 8 7"/></svg>{{end}}{{if and .Serves .Todo}}<span class="badge">{{.Todo}}</span>{{end}}</summary>
 <div class="who-menu"><p><strong>{{.User.Shown}}</strong>{{if ne .User.Shown .User.Username}}<br><span class="handle">@{{.User.Username}}</span>{{end}}</p>
 <a href="/account">My account</a><a href="/people/{{.User.Username}}">My page</a>
-{{if .CanOperate}}{{template "viewas" .}}{{if .Waiting}}<a href="/operator/outposts#waiting">{{count .Waiting "parcel is" "parcels are"}} waiting for you</a>{{end}}{{if .Reports}}<a href="/operator#reports">{{count .Reports "report" "reports"}} to look at</a>{{end}}{{end}}
+{{if .Serves}}{{template "viewas" .}}{{if .Waiting}}<a href="/operator/outposts#waiting">{{count .Waiting "parcel is" "parcels are"}} waiting for you</a>{{end}}{{if .Reports}}<a href="/operator#reports">{{count .Reports "report" "reports"}} to look at</a>{{end}}{{if .Looks}}<a href="/operator#looks">{{count .Looks "second look" "second looks"}} to take</a>{{end}}{{if .Agree}}<a href="/operator#agree">{{count .Agree "decision needs" "decisions need"}} a second steward</a>{{end}}{{end}}
 <form method="post" action="/account/sign-out"><button>Sign out</button></form></div></details>
 {{else}}<a class="who" href="/account{{if ne .Here "/"}}?back={{.Here}}{{end}}" aria-label="Sign in" title="Sign in">{{if .Face}}<img class="face" src="{{.Face}}" alt="" width="28" height="28">{{else}}<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"{{if .User}} class="in"{{end}}><circle cx="12" cy="8" r="4"/><path d="M4 21c.6-4.4 3.8-7 8-7s7.4 2.6 8 7"/></svg>{{end}}</a>
 {{end}}<input type="checkbox" id="menu" class="menu-box" aria-label="Menu"><label for="menu" class="menu-button" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24"><path d="M3 6h18M3 12h18M3 18h18"/></svg></label>
@@ -36,7 +36,7 @@
 {{end}}{{range .Nav}}<a href="{{.URL}}"{{if eq $.Here .URL}} class="on"{{end}}>{{.Title}}</a>
 {{end}}<a href="/offline"{{if eq .Section "offline"}} class="on"{{end}}>Offline</a>
 {{if .Eink}}<a href="/new"{{if eq .Section "new"}} class="on"{{end}}>What's new</a>
-{{end}}{{if .Operator}}<a href="/operator"{{if eq .Section "operator"}} class="on"{{end}}>Operator{{if .Todo}} ({{.Todo}}){{end}}</a>{{end}}
+{{end}}{{if .OnDuty}}<a href="/operator"{{if eq .Section "operator"}} class="on"{{end}}>Duties{{if .Todo}} ({{.Todo}}){{end}}</a>{{end}}
 {{if .Eink}}<a href="/account"{{if eq .Section "account"}} class="on"{{end}}>{{if .User}}My account{{else}}Sign in{{end}}</a>{{end}}
 </nav>
 </div></header>
@@ -49,8 +49,8 @@
 <form method="post" action="/view"><input type="hidden" name="back" value="{{.Here}}">
 {{if .Eink}}<button name="view" value="standard">Switch to the standard view</button>{{else}}<button name="view" value="eink">Switch to the e-ink view</button>{{end}}</form>
 {{if .Langs}}<form method="post" action="/view" class="langs" aria-label="Language"><input type="hidden" name="back" value="{{.Here}}">{{range .Langs}} <button name="lang" value="{{.Code}}" lang="{{.Code}}"{{if .On}} aria-current="true"{{end}}>{{.Name}}</button>{{end}}{{with .LangNote}}<p class="hint">{{.}} <a href="/docs/TRANSLATING">Help translate</a></p>{{end}}</form>{{end}}
-{{if and .Eink .CanOperate}}{{template "viewas" .}}{{end}}
-<nav aria-label="More pages"><a href="/bulletins">Bulletins</a> <a href="/carry">Carry updates</a> <a href="/outposts">Outposts</a> {{if .Brand.HasContacts}}<a href="/contacts">Official contacts</a> {{end}}<a href="/keys">Signing keys</a> <a href="/kit">Dev kit and guides</a>{{if not .Demo}} <a href="/operator">Operator</a>{{end}}</nav>
+{{if and .Eink .Serves}}{{template "viewas" .}}{{end}}
+<nav aria-label="More pages"><a href="/bulletins">Bulletins</a> <a href="/carry">Carry updates</a> <a href="/outposts">Outposts</a> {{if .Brand.HasContacts}}<a href="/contacts">Official contacts</a> {{end}}<a href="/keys">Signing keys</a> <a href="/kit">Dev kit and guides</a>{{if not .Demo}} <a href="/who">Who does what</a> <a href="/operator">Duties</a>{{end}}</nav>
 </div></footer>
 {{if .Eink}}<div class="pager" data-pager hidden><button type="button" data-turn="-1">Previous screen</button><button type="button" data-turn="1">Next screen</button></div>{{end}}
 </body>
@@ -58,7 +58,7 @@
 
 {{define "soon"}}<ul class="list soon">{{range .}}<li class="item"><a href="{{.URL}}"><strong>{{.Title}}</strong></a><p class="meta"><span data-day="{{.Day}}">{{.Long}}</span>{{with .Text}}, {{.}}{{end}}</p></li>{{end}}</ul>{{end}}
 
-{{define "heldnote"}}{{if .Held}}<p class="notice">{{count .Held "thing" "things"}} came from outposts that the operator has not confirmed. <a href="/unconfirmed">See what you can do</a></p>{{end}}{{end}}
+{{define "heldnote"}}{{if .Held}}<p class="notice">{{count .Held "thing" "things"}} came from outposts that nobody here has confirmed. <a href="/unconfirmed">See what you can do</a></p>{{end}}{{end}}
 
 {{define "tag"}}{{if eq .Kind "source"}}<span class="tag source">Backup</span>{{else if eq .Kind "outpost"}}<span class="tag outpost">Outpost</span>{{else}}<span class="tag community">{{if .Guest}}Guest{{else}}Community{{end}}</span>{{if .Endorsed}} <span class="tag endorsed">Endorsed</span>{{end}}{{if .Signature}} <span class="tag signed">{{if eq .Signature "vouched"}}Signed, verified{{else}}Signed{{end}}</span>{{end}}{{end}}{{with .From}} <span class="from">{{if .Trusted}}from {{.Outpost}}{{else}}says it is from {{.Outpost}}{{end}}</span>{{end}}{{if eq .Integrity "changed"}} <span class="tag bad">Changed</span>{{end}}{{end}}
 
@@ -67,11 +67,11 @@
 
 {{define "prov"}}<aside class="prov {{.Kind}}" aria-label="Where this came from">
 {{if eq .Kind "source"}}<p><strong>Backup copy</strong>{{if .Origin}} of {{if isURL .Origin}}<a href="{{.Origin}}">{{origin .Origin}}</a>{{else}}{{.Origin}}{{end}}{{end}}{{if .Retrieved}}, saved {{.Retrieved}}{{end}}.
-{{if eq .Integrity "verified"}}Matches the checksum recorded when it was saved.{{else if eq .Integrity "checking"}}Checking it against its recorded checksum.{{else if eq .Integrity "changed"}}<strong class="warn">This file has changed since it was saved. Do not rely on it until an operator has checked it.</strong>{{else}}No checksum was recorded for it.{{end}}</p>
-{{else if eq .Kind "outpost"}}<p><strong>Added by the operator.</strong> No outside source is recorded.{{if eq .Integrity "changed"}} <strong class="warn">This file has changed since its checksum was recorded.</strong>{{end}}</p>
-{{else}}<p><strong>Community contribution</strong> by {{.Author}}{{if .Handle}} ({{.Handle}}){{else if and .User (ne .User .Author)}} (@{{.User}}){{end}}{{if .Guest}}, a guest{{end}}. {{if .Endorsed}}The operator has endorsed it.{{else}}The operator has not checked it.{{end}}
-{{if eq .Signature "vouched"}}It is signed, and the operator has confirmed who holds the key.{{else if eq .Signature "signed"}}It is signed, but nobody here has confirmed who holds the key.{{end}}</p>{{if .Fingerprint}}<p class="fp">Key {{.Fingerprint}}</p>{{end}}{{end}}
-{{with .From}}<p>{{if .Trusted}}Sent by <strong>{{.Outpost}}</strong>, an outpost the operator has confirmed.{{else}}<span class="warn">Says it is from {{.Outpost}}. Nobody here has confirmed that outpost.</span>{{end}}{{if .Via}} Passed on by {{.Via}}.{{end}}{{if .Endorsed}} The operator there endorses it.{{end}}</p><p class="fp">Outpost {{.Code}}. <a href="/outposts#{{.Code}}">About it</a></p>{{end}}
+{{if eq .Integrity "verified"}}Matches the checksum recorded when it was saved.{{else if eq .Integrity "checking"}}Checking it against its recorded checksum.{{else if eq .Integrity "changed"}}<strong class="warn">This file has changed since it was saved. Do not rely on it until a librarian has checked it.</strong>{{else}}No checksum was recorded for it.{{end}}</p>
+{{else if eq .Kind "outpost"}}<p><strong>Added by this outpost.</strong> No outside source is recorded.{{if eq .Integrity "changed"}} <strong class="warn">This file has changed since its checksum was recorded.</strong>{{end}}</p>
+{{else}}<p><strong>Community contribution</strong> by {{.Author}}{{if .Handle}} ({{.Handle}}){{else if and .User (ne .User .Author)}} (@{{.User}}){{end}}{{if .Guest}}, a guest{{end}}. {{if .Endorsed}}It was checked and endorsed here.{{else}}Nobody has checked it yet.{{end}}
+{{if eq .Signature "vouched"}}It is signed, and someone here has confirmed who holds the key.{{else if eq .Signature "signed"}}It is signed, but nobody here has confirmed who holds the key.{{end}}</p>{{if .Fingerprint}}<p class="fp">Key {{.Fingerprint}}</p>{{end}}{{end}}
+{{with .From}}<p>{{if .Trusted}}Sent by <strong>{{.Outpost}}</strong>, an outpost that is confirmed here.{{else}}<span class="warn">Says it is from {{.Outpost}}. Nobody here has confirmed that outpost.</span>{{end}}{{if .Via}} Passed on by {{.Via}}.{{end}}{{if .Endorsed}} It was endorsed there.{{end}}</p><p class="fp">Outpost {{.Code}}. <a href="/outposts#{{.Code}}">About it</a></p>{{end}}
 {{if .License}}<p>License: {{.License}}</p>{{end}}</aside>{{end}}
 
 {{define "handle"}}{{with .Prov.Handle}} <span class="handle">{{.}}</span>{{end}}{{end}}
@@ -120,49 +120,53 @@
 <label class="radio wide"><input type="radio" name="quality" value="full"> <span>Yes, keep the originals as well <strong data-size="full"></strong><span class="hint">For maps, documents and small print. Takes much more space on the outpost.</span></span></label></fieldset>
 <p class="hint">The place, time and camera details hidden in photos are removed either way.</p></div></fieldset>{{end}}
 
-{{define "tabs"}}<p class="filter"><a href="/operator"{{if eq . "overview"}} class="on"{{end}}>Overview</a> <a href="/operator/content"{{if eq . "content"}} class="on"{{end}}>Library content</a> <a href="/operator/apps"{{if eq . "apps"}} class="on"{{end}}>Apps</a> <a href="/operator/outposts"{{if eq . "outposts"}} class="on"{{end}}>Other outposts</a> <a href="/operator/links"{{if eq . "links"}} class="on"{{end}}>Links</a> <a href="/operator/plugins"{{if eq . "plugins"}} class="on"{{end}}>Plugins</a> <a href="/operator/accounts"{{if eq . "accounts"}} class="on"{{end}}>Accounts</a> <a href="/operator/certificate"{{if eq . "certificate"}} class="on"{{end}}>Certificate</a> <a href="/operator/backup"{{if eq . "backup"}} class="on"{{end}}>Backup</a> <a href="/operator/branding"{{if eq . "branding"}} class="on"{{end}}>Name and contacts</a></p>{{end}}
+{{define "tabs"}}{{$at := index . 0}}{{$d := index . 1}}<p class="filter"><a href="/operator"{{if eq $at "overview"}} class="on"{{end}}>Overview</a>{{if $d.Librarian}} <a href="/operator/content"{{if eq $at "content"}} class="on"{{end}}>Library content</a>{{end}}{{if $d.Technician}} <a href="/operator/apps"{{if eq $at "apps"}} class="on"{{end}}>Apps</a>{{end}}{{if $d.Liaison}} <a href="/operator/outposts"{{if eq $at "outposts"}} class="on"{{end}}>Other outposts</a>{{end}}{{if $d.Liaison}} <a href="/operator/links"{{if eq $at "links"}} class="on"{{end}}>Links</a>{{end}}{{if $d.Technician}} <a href="/operator/plugins"{{if eq $at "plugins"}} class="on"{{end}}>Plugins</a>{{end}}{{if $d.Steward}} <a href="/operator/accounts"{{if eq $at "accounts"}} class="on"{{end}}>Accounts and roles</a>{{end}}{{if $d.Technician}} <a href="/operator/certificate"{{if eq $at "certificate"}} class="on"{{end}}>Certificate</a>{{end}}{{if $d.Technician}} <a href="/operator/backup"{{if eq $at "backup"}} class="on"{{end}}>Backup</a>{{end}}{{if or $d.Steward $d.Announcer}} <a href="/operator/branding"{{if eq $at "branding"}} class="on"{{end}}>Name and contacts</a>{{end}}</p>{{end}}
 
 {{define "contactlist"}}<ul class="list">{{range .}}<li class="item"><strong>{{.Name}}</strong>{{if .Detail}}<p class="detail">{{if .Link}}<a href="{{.Link}}">{{.Detail}}</a>{{else}}{{.Detail}}{{end}}</p>{{end}}{{if .Note}}<p class="meta">{{.Note}}</p>{{end}}</li>{{end}}</ul>{{end}}
 
 {{define "act"}}<form method="post" action="/operator/moderate"><input type="hidden" name="target" value="{{index . 0}}"><input type="hidden" name="back" value="{{index . 3}}"><button name="action" value="{{index . 1}}">{{index . 2}}</button></form>{{end}}
 
-{{define "moderate"}}{{$p := index . 0}}{{$here := index . 1}}<div class="moderate" aria-label="Operator tools">
-{{if eq $p.Kind "post"}}{{if $p.Pinned}}{{template "act" args $p.ID "unpin" "Unpin" $here}}{{else}}{{template "act" args $p.ID "pin" "Pin to top" $here}}{{end}}{{end}}
-{{if $p.Endorsed}}{{template "act" args $p.ID "unendorse" "Withdraw endorsement" $here}}{{else}}{{template "act" args $p.ID "endorse" "Endorse" $here}}{{end}}
-{{if $p.Hidden}}{{template "act" args $p.ID "unhide" "Show again" $here}}{{else}}{{template "act" args $p.ID "hide" "Hide" $here}}{{end}}
-{{template "act" args $p.ID "remove" "Remove for good" $here}}</div>{{end}}
+{{/* What someone's roles let them do with a contribution: the thing, the page, and whether it is theirs. */}}
+{{define "tools"}}{{$p := index . 0}}{{$v := index . 1}}{{$d := $v.Duty}}{{if and $d.Announcer (eq $p.Kind "post")}}{{if $p.Pinned}}{{template "act" args $p.ID "unpin" "Unpin" $v.Here}}{{else}}{{template "act" args $p.ID "pin" "Pin to top" $v.Here}}{{end}}{{end}}
+{{if or (eq $p.Kind "page") (eq $p.Kind "place")}}{{if $d.Librarian}}{{if $p.Endorsed}}{{template "act" args $p.ID "unendorse" "Withdraw endorsement" $v.Here}}{{else}}{{template "act" args $p.ID "endorse" "Endorse" $v.Here}}{{end}}{{end}}
+{{else if $d.Moderator}}{{if $p.Endorsed}}{{template "act" args $p.ID "unendorse" "Withdraw endorsement" $v.Here}}{{else}}{{template "act" args $p.ID "endorse" "Endorse" $v.Here}}{{end}}{{end}}
+{{if $d.Moderator}}{{if $p.Hidden}}{{template "act" args $p.ID "unhide" "Show again" $v.Here}}{{else}}{{template "act" args $p.ID "hide" "Hide" $v.Here}}{{end}}{{end}}
+{{if and $d.Steward (not (index . 2))}}{{template "act" args $p.ID "remove" "Remove for good" $v.Here}}{{end}}{{end}}
 
-{{define "author"}}{{$v := index . 1}}{{if $v.User}}<p class="as">Posting as <strong>{{$v.User.Shown}}</strong></p>{{else}}{{if and $v.AccountsOnly (not $v.Operator)}}<p class="notice">Only people with an account can post here. <a href="/account?back={{$v.Here}}">Sign in or make one</a></p>{{end}}<label>Your name <span class="hint">optional</span><input name="author" maxlength="60" value="{{index . 0}}" autocomplete="nickname" data-remember="author"></label>{{end}}{{end}}
+{{define "moderate"}}{{$d := (index . 1).Duty}}{{if or $d.Moderator $d.Librarian $d.Steward}}<div class="moderate" aria-label="Tools for your roles">{{template "tools" args (index . 0) (index . 1) false}}</div>{{end}}{{end}}
+
+{{define "why"}}<fieldset><legend>Why?</legend>{{$at := index . 1}}{{range index . 0}}<label class="radio"><input type="radio" name="reason" value="{{.ID}}" required{{if eq .ID $at}} checked{{end}}> <span>{{t .Name}}</span></label>{{end}}</fieldset>{{end}}
+
+{{define "kindof"}}{{if eq . "post"}}a post{{else if eq . "reply"}}a reply{{else if eq . "page"}}a page{{else if eq . "place"}}a place{{else}}something{{end}}{{end}}
+
+{{define "author"}}{{$v := index . 1}}{{if $v.User}}<p class="as">Posting as <strong>{{$v.User.Shown}}</strong></p>{{else}}{{if and $v.AccountsOnly (not $v.OnDuty)}}<p class="notice">Only people with an account can post here. <a href="/account?back={{$v.Here}}">Sign in or make one</a></p>{{end}}<label>Your name <span class="hint">optional</span><input name="author" maxlength="60" value="{{index . 0}}" autocomplete="nickname" data-remember="author"></label>{{end}}{{end}}
 
 {{define "own"}}{{if or .Controls .ByCode}}<div class="own">
 {{if .Shares}}<details><summary>Who can change this</summary><form method="post" action="/own" class="form"><input type="hidden" name="thing" value="{{.Thing}}">
 <label>Helpers <span class="hint">usernames, separated by commas</span><input name="helpers" maxlength="800" value="{{.Helpers}}"></label>
-{{if .Operator}}<label>Owner <span class="hint">a username</span><input name="owner" maxlength="60" value="{{.Owner}}"></label>{{end}}
+{{if .ByRole}}<label>Owner <span class="hint">a username</span><input name="owner" maxlength="60" value="{{.Owner}}"></label>{{end}}
 <label class="radio"><input type="checkbox" name="open" value="1"{{if .Open}} checked{{end}}> <span>Anyone may change it. Earlier versions are kept.</span></label>
 <button name="do" value="share">Save</button></form></details>{{end}}
 {{if and .SignedIn .ByCode}}<form method="post" action="/own"><input type="hidden" name="thing" value="{{.Thing}}"><button name="do" value="adopt">Move it to my account</button></form>{{end}}
-{{if and (eq .Kind "page") (not .Operator)}}<p><a href="/delete/{{.Thing}}">{{if .Collection}}Delete this collection{{else}}Delete this page{{end}}</a></p>{{end}}</div>{{end}}{{end}}
+{{if and (eq .Kind "page") (not .ByRole)}}<p><a href="/delete/{{.Thing}}">{{if .Collection}}Delete this collection{{else}}Delete this page{{end}}</a></p>{{end}}</div>{{end}}{{end}}
 
 {{/* What the reader may do with a post, reply or place, behind three dots. */}}
-{{define "dots"}}{{$p := index . 0}}{{$a := index . 1}}{{$v := index . 2}}{{if or $a.Mine $v.Operator (not $v.Demo)}}<details class="dots"><summary title="More"><span aria-hidden="true">•••</span><span class="sr"> More</span></summary><div class="menu">
+{{define "dots"}}{{$p := index . 0}}{{$a := index . 1}}{{$v := index . 2}}{{if or $a.Mine (not $v.Demo)}}<details class="dots"><summary title="More"><span aria-hidden="true">•••</span><span class="sr"> More</span></summary><div class="menu">
 {{if $a.Mine}}{{if ne $p.Kind "place"}}<a href="/board/{{$p.ID}}/edit">Edit</a>{{end}}<a href="/delete/{{$a.Thing}}">Delete</a>
 {{if and $a.SignedIn $a.ByCode (ne $p.Kind "place")}}<form method="post" action="/own"><input type="hidden" name="thing" value="{{$a.Thing}}"><button name="do" value="adopt">Move it to my account</button></form>{{end}}{{end}}
-{{if not (or $a.Mine $v.Operator)}}<a href="/report/{{$p.ID}}" rel="nofollow">Report to the operator</a>{{end}}
-{{if $v.Operator}}{{if eq $p.Kind "post"}}{{if $p.Pinned}}{{template "act" args $p.ID "unpin" "Unpin" $v.Here}}{{else}}{{template "act" args $p.ID "pin" "Pin to top" $v.Here}}{{end}}{{end}}
-{{if $p.Endorsed}}{{template "act" args $p.ID "unendorse" "Withdraw endorsement" $v.Here}}{{else}}{{template "act" args $p.ID "endorse" "Endorse" $v.Here}}{{end}}
-{{if $p.Hidden}}{{template "act" args $p.ID "unhide" "Show again" $v.Here}}{{else}}{{template "act" args $p.ID "hide" "Hide" $v.Here}}{{end}}
-{{if not $a.Mine}}{{template "act" args $p.ID "remove" "Remove for good" $v.Here}}{{end}}{{end}}</div></details>{{end}}{{end}}
+{{if not (or $a.Mine $v.Duty.Moderator)}}<a href="/report/{{$p.ID}}" rel="nofollow">Report to the moderators</a>{{end}}
+{{template "tools" args $p $v $a.Mine}}</div></details>{{end}}{{end}}
 
 {{define "guestlink"}}{{if .HasCode}} If you added it as a guest, <a href="/code">use your code</a>.{{end}}{{end}}
 
-{{define "viewas"}}<form method="post" action="/operator/view" class="viewas"><input type="hidden" name="back" value="{{.Here}}"><span>View as</span> <button name="as" value="normal" aria-pressed="{{not .Operator}}">Normal user</button> <button name="as" value="operator" aria-pressed="{{.Operator}}">Operator</button></form>{{end}}
+{{define "viewas"}}<form method="post" action="/operator/view" class="viewas"><input type="hidden" name="back" value="{{.Here}}"><span>View</span> <button name="as" value="normal" aria-pressed="{{not .OnDuty}}">Normal</button> <button name="as" value="operator" aria-pressed="{{.OnDuty}}">On duty</button></form>{{end}}
 
 {{define "bulletin"}}<article class="bulletin{{if .Urgent}} urgent{{end}}" id="{{.ID}}"><h3>{{if .Urgent}}<span class="tag bad">Urgent</span> {{end}}{{.Title}}</h3>{{.HTML}}
 <p class="meta">{{with .Prov.From}}{{if .Trusted}}From <strong>{{.Outpost}}</strong>{{else}}Says it is from {{.Outpost}}, not confirmed{{end}}{{if .Via}}, passed on by {{.Via}}{{end}}{{else}}From <strong>this outpost</strong>{{end}}, {{date .Time}}{{if .Expires}}. Ends {{date .Expires}}{{end}}</p></article>{{end}}
 
 {{define "receipt"}}<div class="receipt" role="status"><h2>Parcel received from {{.Outpost}}</h2>
-<p>{{if .Runner}}Your device put this parcel together. Each thing in it was checked by the signature of the outpost that wrote it.</p>{{else}}{{if eq .Trust "trusted"}}<span class="tag signed">Genuine</span> The signature matches an outpost the operator has confirmed.{{else}}<span class="tag community">Not confirmed</span> The parcel is intact and signed with the code below, but nobody here has confirmed whose code that is.{{end}}</p><p class="fp">{{.Code}}</p>{{end}}
-<ul>{{if .Added}}<li>{{.Added}} new</li>{{end}}{{if .Updated}}<li>{{.Updated}} updated</li>{{end}}{{if .Withdrawn}}<li>{{.Withdrawn}} taken back by their outpost</li>{{end}}{{if .Known}}<li>{{.Known}} already here</li>{{end}}{{if .Refused}}<li>{{.Refused}} refused</li>{{end}}{{if .New}}<li>{{if eq .New 1}}1 posted for the person who wrote it{{else}}{{.New}} posted for the people who wrote them{{end}}</li>{{end}}{{if .Before}}<li>{{if eq .Before 1}}1 that someone wrote away from here was here already{{else}}{{.Before}} that people wrote away from here were here already{{end}}</li>{{end}}{{range .Files}}<li>Added to the library: {{.}}</li>{{end}}{{if .Program}}<li>OpenOutpost {{.Program}}, ready for the operator to install</li>{{end}}{{range .Skipped}}<li>{{.}}</li>{{end}}{{if .Held}}<li><strong>{{.Waiting}} waiting</strong> for the operator to look at them</li>{{end}}</ul>{{if .Posted}}<h3>Written away from here</h3><ul>{{range .Posted}}<li>{{if .URL}}<a href="{{.URL}}">{{.Title}}</a>{{else}}{{.Title}}{{end}}{{with .Error}}: not posted, {{t .}}{{end}}</li>{{end}}</ul>{{end}}</div>{{end}}
+<p>{{if .Runner}}Your device put this parcel together. Each thing in it was checked by the signature of the outpost that wrote it.</p>{{else}}{{if eq .Trust "trusted"}}<span class="tag signed">Genuine</span> The signature matches an outpost that is confirmed here.{{else}}<span class="tag community">Not confirmed</span> The parcel is intact and signed with the code below, but nobody here has confirmed whose code that is.{{end}}</p><p class="fp">{{.Code}}</p>{{end}}
+<ul>{{if .Added}}<li>{{.Added}} new</li>{{end}}{{if .Updated}}<li>{{.Updated}} updated</li>{{end}}{{if .Withdrawn}}<li>{{.Withdrawn}} taken back by their outpost</li>{{end}}{{if .Known}}<li>{{.Known}} already here</li>{{end}}{{if .Refused}}<li>{{.Refused}} refused</li>{{end}}{{if .New}}<li>{{if eq .New 1}}1 posted for the person who wrote it{{else}}{{.New}} posted for the people who wrote them{{end}}</li>{{end}}{{if .Before}}<li>{{if eq .Before 1}}1 that someone wrote away from here was here already{{else}}{{.Before}} that people wrote away from here were here already{{end}}</li>{{end}}{{range .Files}}<li>Added to the library: {{.}}</li>{{end}}{{if .Program}}<li>OpenOutpost {{.Program}}, ready for a technician to install</li>{{end}}{{range .Skipped}}<li>{{.}}</li>{{end}}{{if .Held}}<li><strong>{{.Waiting}} waiting</strong> for someone here to look at them</li>{{end}}</ul>{{if .Posted}}<h3>Written away from here</h3><ul>{{range .Posted}}<li>{{if .URL}}<a href="{{.URL}}">{{.Title}}</a>{{else}}{{.Title}}{{end}}{{with .Error}}: not posted, {{t .}}{{end}}</li>{{end}}</ul>{{end}}</div>{{end}}
 
 {{define "placeform"}}{{$d := index . 0}}{{$v := index . 1}}{{with $d.Draft}}{{if .Error}}<p class="error" role="alert">Not saved: {{t .Error}}.</p>{{end}}
 <form method="post" action="/maps/places" enctype="multipart/form-data" class="form" data-outbox="place" data-place-form><input type="hidden" name="replaces" value="{{.Replaces}}">

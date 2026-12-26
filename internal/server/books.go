@@ -80,7 +80,7 @@ type bookView struct {
 func (s *Server) bookPage(w http.ResponseWriter, r *http.Request, d library.Doc) {
 	_, b, ok := s.openBook(d.Path)
 	if !ok {
-		s.message(w, r, 500, "This book could not be opened", "The file may be damaged. An operator can remove it and add it again.")
+		s.message(w, r, 500, "This book could not be opened", "The file may be damaged. A librarian can remove it and add it again.")
 		return
 	}
 	defer b.Close()
@@ -132,7 +132,7 @@ func (s *Server) bookChapter(w http.ResponseWriter, r *http.Request) {
 	}
 	c, err := b.Chapter(n-1, bookLinks(d))
 	if err != nil {
-		s.message(w, r, 500, "This part of the book could not be opened", "The file may be damaged. An operator can remove it and add it again.")
+		s.message(w, r, 500, "This part of the book could not be opened", "The file may be damaged. A librarian can remove it and add it again.")
 		return
 	}
 	v := chapterView{Doc: d, Book: "/library/" + escapePath(d.Path), N: n, Of: len(b.Chapters), Title: b.Chapters[n-1].Title}

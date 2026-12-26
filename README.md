@@ -15,7 +15,7 @@ Outposts do not need a network between them. They need someone who is going that
 3. **Drop off.** Join the next outpost's Wi-Fi, open its own **Carry updates** page and hand the file over. Everything shows where it was written.
 4. **Bring one back.** The page offers a parcel for the outpost you came from, so news travels both ways.
 
-News also hops. If Cedar's parcel reaches Birch, the next runner from Birch takes Cedar's news further. An outpost only takes in parcels from outposts its operator has confirmed, and the rest wait for a decision. The full guide, for runners and operators, is in [Carrying updates](docs/CARRYING.md).
+News also hops. If Cedar's parcel reaches Birch, the next runner from Birch takes Cedar's news further. An outpost only takes in parcels from outposts it has confirmed, and the rest wait for a decision. The full guide, for runners and those who look after an outpost, is in [Carrying updates](docs/CARRYING.md).
 
 ## When there is no outpost near
 
@@ -52,11 +52,11 @@ Outposts can also exchange bulletins, posts and replies between visits by runner
 ## What is in it
 
 - **One file, nothing to install.** The web interface and every library are inside the program. There is no database or runtime to set up.
-- **Library.** Reads [Kiwix](https://kiwix.org) ZIM archives (Wikipedia, medical wikis, repair guides), Markdown, PDF, video and audio. Operators can download Wikipedia and other essentials from inside the site, with sizes shown before anything is fetched.
+- **Library.** Reads [Kiwix](https://kiwix.org) ZIM archives (Wikipedia, medical wikis, repair guides), Markdown, PDF, video and audio. Librarians can download Wikipedia and other essentials from inside the site, with sizes shown before anything is fetched.
 - **Search inside everything.** Build an index to search every word at once, or save the space and let visitors run a slower deep search.
-- **Clear origins.** Every page says whether it is a backup, was added by the operator, or came from the community. Checksums catch changed files.
+- **Clear origins.** Every page says whether it is a backup, was added by the outpost, or came from the community. Checksums catch changed files.
 - **Board and community pages.** Anyone can contribute, with or without an account. Text can be formatted with buttons or by typing Markdown, with a preview. Type `@` to mention someone, here or at another outpost, and it shows up in their news. Posts can have pictures, which are made small unless someone needs the full detail. The board reads like a timeline, with replies, likes and other reactions. Authors can edit or delete what they wrote, and anyone can see what an edit changed. Operators can pin, endorse, hide and remove. PGP signatures are optional.
-- **Collections.** Anyone can start one, such as Anna's Crowdsourced Recipes, and others add their pages to it, also from other outposts. Whoever started it can take pages out, or let only helpers add. The operator can add files too, so a collection can hold fiction, audiobooks or manuals. Its pages download as one e-book, and everything in it as one .zip.
+- **Collections.** Anyone can start one, such as Anna's Crowdsourced Recipes, and others add their pages to it, also from other outposts. Whoever started it can take pages out, or let only helpers add. Librarians can add files too, so a collection can hold fiction, audiobooks or manuals. Its pages download as one e-book, and everything in it as one .zip.
 - **Links between outposts.** MeshCore radios, serial lines, sound or anything you connect yourself. Several links [fill in for each other](#links-between-outposts), several outposts can share one, and every link can be tested before news goes over it.
 - **Accounts, if you want one.** A username and a passkey, or a password if you prefer, with no email or phone number. People can add a picture, a display name, pronouns, a bio and any way to reach them, from a Meshtastic node to a bench at noon on Sundays. Only you, the helpers you choose and the operator can change what you add. Guests get a code for each thing they add instead, and are marked as guests.
 - **News that travels by hand.** [Runners](#runners-carry-the-news) take signed parcels from outpost to outpost. Library files, maps and new versions of OpenOutpost can travel the same way. Runners can load a parcel into the app and read it out of range, like any saved page. A phone can also collect and hand over news [by sound](docs/SOUND.md), from speaker to microphone, with no network at all.
@@ -75,7 +75,7 @@ Outposts can also exchange bulletins, posts and replies between visits by runner
 - **Works out of range.** The app keeps chosen collections up to date on a phone, with rules for how long to keep what. The library, the board and the other pages in the menu always open, with links to what is not on the phone greyed out. Pages saved from an archive are listed with it, and a search looks through everything saved. Posts, events and answers written out there are sent on the next visit. Or download them as a web page, e-book or plain text, with or without pictures. A .zip adds files, video and sound. On a page that is a shelf of PDFs, each one can be kept by itself, or all of them at once.
 - **Other languages.** The site follows the language of each visitor's browser, and a button at the foot of every page changes it. Spanish is a first version by a computer, which nobody has checked yet. Anyone can [add a language or correct one](docs/TRANSLATING.md) in a text file, with no Internet.
 - **E-ink view** for e-readers, without needing scripts.
-- **Plugins** in plain JavaScript, written with nothing but a text editor. Operators add, update and remove them one at a time while the outpost keeps running. Plugins can add pages and new kinds of links. See [docs/PLUGINS.md](docs/PLUGINS.md).
+- **Plugins** in plain JavaScript, written with nothing but a text editor. Technicians add, update and remove them one at a time while the outpost keeps running. Plugins can add pages and new kinds of links. See [docs/PLUGINS.md](docs/PLUGINS.md).
 - **HTTP API** for apps on unusual devices. See [docs/API.md](docs/API.md).
 
 | | |
@@ -103,7 +103,7 @@ To look around with something in it, run `./openoutpost demo` before starting. I
 
 Every outpost starts with five short lessons for beginners: [safe water](docs/basics/WATER.md), [electricity](docs/basics/ELECTRICITY.md), [two-way radio](docs/basics/RADIO.md), [fishing](docs/basics/FISHING.md) and [hunting](docs/basics/HUNTING.md). For more, download archives while you have Internet.
 
-Sign in as operator and open **Library content**. Pick a set that fits your drive, or tick items one by one. Downloads can be paused, continue after a restart, and are checked against the publisher's checksums. The same page can check for newer editions, download a damaged archive again, and remove archives.
+Go on duty as a librarian and open **Library content**. Pick a set that fits your drive, or tick items one by one. Downloads can be paused, continue after a restart, and are checked against the publisher's checksums. The same page can check for newer editions, download a damaged archive again, and remove archives.
 
 | Set | Download | Fits |
 | --- | --- | --- |
@@ -135,13 +135,14 @@ Everything it saves goes in `data/`. Back up that folder and you have backed up 
 | `data/identity.json` | The key that signs parcels. Keep it private, and back it up. |
 | `data/outposts.json` | Other outposts, and which ones you trust |
 | `data/links.json` | Links to other outposts, and what went over them |
-| `data/incoming/` | Parcels waiting for the operator |
+| `data/incoming/` | Parcels waiting for a liaison |
 | `data/config.json` | Name, contacts, password hash, enabled plugins |
 | `data/accounts.json` | Accounts, with hashes of passwords and recovery codes, and passkeys. Keep it private, and back it up. |
 | `data/faces/` | Profile pictures, at most 512 pixels wide |
 | `data/faces-away/` | Pictures of people from other outposts whose posts were carried here |
-| `data/owners.json` | Who may change which post, page or place. Without it, only the operator can. |
-| `data/reports.json` | What people reported to the operator. Keep it private. |
+| `data/owners.json` | Who may change which post, page or place. Without it, only people with the right role can. |
+| `data/reports.json` | What people reported to the moderators. Keep it private. |
+| `data/duties.json` | What people decided in their roles, and what waits for a second look or a second steward |
 
 To use files on another drive, pass `-library /path/to/files`.
 
@@ -159,29 +160,36 @@ Then copy what is in `dist/` to `data/kit/`. No downloads are needed, because Go
 
 ## Offline use in browsers needs HTTPS
 
-Browsers only allow offline web apps on secure sites, and public certificates need the Internet. OpenOutpost makes its own certificate authority, limited to private network addresses, its own names and any the operator adds. Visitors who want the app accept it once, following the steps on the Offline page. Everyone else can use the downloads, which need no setup.
+Browsers only allow offline web apps on secure sites, and public certificates need the Internet. OpenOutpost makes its own certificate authority, limited to private network addresses, its own names and any that a technician adds. Visitors who want the app accept it once, following the steps on the Offline page. Everyone else can use the downloads, which need no setup.
 
 ## Accounts and passkeys
 
-People make an account on the sign-in page with a username and a passkey, so there is no password to remember. A password is the other choice, and either can be added or removed later. Everyone gets a recovery code to keep on paper. If they lose that too, the operator can give them a new one under Operator, **Accounts**. The same page can suspend an account, close sign-ups, or limit posting to people with an account.
+People make an account on the sign-in page with a username and a passkey, so there is no password to remember. A password is the other choice, and either can be added or removed later. Everyone gets a recovery code to keep on paper. If they lose that too, the operator can give them a new one under Duties, **Accounts**. The same page can suspend an account, close sign-ups, or limit posting to people with an account.
 
 Browsers only allow passkeys on secure sites with a name, never at a number such as 192.168.1.5. So the outpost answers to `outpost.local` on the network. After accepting the certificate, visitors open `https://outpost.local:8443`. At other addresses the forms ask for a password, which works everywhere. A passkey works only at the address where it was made, so someone who uses several needs one for each, or a password. If another device should have that name, start the outpost with `-announce=false`.
 
-To use other names, such as `library.lan`, add them under Operator, **Certificate**. Devices that already accepted the certificate keep working at the old addresses, and accept the new one only to use a new name. The same page can replace the certificate, for example if someone may have copied its key.
+To use other names, such as `library.lan`, add them under Duties, **Certificate**. Devices that already accepted the certificate keep working at the old addresses, and accept the new one only to use a new name. The same page can replace the certificate, for example if someone may have copied its key.
 
 An account belongs to one outpost. Passwords, passkeys, contact methods and the list of who owns what never travel in parcels. What someone wrote does, and so do their username, display name, pronouns, bio and picture. At other outposts they appear as `ana@longmont`: Ana, who was signed in at Longmont. The outpost signs this, so no other outpost can speak for its people. Anyone can keep their pronouns, bio and picture at home, under **My account**.
 
-### Operators
+### Roles
 
-The operator password is for setting things up, and for getting back in. For everyday use, make accounts operators: sign in to your account, open **Operator**, enter the password once and tick **Make my account an operator**. After that, operators can name others under Operator, **Accounts**.
+Several people can look after an outpost, each with their own part of the work. Someone can have several roles, and a role can have several people. On a small outpost, one person can hold them all.
 
-An operator sees the outpost like everyone else until they switch to the operator view, in the menu behind their picture at the top of the page. The switch counts for one device and ends after 12 hours. Taking the role away works at once. An operator who stays signed in on a phone can switch without a password, so they should lock that phone.
+| Role | Looks after |
+| --- | --- |
+| **Steward** | Roles, accounts, who may post, the outpost's name, and deleting for good |
+| **Moderator** | Reports: hiding posts, showing them again, and pausing someone's posting for up to a week |
+| **Librarian** | Files, archives, maps, pages, collections and places |
+| **Announcer** | Bulletins, pinned posts and official contacts |
+| **Liaison** | Other outposts, waiting parcels, links and signing keys |
+| **Technician** | Backups, the certificate, plugins and the app shelf |
 
-Anyone can report a post, reply, page or place to the operator, with or without an account. Reports are listed under **Operator**, and operators also see them under What's new. Nothing is hidden until an operator decides: **Keep it**, **Hide** or **Remove for good**. After **Keep it**, the same people cannot report that version again. Reports stay at this outpost. The operator sees the username of someone who is signed in, but nothing about a guest.
+To start, make an account, open **Duties** at the foot of the page, enter the operator password once and tick **Give my account every role**. Then share the work under Duties, **Accounts and roles**. What people decide is signed and listed for everyone under **Who does what**. [Sharing the work](docs/ROLES.md) explains second looks, what takes two stewards, and what the password is for.
 
 ### Several outposts
 
-Give each outpost a name and a line about what it is for, under Operator, **Name and contacts**. Both are shown at other outposts too. Until you do, it is called something like “Outpost JNHRL”, after its code.
+Give each outpost a name and a line about what it is for, under Duties, **Name and contacts**. Both are shown at other outposts too. Until you do, it is called something like “Outpost JNHRL”, after its code.
 
 Two outposts can easily have the same address. Each one answers to `outpost.local`, and many Wi-Fi boxes hand out the same numbers. A browser then takes them for one site, so OpenOutpost keeps them apart itself:
 
@@ -197,16 +205,17 @@ Under **Outposts**, at the foot of every page, anyone can hide outposts they do 
 ## Security
 
 - OpenOutpost is made for local networks, and nobody has checked it from outside for weaknesses. Read [On the Internet](docs/DEMO.md) before you make one public.
-- The plain HTTP address is not encrypted. Operators should sign in over HTTPS or on the outpost itself, and so should anyone with an account if they can.
+- The plain HTTP address is not encrypted. People with a role should sign in over HTTPS or on the outpost itself, and so should anyone with an account if they can.
 - Archive pages are stripped of scripts. The original layout opens in a sandbox that cannot act as the visitor.
 - Plugins are limited by permission and running time, but not by memory. Only turn on plugins you trust.
 - Where and when a photo was taken, and other details hidden in it, are removed when it is uploaded.
-- The outpost only contacts the Internet when an operator starts a download, searches Kiwix, or asks how large a map or app is. The map server learns which area you asked for. Kiwix sends large files through mirror sites run by others, so the checksum comes from Kiwix itself.
+- The outpost only contacts the Internet when a librarian or technician starts a download, searches Kiwix, or asks how large a map or app is. The map server learns which area you asked for. Kiwix sends large files through mirror sites run by others, so the checksum comes from Kiwix itself.
 - Checksums show that a file has not changed since it was recorded. They do not show that it was right to begin with.
 
 ## Known limits
 
-- Things added before accounts existed, and pages from other outposts, can only be changed by the operator until they name an owner. A change made to a page at another outpost is shown as a suggestion until the operator endorses it.
+- Things added before accounts existed, and pages from other outposts, can only be changed by a librarian until they name an owner. A change made to a page at another outpost is shown as a suggestion until a librarian endorses it.
+- Entries in plugins, such as the market, cannot be hidden. A moderator can change or delete them, and that is not listed under **Who does what**.
 - Two outposts on the same network cannot both be `outpost.local`. The second one notices and stays quiet, but still answers to its own address.
 - A browser sends its cookies to whatever has the address. So a dishonest outpost could use an address it shares with yours to pick up your sign-in there. At an outpost's own secure address this cannot happen.
 - Each outpost has its own certificate. If your device accepted only the first one, the second does not open at the same `https://` address. Use its own address or `http://`.

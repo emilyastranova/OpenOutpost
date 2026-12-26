@@ -502,7 +502,7 @@ func (s *Server) apiCreate(w http.ResponseWriter, r *http.Request) {
 		days = expiry(text(in.Days))
 	}
 	if in.Kind == store.Bulletin {
-		apiError(w, r, 403, "only the operator can publish bulletins")
+		apiError(w, r, 403, "announcers publish bulletins, on the Bulletins page")
 		return
 	}
 	if in.Kind == "" {
@@ -544,7 +544,7 @@ func (s *Server) apiAddKey(w http.ResponseWriter, r *http.Request) {
 		apiError(w, r, 429, "too many posts, try again shortly")
 		return
 	}
-	if s.config().AccountsOnly && s.user(r) == nil && !s.isOperator(r) {
+	if s.config().AccountsOnly && s.user(r) == nil && s.duty(r) == 0 {
 		apiError(w, r, 403, errSignIn.Error())
 		return
 	}

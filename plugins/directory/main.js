@@ -23,7 +23,7 @@ function show(i, plain, req) {
   var phone = /^\+?[0-9][0-9 ().-]{2,20}$/.test(i.phone || "")
     ? '<a href="tel:' + e(i.phone.replace(/[^0-9+]/g, "")) + '">' + e(i.phone) + "</a>" : e(i.phone || "");
   return '<li class="item" id="' + e(i.id) + '"><strong>' + e(i.name) + "</strong> " +
-    (i.confirmed ? '<span class="tag outpost">Confirmed by operator</span>' : '<span class="tag community">' + (own.guest(i) ? "Guest" : "Community") + "</span>") +
+    (i.confirmed ? '<span class="tag outpost">Confirmed</span>' : '<span class="tag community">' + (own.guest(i) ? "Guest" : "Community") + "</span>") +
     (i.does ? "<p>" + e(i.does) + "</p>" : "") + (phone ? '<p class="detail">' + phone + "</p>" : "") +
     '<p class="meta">' + [e(kindName(i.kind)), e(T(i.group)), e(i.place), e(i.hours)].filter(Boolean).join(", ") + "</p>" +
     (plain || !own.possible(req, i) ? "" : '<p class="meta"><a href="' + e(outpost.url("/edit", { id: i.id })) + '" aria-label="Change ' + e(i.name) + '">Change</a></p>') + "</li>";
@@ -45,7 +45,7 @@ outpost.page("/", { title: "Directory", nav: true, offline: true }, function (re
   // Only businesses and public services travel to other outposts, never people.
   var far = outpost.share.others().filter(function (o) { var i = o.data; return (!kind || i.kind === kind) && (!group || i.group === group) && (!q || matches(i, q)); });
   if (far.length) html += '<h2>Near other outposts</h2><ul class="list">' + far.slice(0, 200).map(function (o) {
-    return '<li class="item"><strong>' + e(o.data.name) + "</strong>" + (o.data.does ? "<p>" + e(o.data.does) + "</p>" : "") + '<p class="meta">' + [o.data.phone, T(o.data.group || ""), o.data.place, o.data.hours].filter(Boolean).map(e).join(", ") + ". From " + e(o.from) + (o.trusted ? "" : ", not confirmed by the operator") + "</p></li>";
+    return '<li class="item"><strong>' + e(o.data.name) + "</strong>" + (o.data.does ? "<p>" + e(o.data.does) + "</p>" : "") + '<p class="meta">' + [o.data.phone, T(o.data.group || ""), o.data.place, o.data.hours].filter(Boolean).map(e).join(", ") + ". From " + e(o.from) + (o.trusted ? "" : ", not confirmed here") + "</p></li>";
   }).join("") + "</ul>";
   return html;
 });
@@ -85,7 +85,7 @@ outpost.page("/add", { title: "Add to the directory" }, function (req) {
     v = read(req.form); error = wrong(v);
     if (!error && !req.form.agree) error = "Tick the box to confirm this may be shown to everyone.";
     var list = all();
-    if (!error && list.length >= MOST) error = "The directory is full. Ask the operator to clear out old entries.";
+    if (!error && list.length >= MOST) error = "The directory is full. Ask a moderator to clear out old entries.";
     if (!error) {
       var code = own.claim(req, v);
       v.id = outpost.token(); v.time = Date.now(); v.confirmed = req.operator;

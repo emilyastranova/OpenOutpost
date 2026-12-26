@@ -123,7 +123,7 @@
         var a = el("aside", "", "prov community"), way = t.from.how === "parcel" ? "in a parcel" : "over a link";
         a.appendChild(el("p", "You carry this. It is from " + names[t.from.key] + ", and came to this device " + way + " on " + day(t.from.got / 1000) + "."));
         if (t.from.ok === null) a.appendChild(el("p", "This browser cannot check its signature. An outpost does when you hand it over."));
-        else if (!known[Carry.code(t.from.key)]) a.appendChild(el("p", "Its signature is right, but the operator here has not confirmed that outpost.", "warn"));
+        else if (!known[Carry.code(t.from.key)]) a.appendChild(el("p", "Its signature is right, but nobody here has confirmed that outpost.", "warn"));
         a.appendChild(el("p", "Code of the outpost: " + Carry.code(t.from.key), "fp"));
         return a;
       }

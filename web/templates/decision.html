@@ -1,0 +1,9 @@
+{{define "content"}}{{$d := .Data}}{{$x := $d.D}}<div class="wrap read"><h1>Not shown here</h1>
+<p>This was {{template "kindof" $d.Kind}}. It was hidden {{with $x.Name}}by <strong>@{{.}}</strong>{{with $x.RoleName}} ({{t .}}){{end}}{{else}}with the operator password{{end}} on {{date $x.Time}}.</p>
+{{with $x.ReasonName}}<p>Why: {{t .}}.</p>{{end}}{{with $x.Note}}<p>“{{.}}”</p>{{end}}
+{{if $d.Error}}<p class="error" role="alert">{{t $d.Error}}.</p>{{end}}
+{{if $x.Closed}}<p>{{with $x.By}}<strong>@{{.}}</strong> took a second look{{else}}Someone took a second look{{end}} on {{date $x.Closed}}, and kept it hidden.</p>
+{{else if $d.Mine}}{{if $x.Asked}}<p class="notice" role="status">You asked for a second look on {{date $x.Asked}}. Someone other than the person who hid it decides, if there is anyone else.</p>
+{{else}}<section><h2>Do you see it differently?</h2><form method="post" action="/decision/{{$d.ID}}" class="form"><label>Why should it be shown?<textarea name="plea" rows="4" maxlength="500" required>{{$d.Plea}}</textarea></label><p class="hint">Someone other than the person who hid it decides, if there is anyone else. You can ask once.</p><button>Ask for a second look</button></form></section>{{end}}
+{{else}}<p class="hint">Did you write it? Sign in{{if not .User}} <a href="/account?back=/decision/{{$d.ID}}">with your account</a>{{end}}, or <a href="/code?back=/decision/{{$d.ID}}">use your guest code</a>, to ask for a second look.</p>{{end}}
+<p><a href="/who">Who does what</a></p></div>{{end}}

@@ -131,7 +131,7 @@ func TestAddFiles(t *testing.T) {
 	}
 
 	// Without its collection, the files are on a shelf again.
-	x.form("/operator/moderate", "target", in, "action", "hide")
+	x.form("/operator/moderate", "target", in, "action", "hide", "reason", "spam")
 	has(t, x.get("/library"), `id="Old films"`, "Talk 10")
 }
 

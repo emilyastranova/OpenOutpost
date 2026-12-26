@@ -47,6 +47,7 @@ var guides = []guide{
 	{"SOUND", "docs/SOUND.md", "News by sound", "From a speaker to a microphone, for runners and outposts"},
 	{"LINKS", "docs/LINKS.md", "Links between outposts", "News by radio or cable, and how to add other ways"},
 	{"DEMO", "docs/DEMO.md", "On the Internet", "A public demo that starts over by itself, and running behind a web server"},
+	{"ROLES", "docs/ROLES.md", "Sharing the work", "Six roles, reports, second looks, and what takes two people"},
 	{"CHECKIN", "docs/CHECKIN.md", "Check-in", "Saying that you are safe, looking for someone, and who can see it"},
 	{"FIELD-TEST", "docs/FIELD-TEST.md", "Field test", "A checklist for trying an outpost with real devices"},
 	{"DEVELOPING", "docs/DEVELOPING.md", "Changing OpenOutpost", "The dev kit, the source code, tests and releases, with no Internet"},
@@ -320,7 +321,7 @@ func (s *Server) devKit(w http.ResponseWriter, r *http.Request, name, system, ar
 	for _, k := range parts {
 		sum, err := s.lib.Sum(library.File{Path: "kit:" + k.Name, Disk: filepath.Join(s.kitDir(), k.Name)})
 		if err != nil {
-			s.message(w, r, 500, "The dev kit is damaged", "The outpost could not read "+k.Name+". Its operator can copy the kit here again.")
+			s.message(w, r, 500, "The dev kit is damaged", "The outpost could not read "+k.Name+". Whoever runs it can copy the kit here again.")
 			return
 		}
 		sums[k.Name] = sum

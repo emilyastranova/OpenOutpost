@@ -339,8 +339,8 @@ func (s *Server) unconfirmedSave(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/unconfirmed", http.StatusSeeOther)
 }
 
-// newsFor adds what only some people are told: operators about parcels that
-// wait for them, and those who chose it about unconfirmed news.
+// newsFor adds what only some people are told: people with a role about what
+// waits for them, and those who chose it about unconfirmed news.
 func (s *Server) newsFor(r *http.Request) []newsItem {
 	out := s.news(s.hides(r), tongueOf(r))
 	n := len(out)
@@ -357,10 +357,13 @@ func (s *Server) newsFor(r *http.Request) []newsItem {
 		}
 	}
 	l, told := tongueOf(r), len(out)
-	if s.mayOperate(r) {
-		out = append(out, s.reportNews()...)
+	d := s.duties(r)
+	if d.Moderator() {
+		out = append(out, s.reportNews(r)...)
+	}
+	if d.Liaison() {
 		for _, w := range s.waiting() {
-			x := newsItem{Key: "w:" + w.File, Version: fmt.Sprintf("%x", w.Arrived), Kind: "For operators", URL: "/operator/outposts#waiting", Changed: w.Arrived, Written: w.Arrived}
+			x := newsItem{Key: "w:" + w.File, Version: fmt.Sprintf("%x", w.Arrived), Kind: "Your duties", URL: "/operator/outposts#waiting", Changed: w.Arrived, Written: w.Arrived}
 			if w.Error != "" {
 				x.Title, x.Text = "A parcel that cannot be read", w.Error
 			} else {
@@ -374,11 +377,12 @@ func (s *Server) newsFor(r *http.Request) []newsItem {
 			x.HTML = template.HTML("<p>" + clean.Escape(x.Text) + "</p><p>Compare the code with the operator there, then take the parcel in, trust the outpost or delete it.</p>")
 			out = append(out, x)
 		}
-		for i := range out[told:] { // the program wrote all of these
-			x := &out[told+i]
-			x.Title, x.Text = l.text(x.Title), l.text(x.Text)
-			x.HTML = template.HTML(l.language().HTML(string(x.HTML)))
-		}
+	}
+	out = append(out, s.dutyNews(r)...)
+	for i := range out[told:] { // the program wrote all of these
+		x := &out[told+i]
+		x.Title, x.Text = l.text(x.Title), l.text(x.Text)
+		x.HTML = template.HTML(l.language().HTML(string(x.HTML)))
 	}
 	if s.seesUnconfirmed(r) {
 		since := time.Now().AddDate(0, 0, -newsDays).Unix()

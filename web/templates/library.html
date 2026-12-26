@@ -1,10 +1,10 @@
 {{define "content"}}{{$d := .Data}}<div class="wrap">
 <h1>Library</h1>
 <form action="/search" class="search" role="search"><input type="search" name="q" aria-label="Search the library"><button>Search</button></form>
-<p class="start"><a class="button" href="/community/new">Write a page</a> <a class="button" href="/community/new?collection=1">Start a collection</a>{{if .Operator}} <a class="button" href="/operator/files">Add files</a>{{end}}</p>
+<p class="start"><a class="button" href="/community/new">Write a page</a> <a class="button" href="/community/new?collection=1">Start a collection</a>{{if .Duty.Librarian}} <a class="button" href="/operator/files">Add files</a>{{end}}</p>
 <dl class="legend">
 <div><dt><span class="tag source">Backup</span></dt><dd>A copy of something published elsewhere, with its source named.</dd></div>
-<div><dt><span class="tag outpost">Outpost</span></dt><dd>Added by the operator of this outpost.</dd></div>
+<div><dt><span class="tag outpost">Outpost</span></dt><dd>Added by this outpost.</dd></div>
 <div><dt><span class="tag community">Community</span></dt><dd>Written by someone on this network. Judge it for yourself.</dd></div>
 </dl>
 <section id="basics"><h2>Basic skills</h2><p>Short lessons for beginners. They come with every outpost.</p><ul class="list">{{range $d.Basics}}<li class="item"><a href="/docs/{{.ID}}"><strong>{{t .Title}}</strong></a><p class="meta">{{t .About}}</p></li>{{end}}</ul></section>

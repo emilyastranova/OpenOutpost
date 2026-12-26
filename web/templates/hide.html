@@ -1,0 +1,8 @@
+{{define "content"}}{{$d := .Data}}{{$i := $d.Item}}<div class="wrap read"><h1>Hide this?</h1>
+{{if $d.Error}}<p class="error" role="alert">{{t $d.Error}}.</p>{{end}}
+<div class="sheet reply">{{if $i.Title}}<p><strong>{{$i.Title}}</strong></p>{{end}}{{with $d.Text}}<p>{{.}}</p>{{end}}<p class="meta">{{$i.Author}}, {{date $i.Time}}</p></div>
+<p>Only moderators and stewards will see it. It can be shown again at any time.</p>
+<form method="post" action="/operator/moderate" class="form"><input type="hidden" name="target" value="{{$i.ID}}"><input type="hidden" name="back" value="{{$d.Back}}">{{template "why" args $d.Reasons $d.Reason}}
+<label>Explain it <span class="hint">optional. Whoever opens its address can read this</span><textarea name="note" rows="3" maxlength="300">{{$d.Note}}</textarea></label>
+<p class="hint">Your username and the reason are shown at its address. The public list under Who does what has them too, but not what was hidden or who wrote it. The person who wrote it can ask for a second look.</p>
+<button name="action" value="hide">Hide it</button> <a class="button" href="{{$i.URL}}">Cancel</a></form></div>{{end}}

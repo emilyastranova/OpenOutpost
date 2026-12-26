@@ -3,8 +3,8 @@
 <ul class="list"><li class="item"><h2>{{.Site}} <span class="tag outpost">You are here</span></h2>{{with $d.About}}<p>{{.}}</p>{{end}}<p class="fp">{{$d.Code}}</p>{{with $d.Own}}<p class="meta">Its own address is <a href="{{.}}">{{.}}</a></p>{{end}}</li>
 {{range $d.List}}<li class="item" id="{{.Code}}"><h2>{{.Shown}}{{if .Hidden}} <span class="tag bad">Hidden from you</span>{{end}}</h2>
 {{with .About}}<p>{{.}}</p>{{end}}<p class="fp">{{.Code}}</p>
-<p class="meta">{{if eq .Trust "trusted"}}<span class="tag signed">Confirmed</span>{{else}}<span class="tag community">Not confirmed by the operator</span>{{end}} {{if .Count}}{{count .Count "thing" "things"}} here{{else}}Nothing here yet{{end}}{{if .Seen}}, last parcel packed {{date .Seen}}{{end}}</p>
+<p class="meta">{{if eq .Trust "trusted"}}<span class="tag signed">Confirmed</span>{{else}}<span class="tag community">Not confirmed here</span>{{end}} {{if .Count}}{{count .Count "thing" "things"}} here{{else}}Nothing here yet{{end}}{{if .Seen}}, last parcel packed {{date .Seen}}{{end}}</p>
 <form method="post" action="/outposts"><input type="hidden" name="code" value="{{.Code}}">{{if .Hidden}}<button name="hide" value="0">Show it again<span class="sr"> ({{.Shown}})</span></button>{{else}}<button name="hide" value="1">Hide it<span class="sr"> ({{.Shown}})</span></button>{{end}}</form></li>
 {{end}}</ul>{{if not $d.List}}<p>No other outposts are known here yet. They appear when their first parcel arrives.</p>{{end}}
 <p class="hint">{{if .User}}Your choices are kept with your account.{{else}}Your choices are kept in this browser.{{end}} Hidden outposts are left out of the home page, board, map, library, bulletins, search, What's new, plugin lists and downloads. A link to one of their posts still opens.</p>
-{{if .Operator}}<p><a class="button" href="/operator/outposts">Manage outposts for everyone</a></p>{{end}}</div>{{end}}
+{{if .Duty.Liaison}}<p><a class="button" href="/operator/outposts">Manage outposts for everyone</a></p>{{end}}</div>{{end}}

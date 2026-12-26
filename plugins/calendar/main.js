@@ -136,7 +136,7 @@ function going(v, t) { return v.rsvp ? tally(answers(v, t)).yes + (v.far && !v.r
 
 // --- Lists -------------------------------------------------------------------
 function tag(text, kind) { return ' <span class="tag ' + (kind || "community") + '">' + e(text) + "</span>"; }
-function from(v) { return v.far ? "From " + e(v.far.from) + (v.far.trusted ? "" : ", not confirmed by the operator") : ""; }
+function from(v) { return v.far ? "From " + e(v.far.from) + (v.far.trusted ? "" : ", not confirmed here") : ""; }
 function row(v, t, plain) {
   var g = going(v, t), no = off(v, t);
   return '<li class="item event' + (no ? " off" : "") + '"><p class="time">' + e(v.start || "All day") + '</p><div><a href="' + e(link(v, t)) + '"><strong>' + e(v.title) + "</strong></a>" + (no ? tag("Cancelled", "bad") : "") +
@@ -350,7 +350,7 @@ outpost.page("/add", { title: "Add an event" }, function (req) {
     v = read(req.form); if (req.user) v.name = req.user.name;
     error = wrong(v, req.form, true) || own.nameError(req, v.name);
     var list = load(), once = tidy(req.form.once, 40), code, twin = once && list.filter(function (x) { return x.once === outpost.hash(once); })[0];
-    if (!error && !twin && list.length >= MOST) error = "The calendar is full. Ask the operator to clear out old events.";
+    if (!error && !twin && list.length >= MOST) error = "The calendar is full. Ask a moderator to clear out old events.";
     if (!error) {
       // A phone that lost the signal may send the same event again.
       if (twin) { code = twin.owner ? "" : own.claim(req, twin); v = twin; }

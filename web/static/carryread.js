@@ -29,7 +29,7 @@
       things.forEach(function (t) { [t].concat(t.replies).forEach(function (y) { if (!y.note) keys[y.from.key] = (keys[y.from.key] || 0) + 1; }); });
       var u = el("ul", "", "list");
       Object.keys(keys).forEach(function (k) { var li = el("li", "", "item"); li.appendChild(el("strong", names[k])); li.appendChild(doc.createTextNode(" " + many(keys[k], "thing", "things"))); li.appendChild(el("p", Carry.code(k), "fp")); u.appendChild(li); });
-      var de = el("details"); de.appendChild(el("summary", "From " + many(Object.keys(keys).length, "outpost", "outposts") + ", and their codes")); de.hidden = !Object.keys(keys).length; de.appendChild(el("p", "Compare a code with the one that the operator gave you, or that you find under Carry updates at that outpost.", "hint")); de.appendChild(u); from.appendChild(de);
+      var de = el("details"); de.appendChild(el("summary", "From " + many(Object.keys(keys).length, "outpost", "outposts") + ", and their codes")); de.hidden = !Object.keys(keys).length; de.appendChild(el("p", "Compare a code with the one that someone there gave you, or that you find under Carry updates at that outpost.", "hint")); de.appendChild(u); from.appendChild(de);
       draw(true);
     });
   }

@@ -8,4 +8,4 @@
 <h2>Contents</h2><ul class="contents">{{range $b.Parts}}<li><a href="{{.URL}}">{{if .Title}}{{.Title}}{{else}}Part {{.N}}{{end}}</a></li>{{end}}</ul>{{end}}
 <div class="after">{{if not $b.Locked}}<p data-with="{{$b.With}}" data-bytes="{{$b.Unpacked}}"><button type="button" data-save hidden>Save for offline</button> <span data-save-status role="status"></span></p>{{end}}
 <p><a class="button" href="/files/{{$f}}" download>Download the e-book, {{size $b.Doc.Size}}</a></p>
-{{if .Operator}}<p><a href="/operator/files/edit?path={{$b.Doc.Path}}">Edit details or remove</a></p>{{end}}</div></article>{{end}}
+{{if .Duty.Librarian}}<p><a href="/operator/files/edit?path={{$b.Doc.Path}}">Edit details or remove</a></p>{{end}}</div></article>{{end}}

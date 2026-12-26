@@ -42,12 +42,12 @@ func TestTwoOutpostsOneAddress(t *testing.T) {
 	}
 	there.login()
 	has(t, there.get("/operator"), "Overview")
-	has(t, ann.get("/operator"), "Operators pin notices")
+	has(t, ann.get("/operator"), "Operator password")
 	has(t, ann.get("/account"), "<strong>ann</strong>", "Sign out")
 	has(t, there.get("/account"), "<strong>ann-b</strong>")
 	there.form("/account/sign-out")
 	there.form("/operator/logout")
-	has(t, there.get("/operator"), "Operators pin notices")
+	has(t, there.get("/operator"), "Operator password")
 	has(t, ann.get("/account"), "<strong>ann</strong>", "Sign out")
 
 	// What a page of one outpost sends never lands at the other.

@@ -88,7 +88,7 @@ VERSION=0.1.1 sh build.sh kit
 
 On Windows, run `set VERSION=0.1.1` first, then `build kit`.
 
-Copy `dist/` to `data/kit/` at your outpost and carry it from there. The other operators must have agreed to new versions from you, and nothing is installed until they press the button.
+Copy `dist/` to `data/kit/` at your outpost and carry it from there. The other outposts must have agreed to new versions from you, and nothing is installed until they press the button.
 
 If you have Git, `openoutpost-VERSION-history.bundle` in the kit holds the project's history. `git clone` it like any address, commit your changes, and give others a bundle made with `git bundle create my-changes.bundle HEAD`.
 

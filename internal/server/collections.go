@@ -218,6 +218,10 @@ func (s *Server) curate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	root, page, by := r.PathValue("id"), r.FormValue("page"), s.actor(r, "")
+	if by.user.IsPaused() {
+		s.message(w, r, http.StatusForbidden, "Nothing was changed", full(pausedError(by.user)))
+		return
+	}
 	c, ok := s.ofPage(root)
 	p, there := s.ofPage(page)
 	if !ok || !there || !c.Collection() || rootOf(c.Record) != root || p.Parent != root {
@@ -225,7 +229,7 @@ func (s *Server) curate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !s.mayCurate(c, by) {
-		s.message(w, r, http.StatusForbidden, "Nothing was changed", "Only the person who started this collection, their helpers and the operator can choose what is in it.")
+		s.message(w, r, http.StatusForbidden, "Nothing was changed", "Only the person who started this collection, their helpers and librarians can choose what is in it.")
 		return
 	}
 	it, _ := s.db.Raw(c.ID)

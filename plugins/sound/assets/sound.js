@@ -34,7 +34,7 @@
   [["", "The same as the outpost"], ["quick", "Quick"], ["normal", "Normal"], ["careful", "Careful, for a noisy place or a longer way"]].forEach(function (o) { var x = el("option", o[1]); x.value = o[0]; speed.appendChild(x); });
   words.maxLength = 200; words.autocomplete = "off"; words.setAttribute("autocapitalize", "none");
   var auto = speed.options[0];
-  l1.appendChild(speed); l2.appendChild(el("span", " only if the operator gave you some", "hint")); l2.appendChild(words); form.appendChild(l1); form.appendChild(l2);
+  l1.appendChild(speed); l2.appendChild(el("span", " only if the outpost gave you some", "hint")); l2.appendChild(words); form.appendChild(l1); form.appendChild(l2);
   set.appendChild(el("summary", "Settings")); set.appendChild(form);
   ways.className = "form"; [ways, go, save, say, meter, tally, hint, more, set].forEach(function (x) { box.appendChild(x); });
   function tell(t) { if (t !== last) { last = t; say.textContent = t; } }

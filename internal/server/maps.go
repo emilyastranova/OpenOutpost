@@ -293,12 +293,12 @@ func (s *Server) placePage(w http.ResponseWriter, r *http.Request) {
 	root := r.PathValue("id")
 	var revs []post
 	for _, p := range s.presentAll(s.byTime(s.db.List(func(i store.Item) bool {
-		return i.Kind == store.Place && rootOf(i.Record) == root && (s.isOperator(r) || !i.Hidden)
+		return i.Kind == store.Place && rootOf(i.Record) == root && (s.duty(r).Sees() || !i.Hidden)
 	}))) {
 		revs = append(revs, p)
 	}
 	if len(revs) == 0 {
-		s.notFound(w, r)
+		s.gone(w, r, root)
 		return
 	}
 	cur := s.current(revs)

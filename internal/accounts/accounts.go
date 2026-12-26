@@ -51,7 +51,10 @@ type Account struct {
 	Created   int64     `json:"created"`
 	Seen      int64     `json:"seen,omitempty"` // the day of the last visit
 	Suspended bool      `json:"suspended,omitempty"`
-	Operator  bool      `json:"operator,omitempty"` // may switch to the operator view
+	Operator  bool      `json:"operator,omitempty"` // only read, from before there were roles
+	Paused    int64     `json:"paused,omitempty"`   // may not post until then
+	// Roles are what someone looks after, and until when, or 0 for no end.
+	Roles map[string]int64 `json:"roles,omitempty"`
 	// Unconfirmed is set if they chose to read what unconfirmed outposts send.
 	Unconfirmed bool     `json:"unconfirmed,omitempty"`
 	Picture     string   `json:"picture,omitempty"` // changes with every new one
@@ -116,6 +119,9 @@ func Open(dir string) (*Store, error) {
 		s.owners = map[string]Owner{}
 	}
 	s.index()
+	for _, a := range s.p.Accounts {
+		a.upgrade()
+	}
 	for _, a := range s.p.Accounts { // version 0.1 had one name for everything
 		if a.Username != "" {
 			continue
@@ -259,6 +265,7 @@ func (s *Store) copyOf(a *Account) *Account {
 	c.Passkeys = slices.Clone(a.Passkeys)
 	c.Contacts = slices.Clone(a.Contacts)
 	c.Hidden = slices.Clone(a.Hidden)
+	c.cloneRoles()
 	return &c
 }
 
@@ -367,7 +374,7 @@ func (s *Store) add(a *Account) (*Account, string, error) {
 var (
 	ErrSignIn    = errors.New("that username and password do not belong together. If you made the account with a passkey, use that")
 	ErrRecovery  = errors.New("that username and recovery code do not belong together")
-	ErrSuspended = errors.New("the operator has suspended this account")
+	ErrSuspended = errors.New("this account is suspended. Talk to a steward")
 	ErrGone      = errors.New("that account no longer exists")
 )
 
@@ -596,56 +603,6 @@ func (s *Store) End(token string) {
 		delete(s.p.Sessions, k)
 		s.savePeople()
 	}
-}
-
-// SetOperator gives someone the operator role, or takes it away at once.
-func (s *Store) SetOperator(id string, on bool) error {
-	return s.change(id, func(a *Account) error {
-		if on && a.Suspended {
-			return ErrSuspended
-		}
-		a.Operator = on
-		if !on {
-			for k, x := range s.p.Sessions {
-				if x.Account == id {
-					x.Operating = 0
-					s.p.Sessions[k] = x
-				}
-			}
-		}
-		return nil
-	})
-}
-
-// Operate switches one device to the operator view and back. It ends by
-// itself, so that a phone left lying around is not an operator for months.
-func (s *Store) Operate(token string, on bool) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	k := digest("session", token)
-	x, ok := s.p.Sessions[k]
-	a := s.p.Accounts[x.Account]
-	if !ok || a == nil || a.Suspended || x.Expires < time.Now().Unix() || on && !a.Operator {
-		return errors.New("this account is not an operator here")
-	}
-	x.Operating = 0
-	if on {
-		x.Operating = time.Now().Add(Short).Unix()
-	}
-	s.p.Sessions[k] = x
-	return s.savePeople()
-}
-
-// Operating reports whether a device shows the operator view.
-func (s *Store) Operating(token string) bool {
-	if len(token) != 64 {
-		return false
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	x, ok := s.p.Sessions[digest("session", token)]
-	a, now := s.p.Accounts[x.Account], time.Now().Unix()
-	return ok && a != nil && a.Operator && !a.Suspended && x.Expires >= now && x.Operating > now
 }
 
 // SetHidden chooses which outposts someone does not want to hear from.

@@ -13,7 +13,7 @@ Date: ____________  Place: ____________  Version: ____________
 Give this part to someone who has never seen it, with only the README. Do not help.
 
 - [ ] The outpost starts, and they find the address and the password. Minutes: ______
-- [ ] They give it a name under Operator, **Name and contacts**
+- [ ] They give it a name under Duties, **Name and contacts**
 - [ ] After a restart of the computer, the outpost starts by itself
 
 ## 2. Phones
@@ -28,7 +28,7 @@ Give this part to someone who has never seen it, with only the README. Do not he
 | An account with a passkey works | | | |
 | Writing a post with a photo from the camera works | | | |
 | A post from another phone appears without a refresh | | | |
-| Reporting a post works, and the operator finds the report | | | |
+| Reporting a post works, and a moderator finds the report | | | |
 
 Which step was hardest? ________________________________________
 

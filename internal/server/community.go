@@ -226,10 +226,13 @@ func (s *Server) contribute(r store.Record) (store.Record, error) {
 // changing what they added.
 func (s *Server) contributeAs(r store.Record, by actor) (store.Record, string, error) {
 	if !by.system {
-		if s.config().AccountsOnly && by.user == nil && !by.operator && !by.brought {
+		if s.config().AccountsOnly && by.user == nil && by.duty == 0 && !by.brought {
 			return r, "", errSignIn
 		}
-		r.Member = by.user != nil || by.operator
+		if by.user.IsPaused() {
+			return r, "", pausedError(by.user)
+		}
+		r.Member = by.user != nil || by.duty != 0
 		if by.user != nil {
 			r.Author, r.User = by.user.Shown(), by.user.Username
 		}
@@ -283,7 +286,7 @@ func (s *Server) check(r store.Record, by actor) (store.Record, error) {
 		if name, _ := placeKind(in.Category); name == "Other" {
 			in.Category = "other"
 		}
-	case store.Bulletin: // callers make sure this is the operator
+	case store.Bulletin: // callers make sure this is an announcer
 		in.Parent = ""
 		if in.Category != "urgent" {
 			in.Category = "notice"
@@ -396,9 +399,15 @@ func (s *Server) mayPost(w http.ResponseWriter, r *http.Request) bool {
 	return false
 }
 
-// memberOnly turns guests away where the operator wants accounts.
+// memberOnly turns guests away where stewards want accounts, and anyone whose
+// posting is paused.
 func (s *Server) memberOnly(w http.ResponseWriter, r *http.Request) bool {
-	if !s.config().AccountsOnly || s.user(r) != nil || s.isOperator(r) {
+	u := s.user(r)
+	if u.IsPaused() {
+		s.message(w, r, http.StatusForbidden, "Nothing was changed", full(pausedError(u)))
+		return false
+	}
+	if !s.config().AccountsOnly || u != nil || s.duty(r) != 0 {
 		return true
 	}
 	s.showAccount(w, r, http.StatusForbidden, accountPage{Error: full(errSignIn), Back: localPath(r.URL.RequestURI())})
@@ -462,7 +471,7 @@ const (
 )
 
 func (s *Server) boardData(r *http.Request, d draft) map[string]any {
-	all := s.hides(r).posts(s.posts(s.isOperator(r)))
+	all := s.hides(r).posts(s.posts(s.duty(r).Sees()))
 	cat := r.URL.Query().Get("category")
 	var pinned, rest []post
 	for _, p := range all {
@@ -504,10 +513,10 @@ func (s *Server) boardCreate(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) showPost(w http.ResponseWriter, r *http.Request, status int, d draft) {
-	op := s.isOperator(r)
+	op := s.duty(r).Sees()
 	it, ok := s.db.Get(r.PathValue("id"))
 	if !ok || it.Kind != store.Post || (it.Hidden && !op) {
-		s.notFound(w, r)
+		s.gone(w, r, r.PathValue("id"))
 		return
 	}
 	if it.IsEdit() {
@@ -556,9 +565,9 @@ func (s *Server) boardReply(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) communityPage(w http.ResponseWriter, r *http.Request) {
 	root := r.PathValue("id")
-	revs := s.revisions(root, s.isOperator(r))
+	revs := s.revisions(root, s.duty(r).Sees())
 	if len(revs) == 0 {
-		s.notFound(w, r)
+		s.gone(w, r, root)
 		return
 	}
 	cur := s.current(revs)
@@ -579,7 +588,7 @@ func (s *Server) communityPage(w http.ResponseWriter, r *http.Request) {
 	if cur.ID != latest {
 		a.Notice = "You are reading an earlier version of this page."
 		if !s.counts(cur.Item) {
-			a.Notice = "This is a change suggested at another outpost. It takes effect if the operator endorses it."
+			a.Notice = "This is a change suggested at another outpost. It takes effect if a librarian here endorses it."
 		}
 	}
 	if cur.Collection() {
@@ -637,7 +646,7 @@ func (s *Server) communitySave(w http.ResponseWriter, r *http.Request) {
 // their own copy of GnuPG instead of trusting this outpost.
 func (s *Server) signedOriginal(w http.ResponseWriter, r *http.Request) {
 	it, ok := s.db.Get(r.PathValue("id"))
-	if !ok || (it.Hidden && !s.isOperator(r)) || (it.Signed == "" && it.PublicKey == "") {
+	if !ok || (it.Hidden && !s.duty(r).Sees()) || (it.Signed == "" && it.PublicKey == "") {
 		s.notFound(w, r)
 		return
 	}

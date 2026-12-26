@@ -45,7 +45,7 @@ outpost.page("/", { title: "Jobs", nav: true, offline: true }, function (req) {
 });
 function away(j, o) {
   return '<li class="item"><strong>' + e(j.title) + "</strong>, " + (j.kind === "work" ? "looking for work" : "help wanted") + outpost.markdown(j.details || "", o.code) + "<p>" + [j.pay, j.place, j.contact].filter(Boolean).map(e).join("<br>") + "</p>" +
-    '<p class="meta">From ' + e(o.from) + (o.trusted ? "" : ", not confirmed by the operator") + ", until " + day(j.ends) + "</p></li>";
+    '<p class="meta">From ' + e(o.from) + (o.trusted ? "" : ", not confirmed here") + ", until " + day(j.ends) + "</p></li>";
 }
 function plain(j) { var o = own.open(j); if (j.owner) o.name = own.label(j, j.name); o.guest = own.guest(j); return o; }
 own.list(function (id) { return load().filter(function (j) { return j.owner === id; }).map(function (j) { return { title: j.title, path: "/edit?id=" + j.id, snippet: (j.filled ? T("filled") : "until " + day(j.ends)) }; }); });
@@ -80,7 +80,7 @@ outpost.page("/add", { title: "Add a job" }, function (req) {
   if (req.method === "POST") {
     v = read(req.form); if (req.user) v.name = req.user.name; error = wrong(v) || own.nameError(req, v.name);
     var list = load();
-    if (!error && list.length >= MOST) error = "The board is full. Ask the operator to clear out old listings.";
+    if (!error && list.length >= MOST) error = "The board is full. Ask a moderator to clear out old listings.";
     if (!error) {
       var code = own.claim(req, v);
       v.id = outpost.token(); v.time = Date.now(); v.ends = until(req.form);

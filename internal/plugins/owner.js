@@ -26,11 +26,11 @@
     // known: allowed already, without typing a code.
     known: function (req, x) { return !!(req.operator || owns(req, x) || helps(req, x) || entered(req, x)); },
     possible: function (req, x) { return own.may(req, x); },
-    refusal: function (x) { return x.code ? "That code does not belong to this." : "Only the person who added this, their helpers and the operator can change it."; },
-    only: function (x, who) { return '<p class="hint">Only ' + (who || "the person who added this") + ", their helpers and the operator can change it." + (x.owner ? " If that is you, sign in." : x.code ? ' If that is you, <a href="/code">use your code</a>.' : "") + "</p>"; },
+    refusal: function (x) { return x.code ? "That code does not belong to this." : "Only the person who added this, their helpers and librarians can change it."; },
+    only: function (x, who) { return '<p class="hint">Only ' + (who || "the person who added this") + ", their helpers and moderators can change it." + (x.owner ? " If that is you, sign in." : x.code ? ' If that is you, <a href="/code">use your code</a>.' : "") + "</p>"; },
     field: function (req, x, label, name) {
       if (own.known(req, x) || !x.code) return "";
-      return "<label>" + (label || "Code") + ' <span class="hint">given when it was added. If it is lost, ask the operator.</span><input name="' + (name || "code") + '" maxlength="40" autocomplete="off" required></label>';
+      return "<label>" + (label || "Code") + ' <span class="hint">given when it was added. If it is lost, ask a moderator.</span><input name="' + (name || "code") + '" maxlength="40" autocomplete="off" required></label>';
     },
     receipt: function (code, what) {
       if (!code) return "<p>It belongs to your account, so you can change it whenever you are signed in.</p>";
@@ -41,7 +41,7 @@
     // label is the name to show. Guests can type any name, so they are marked.
     label: function (x, name) {
       if (x.owner) { var p = host.person(x.owner); return p ? p.name : name || "Someone who has left"; }
-      if (!own.guest(x)) return name || "The operator";
+      if (!own.guest(x)) return name || "This outpost";
       return name ? name + " (guest)" : "A guest";
     },
     // person is the same as HTML, with a link to their page unless plain.

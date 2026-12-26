@@ -37,7 +37,7 @@ function facts(x) {
 function show(x, plain, from) {
   return '<li class="item"' + (from ? "" : ' id="' + e(x.id) + '"') + "><strong>" + (plain || from ? e(x.title) : '<a href="' + e(outpost.url("/listing", { id: x.id })) + '">' + e(x.title) + "</a>") + '</strong> <span class="tag community">' + named(KINDS, x.kind) + "</span>" +
     (x.state === "held" ? ' <span class="tag bad">Set aside</span>' : "") + (plain || from ? outpost.markdown(x.details || "", from ? from.code : "") : "") + "<p>" + facts(x) + "</p>" +
-    '<p class="meta">' + (from ? e(x.name || "Anonymous") : own.person(x, x.name, plain)) + ", " + e(T(x.cat)) + ", until " + day(x.ends) + (from ? ". From " + e(from.from) + (from.trusted ? "" : ", not confirmed by the operator") : "") + "</p></li>";
+    '<p class="meta">' + (from ? e(x.name || "Anonymous") : own.person(x, x.name, plain)) + ", " + e(T(x.cat)) + ", until " + day(x.ends) + (from ? ". From " + e(from.from) + (from.trusted ? "" : ", not confirmed here") : "") + "</p></li>";
 }
 function option(v, t, now) { return '<option value="' + e(v) + '"' + (v === now ? " selected" : "") + ">" + e(t) + "</option>"; }
 
@@ -83,7 +83,7 @@ outpost.page("/add", { title: "Add a listing" }, function (req) {
   var v = { kind: req.query.kind, contact: req.user ? req.user.contact : "" }, error = "";
   if (req.method === "POST") {
     v = read(req.form); if (req.user) v.name = req.user.name; error = wrong(v) || own.nameError(req, v.name); var l = load();
-    if (!error && l.length >= MOST) { l = l.filter(live); if (l.length >= MOST) error = "The market is full. Ask the operator to clear out old listings."; }
+    if (!error && l.length >= MOST) { l = l.filter(live); if (l.length >= MOST) error = "The market is full. Ask a moderator to clear out old listings."; }
     if (!error) {
       var code = own.claim(req, v); v.id = outpost.token(); v.time = Date.now(); v.ends = until(req.form); v.state = "open"; l.push(v); save(l);
       return '<h1>It is in the market</h1>' + own.receipt(code, "the listing or mark it as gone") + '<p><a class="button" href="' + e(outpost.url("/listing", { id: v.id })) + '">See the listing</a></p>' + pairs(v, l);

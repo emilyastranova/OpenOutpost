@@ -2,7 +2,7 @@
   "id": "directory",
   "name": "Directory",
   "version": "0.4.0",
-  "description": "White and yellow pages. People list themselves, their business or a service, and the operator can confirm entries.",
+  "description": "White and yellow pages. People list themselves, their business or a service, and moderators can confirm entries.",
   "api": 1,
   "permissions": ["storage", "accounts", "search.provide", "share", "news.provide"]
 }

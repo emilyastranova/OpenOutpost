@@ -55,7 +55,7 @@ function show(x, req, plain) {
   // The address of one that is not listed is only for its writer.
   return '<li class="item"' + (x.see === "name" ? "" : ' id="' + e(x.id) + '" data-news="x:checkin:' + e(x.id) + '"') + "><strong>" + e(x.name) + '</strong> <span class="tag ' + tag + '">' + T(KINDS[x.kind]) + "</span>" +
     (x.note ? "<p>" + e(x.note) + "</p>" : "") + (x.place ? '<p class="detail">' + e(x.place) + "</p>" : "") + (x.contact ? '<p class="detail">Reach: ' + e(x.contact) + "</p>" : "") +
-    '<p class="meta">' + when(x.changed) + ", written by " + writer(x, plain) + (x.far ? ". From " + e(x.far.from) + (x.far.trusted ? "" : ", not confirmed by the operator") : "") +
+    '<p class="meta">' + when(x.changed) + ", written by " + writer(x, plain) + (x.far ? ". From " + e(x.far.from) + (x.far.trusted ? "" : ", not confirmed here") : "") +
     (!plain && !x.far && own.possible(req, x) ? ' <a href="' + e(outpost.url("/entry", { id: x.id })) + '" aria-label="Change ' + e(x.name) + '">Change</a>' : "") + "</p></li>";
 }
 function group(title, list, req, plain, more) {
@@ -85,7 +85,7 @@ outpost.page("/", { title: "Check-in", nav: true, offline: true, keep: ["/add?ki
 
 outpost.page("/unlisted", { title: "Only found by full name" }, function (req) {
   var l = all().filter(function (x) { return x.see === "name" && own.possible(req, x); }).sort(byTime);
-  return "<h1>Only found by full name</h1>" + (req.operator ? '<p class="notice">You see these because you are the operator. Do not pass them on.</p>' : "") + (l.length ? '<ul class="list">' + l.map(function (x) { return show(x, req); }).join("") + "</ul>" : "<p>None of these are yours. As a guest, use your code first.</p>");
+  return "<h1>Only found by full name</h1>" + (req.operator ? '<p class="notice">You see these because you are a moderator. Do not pass them on.</p>' : "") + (l.length ? '<ul class="list">' + l.map(function (x) { return show(x, req); }).join("") + "</ul>" : "<p>None of these are yours. As a guest, use your code first.</p>");
 });
 
 // The name is sent in a form, so that it is not in addresses or histories.
@@ -115,7 +115,7 @@ function fields(v) {
     (look ? input("How can they reach you?", "contact", v, "everyone who sees this can read it", " required") + input("Anything that helps", "note", v, "optional. Do not write where they live, or anything they would not want known.")
       : input(v.kind === "help" ? "What do you need?" : "A few words", "note", v, v.kind === "help" ? "" : "optional", v.kind === "help" ? " required" : "") +
         input("Where are you?", "place", v, "optional. An area or a shelter is enough. Do not say that a home is empty.") + input("How can people reach you?", "contact", v, "optional")) +
-    "<fieldset><legend>Who may see this?</legend>" + SEES.filter(function (s) { return !look || s[0] !== "name"; }).map(function (s) { return radio("see", s[0], T(s[1]), v.see === s[0], look && s[0] === "all" ? "Runners take it along." : T(s[2])); }).join("") + '<p class="hint">The operator can see it in any case.</p></fieldset>' +
+    "<fieldset><legend>Who may see this?</legend>" + SEES.filter(function (s) { return !look || s[0] !== "name"; }).map(function (s) { return radio("see", s[0], T(s[1]), v.see === s[0], look && s[0] === "all" ? "Runners take it along." : T(s[2])); }).join("") + '<p class="hint">Moderators can see it in any case.</p></fieldset>' +
     '<label>Erase it after<select name="days">' + DAYS.map(function (d) { return '<option value="' + d[0] + '"' + (d[0] === (v.days || 7) ? " selected" : "") + ">" + T(d[1]) + "</option>"; }).join("") + "</select></label>";
 }
 function read(form, kind) {
@@ -153,7 +153,7 @@ outpost.page("/add", { title: "Check in" }, function (req) {
     if (twin) return { json: { ok: true, title: twin.name, url: outpost.url("/entry", { id: twin.id }), message: "It is here." } };
     error = wrong(v) || !req.user && own.nameError(req, v.by) || "";
     if (!error && !req.form.agree) error = "Tick the box first.";
-    if (!error && list.length >= MOST) error = "The list is full. Tell the operator.";
+    if (!error && list.length >= MOST) error = "The list is full. Tell a moderator.";
     if (!error) {
       code = own.claim(req, v); v.id = outpost.token() + outpost.token().replace(/-/g, ""); if (once) v.once = outpost.hash(once);
       list.push(v); save(list);

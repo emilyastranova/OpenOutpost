@@ -2,6 +2,6 @@
 <h1>Official contacts</h1>
 <p>Published by {{.Site}}.</p>
 {{if $d.About}}<div class="prose">{{$d.About}}</div>{{end}}
-{{if $d.Contacts}}{{template "contactlist" $d.Contacts}}{{else if not $d.About}}<p>The operator has not added any contacts yet.</p>{{end}}
+{{if $d.Contacts}}{{template "contactlist" $d.Contacts}}{{else if not $d.About}}<p>Nobody has added any contacts yet.</p>{{end}}
 {{if .Brand.HasContacts}}{{template "downloads" "contacts"}}{{end}}
 </div>{{end}}

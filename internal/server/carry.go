@@ -283,7 +283,7 @@ func (r receipt) Summary() string {
 	for _, x := range []struct {
 		n    int
 		word string
-	}{{r.Added, "new"}, {r.Updated, "updated"}, {r.Withdrawn, "taken back"}, {r.Waiting, "waiting for the operator"}, {len(r.Files), "files"}, {r.New(), "posted for others"}} {
+	}{{r.Added, "new"}, {r.Updated, "updated"}, {r.Withdrawn, "taken back"}, {r.Waiting, "waiting for someone here"}, {len(r.Files), "files"}, {r.New(), "posted for others"}} {
 		if x.n > 0 {
 			l = append(l, fmt.Sprintf("%d %s", x.n, x.word))
 		}
@@ -323,7 +323,7 @@ func (s *Server) receive(in io.Reader, runner string, approved bool, then ...fun
 	}
 	rc.Trust = from.Trust
 	if from.Trust == blocked {
-		return rc, errors.New("the operator of this outpost has blocked " + rc.Outpost)
+		return rc, errors.New("this outpost has blocked " + rc.Outpost)
 	}
 	ok := from.Trust == trusted || approved
 	free, known := content.Free(s.opt.DataDir)
@@ -337,10 +337,10 @@ func (s *Server) receive(in io.Reader, runner string, approved bool, then ...fun
 			return rc, fmt.Errorf("a parcel made on a runner's device can only be up to %s", sizeText(maxStranger))
 		}
 		if p.Size() > maxStranger {
-			return rc, fmt.Errorf("the operator has not vouched for %s yet, so its parcels can only be up to %s. Ask the operator to add its code, %s", rc.Outpost, sizeText(maxStranger), rc.Code)
+			return rc, fmt.Errorf("nobody here has vouched for %s yet, so its parcels can only be up to %s. Ask a liaison here to add its code, %s", rc.Outpost, sizeText(maxStranger), rc.Code)
 		}
 		if s.waitingSize()+p.Size() > maxWaiting {
-			return rc, errors.New("too many parcels are waiting for the operator already")
+			return rc, errors.New("too many parcels are waiting here already")
 		}
 		if !parcelID.MatchString(p.ID) {
 			return rc, carry.ErrFormat
@@ -417,7 +417,7 @@ func (s *Server) receive(in io.Reader, runner string, approved bool, then ...fun
 			c, key, signed := f.Origin()
 			if !signed || !s.net.get(key).Software || s.net.get(key).Trust != trusted {
 				if len(rc.Skipped) == 0 || !strings.HasPrefix(rc.Skipped[len(rc.Skipped)-1], "New version") {
-					rc.Skipped = append(rc.Skipped, "New version of OpenOutpost: the operator has not agreed to updates from "+rc.Outpost)
+					rc.Skipped = append(rc.Skipped, "New version of OpenOutpost: this outpost has not agreed to updates from "+rc.Outpost)
 				}
 				break
 			}

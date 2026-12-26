@@ -28,7 +28,7 @@ function items() { // version 0.1 stored only a name, count and unit
   return get("items").map(function (i) { if (!i.id) i.id = "i" + outpost.hash(i.name.toLowerCase()).slice(0, 10); if (!i.cat) i.cat = "Other"; return i; });
 }
 function saveItems(l) { l.sort(function (a, b) { return a.name.localeCompare(b.name); }); put("items", l); }
-function note(req, text) { var l = get("log"); l.unshift({ time: Date.now(), text: text + ", by " + (req.user ? req.user.name : req.operator ? "the operator" : "a guest") }); put("log", l.slice(0, MOST.log)); }
+function note(req, text) { var l = get("log"); l.unshift({ time: Date.now(), text: text + ", by " + (req.user ? req.user.name : req.operator ? "a moderator" : "a guest") }); put("log", l.slice(0, MOST.log)); }
 function holderName(id, holders) { var h = by(holders || get("holders"), id); return h ? h.name : "Shared"; }
 function amount(n, unit) { return n + (unit ? " " + unit : ""); }
 function low(i) { return i.low > 0 && i.count <= i.low; }
@@ -38,7 +38,7 @@ function dated(i) { return i.expires && i.expires < Date.now() + 30 * DAY; }
 function lock(i, holders) { return by(holders, i.holder) || i; }
 function mayCount(req, x, field) { return !!x.open || own.may(req, x, field); }
 function freely(req, x) { return !!x.open || own.known(req, x); } // without a code
-function refuse(x) { return x.code ? "Enter the code for " + x.name + ", or ask them to do it." : "Only the people looking after " + x.name + " and the operator can change that."; }
+function refuse(x) { return x.code ? "Enter the code for " + x.name + ", or ask them to do it." : "Only the people looking after " + x.name + " and moderators can change that."; }
 function release(i) { ["owner", "helpers", "code", "staff", "open"].forEach(function (k) { delete i[k]; }); return i; }
 function openField(x) { return '<label class="radio"><input type="checkbox" name="open" value="1"' + (x.open ? " checked" : "") + "> <span>Anyone may update the amounts</span></label>"; }
 function left(r) { return Math.max(0, r.count - (r.pledges || []).reduce(function (s, p) { return s + p.count; }, 0)); }
@@ -72,7 +72,7 @@ function names() {
 }
 function hidden(n, v) { return '<input type="hidden" name="' + n + '" value="' + e(v) + '">'; }
 function tag(text, cls) { return ' <span class="tag ' + (cls || "community") + '">' + e(text) + "</span>"; }
-function via(o) { return '<p class="meta">From ' + e(o.from) + (o.trusted ? "" : ", not confirmed by the operator") + ", as of " + day(o.time) + "</p>"; }
+function via(o) { return '<p class="meta">From ' + e(o.from) + (o.trusted ? "" : ", not confirmed here") + ", as of " + day(o.time) + "</p>"; }
 function gone(what) { return { status: 404, html: "<h1>Not here</h1><p>" + what + "</p><p>" + link("/", "Back to supplies") + "</p>" }; }
 
 function stockRow(i, holders, plain, req) {

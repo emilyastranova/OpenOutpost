@@ -91,6 +91,7 @@ type Server struct {
 	net       *network
 	react     *reactions
 	reports   *reports
+	book      *dutyBook
 	links     *links
 	held      struct {
 		sync.Mutex
@@ -142,6 +143,9 @@ func New(opt Options) (*Server, error) {
 		return nil, err
 	}
 	if s.reports, err = openReports(opt.DataDir); err != nil {
+		return nil, err
+	}
+	if s.book, err = openDutyBook(opt.DataDir); err != nil {
 		return nil, err
 	}
 	if s.net, err = openNetwork(opt.DataDir); err != nil {
@@ -345,6 +349,7 @@ var funcs = template.FuncMap{
 	"origin": originText,
 	"isURL":  func(s string) bool { return strings.HasPrefix(s, "http://") || strings.HasPrefix(s, "https://") },
 	"face":   faceURL,
+	"roles":  heldRoles,
 	"count": func(v any, one, many string) string {
 		n := fmt.Sprint(v)
 		if n == "1" {
@@ -383,11 +388,13 @@ func originText(s string) string {
 type view struct {
 	Site, Title, Section string
 	Here                 string // current address, for returning after a form
-	Eink, Operator       bool
-	CanOperate           bool   // has the role, whichever view this is
-	Reports, Todo        int    // for the operator: things people reported, and those and parcels together
-	Waiting, Held        int    // parcels for the operator to look at; things in them that people may choose to read
-	Theme                string // "light", "dark" or "" if nothing was chosen
+	Eink                 bool
+	Duty, Duties         accounts.Duty // the roles they act with now, and those they have
+	OnDuty, Serves       bool          // acts with a role now; has an account with one
+	Reports, Looks       int           // things people reported, and want a second look at
+	Agree, Todo          int           // what needs a second steward, and everything that waits for them
+	Waiting, Held        int           // parcels to look at; things in them that people may choose to read
+	Theme                string        // "light", "dark" or "" if nothing was chosen
 	User                 *accounts.Account
 	Face                 string // address of their picture
 	Fresh                string // a code to show once
@@ -422,15 +429,32 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, page
 		Outpost: s.sid(), Code: s.ownCode(), Hide: strings.Join(s.hides(r).list(), "."), Unnamed: s.unnamed(),
 		Brand: c.Branding, BrandV: c.Branding.version(),
 		Site: c.Name, Title: l.text(title), Lang: l.code(), Langs: s.choices(l), LangNote: l.note(), Section: section, Here: r.URL.RequestURI(),
-		Eink: wantsEink(r), Theme: theme(r), Operator: s.isOperator(r), User: s.user(r), Fresh: s.takeFresh(w, r), Saved: r.URL.Query().Get("saved") != "", AccountsOnly: c.AccountsOnly, Nav: s.plug.Nav(l.language()), Ways: s.plug.Ways(), Kept: s.plug.Kept(), HasMap: s.hasMap(), HasApps: s.hasKind("app"), V: l.v,
+		Eink: wantsEink(r), Theme: theme(r), Duty: s.duty(r), Duties: s.duties(r), User: s.user(r), Fresh: s.takeFresh(w, r), Saved: r.URL.Query().Get("saved") != "", AccountsOnly: c.AccountsOnly, Nav: s.plug.Nav(l.language()), Ways: s.plug.Ways(), Kept: s.plug.Kept(), HasMap: s.hasMap(), HasApps: s.hasKind("app"), V: l.v,
 		Rendered: time.Now().Unix(), Data: data, Demo: s.DemoEvery(), Pulse: pulse,
 	}
 	v.Face = faceURL(v.User)
-	v.CanOperate = v.User != nil && v.User.Operator && v.Demo == ""
-	if v.CanOperate || v.Operator {
-		v.Waiting, v.Reports = s.waitingCount(), len(s.openReports())
-		v.Todo = v.Waiting + v.Reports
+	v.OnDuty, v.Serves = v.Duty != 0, v.Demo == "" && v.User.Duty() != 0
+	if v.Duties.Liaison() {
+		v.Waiting = s.waitingCount()
 	}
+	if v.Duties.Moderator() {
+		v.Reports = len(s.openReports(r))
+	}
+	if v.Duties&judges != 0 {
+		for _, x := range s.looks(r) {
+			if x.Fair {
+				v.Looks++
+			}
+		}
+	}
+	if v.Duties.Steward() {
+		for _, x := range s.pendingViews(r) {
+			if !x.Mine {
+				v.Agree++
+			}
+		}
+	}
+	v.Todo = v.Waiting + v.Reports + v.Looks + v.Agree
 	if section == "new" || (section == "board" || section == "bulletins") && s.seesUnconfirmed(r) {
 		v.Held = len(s.unconfirmedFor(r))
 	}
@@ -618,13 +642,19 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("GET /delete/{id}", s.deletePage)
 	m.HandleFunc("GET /report/{id}", s.reportPage)
 	m.HandleFunc("POST /report/{id}", s.reportPage)
-	m.HandleFunc("POST /operator/reports", s.requireOperator(s.reportsKeep))
+	m.HandleFunc("POST /operator/reports", s.need(accounts.Moderator, s.reportsKeep))
+	m.HandleFunc("POST /operator/looks", s.need(judges, s.lookSave))
+	m.HandleFunc("POST /operator/agree", s.need(accounts.Steward, s.agree))
+	m.HandleFunc("GET /who", s.whoPage)
+	m.HandleFunc("GET /decision/{id}", s.decisionPage)
+	m.HandleFunc("POST /decision/{id}", s.decisionPage)
 	m.HandleFunc("GET /keys", s.keys)
 	m.HandleFunc("POST /own", s.own)
 	m.HandleFunc("GET /code", s.useCode)
 	m.HandleFunc("POST /code", s.useCode)
 	m.HandleFunc("GET /account", s.account)
 	m.HandleFunc("GET /people/{username}", s.person)
+	m.HandleFunc("POST /people/{username}", s.need(judges, s.personSave))
 	m.HandleFunc("GET /people/{username}/picture", s.face)
 	m.HandleFunc("POST /account/picture", s.faceSave)
 	m.HandleFunc("POST /account", s.accountChange)
@@ -633,10 +663,10 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("POST /account/sign-out", s.accountSignOut)
 	m.HandleFunc("POST /account/recover", s.accountRecover)
 	m.HandleFunc("POST /account/passkey/{step}", s.passkey)
-	m.HandleFunc("GET /operator/certificate", s.requireOperator(s.certificate))
-	m.HandleFunc("POST /operator/certificate", s.requireOperator(s.certificateSave))
-	m.HandleFunc("GET /operator/accounts", s.requireOperator(s.accountsPage))
-	m.HandleFunc("POST /operator/accounts", s.requireOperator(s.accountsSave))
+	m.HandleFunc("GET /operator/certificate", s.need(accounts.Technician, s.certificate))
+	m.HandleFunc("POST /operator/certificate", s.need(accounts.Technician, s.certificateSave))
+	m.HandleFunc("GET /operator/accounts", s.need(accounts.Steward, s.accountsPage))
+	m.HandleFunc("POST /operator/accounts", s.need(accounts.Steward, s.accountsSave))
 	m.HandleFunc("POST /keys", s.keyAdd)
 
 	m.HandleFunc("GET /maps", s.mapsPage)
@@ -646,37 +676,37 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("GET /maps/place/{id}", s.placePage)
 	m.HandleFunc("GET /maps/places.gpx", s.placesGPX)
 	m.HandleFunc("GET /maps/places.geojson", s.placesGeoJSON)
-	m.HandleFunc("POST /operator/places", s.requireOperator(s.placesImport))
-	m.HandleFunc("POST /operator/content/map", s.requireOperator(s.contentMap))
+	m.HandleFunc("POST /operator/places", s.need(accounts.Librarian, s.placesImport))
+	m.HandleFunc("POST /operator/content/map", s.need(accounts.Librarian, s.contentMap))
 
 	m.HandleFunc("GET /apps", s.appsPage)
-	m.HandleFunc("GET /operator/backup", s.requireOperator(s.backupPage))
-	m.HandleFunc("POST /operator/backup", s.requireOperator(s.backupMake))
-	m.HandleFunc("POST /operator/backup/upload", s.requireOperator(s.backupUpload))
-	m.HandleFunc("POST /operator/backup/do", s.requireOperator(s.backupDo))
-	m.HandleFunc("GET /operator/files", s.requireOperator(s.filesPage))
-	m.HandleFunc("POST /operator/files/upload", s.requireOperator(s.filesUpload))
-	m.HandleFunc("POST /operator/files/gather", s.requireOperator(s.filesGather))
-	m.HandleFunc("GET /operator/files/edit", s.requireOperator(s.fileEdit))
-	m.HandleFunc("POST /operator/files/edit", s.requireOperator(s.fileEdit))
+	m.HandleFunc("GET /operator/backup", s.need(accounts.Technician, s.backupPage))
+	m.HandleFunc("POST /operator/backup", s.need(accounts.Technician, s.backupMake))
+	m.HandleFunc("POST /operator/backup/upload", s.need(accounts.Technician, s.backupUpload))
+	m.HandleFunc("POST /operator/backup/do", s.need(accounts.Technician, s.backupDo))
+	m.HandleFunc("GET /operator/files", s.need(accounts.Librarian, s.filesPage))
+	m.HandleFunc("POST /operator/files/upload", s.need(accounts.Librarian, s.filesUpload))
+	m.HandleFunc("POST /operator/files/gather", s.need(accounts.Librarian, s.filesGather))
+	m.HandleFunc("GET /operator/files/edit", s.need(accounts.Librarian, s.fileEdit))
+	m.HandleFunc("POST /operator/files/edit", s.need(accounts.Librarian, s.fileEdit))
 	m.HandleFunc("GET /book/file/{path...}", s.bookFile)
 	m.HandleFunc("GET /book/{part}/{path...}", s.bookChapter)
-	m.HandleFunc("GET /operator/apps", s.requireOperator(s.appsOperator))
-	m.HandleFunc("POST /operator/apps", s.requireOperator(s.appsFetch))
-	m.HandleFunc("POST /operator/apps/upload", s.requireOperator(s.appsUpload))
-	m.HandleFunc("POST /operator/apps/remove", s.requireOperator(s.appsRemove))
+	m.HandleFunc("GET /operator/apps", s.need(accounts.Technician, s.appsOperator))
+	m.HandleFunc("POST /operator/apps", s.need(accounts.Technician, s.appsFetch))
+	m.HandleFunc("POST /operator/apps/upload", s.need(accounts.Technician, s.appsUpload))
+	m.HandleFunc("POST /operator/apps/remove", s.need(accounts.Technician, s.appsRemove))
 
 	m.HandleFunc("GET /bulletins", s.bulletinsPage)
-	m.HandleFunc("POST /bulletins", s.requireOperator(s.bulletinSave))
+	m.HandleFunc("POST /bulletins", s.need(accounts.Announcer, s.bulletinSave))
 	m.HandleFunc("GET /carry", s.carryPage)
 	m.HandleFunc("POST /carry", s.carryDrop)
 	m.HandleFunc("GET /carry/parcel", s.carryParcel)
 	m.HandleFunc("GET /carry/read", s.carryRead)
 	m.HandleFunc("GET /write", s.writePage)
-	m.HandleFunc("GET /operator/outposts", s.requireOperator(s.outpostsPage))
-	m.HandleFunc("POST /operator/outposts", s.requireOperator(s.outpostsSave))
-	m.HandleFunc("GET /operator/links", s.requireOperator(s.linksPage))
-	m.HandleFunc("POST /operator/links", s.requireOperator(s.linksSave))
+	m.HandleFunc("GET /operator/outposts", s.need(accounts.Liaison, s.outpostsPage))
+	m.HandleFunc("POST /operator/outposts", s.need(accounts.Liaison, s.outpostsSave))
+	m.HandleFunc("GET /operator/links", s.need(accounts.Liaison, s.linksPage))
+	m.HandleFunc("POST /operator/links", s.need(accounts.Liaison, s.linksSave))
 
 	m.HandleFunc("GET /offline", s.offline)
 	m.HandleFunc("GET /export", s.export)
@@ -691,18 +721,18 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("POST /operator/login", s.login)
 	m.HandleFunc("POST /operator/logout", s.logout)
 	m.HandleFunc("POST /operator/view", s.operatorView)
-	m.HandleFunc("POST /operator/moderate", s.requireOperator(s.moderate))
-	m.HandleFunc("POST /operator/rescan", s.requireOperator(s.rescan))
-	m.HandleFunc("POST /operator/plugin", s.requireOperator(s.pluginToggle))
-	m.HandleFunc("GET /operator/plugins", s.requireOperator(s.pluginsPage))
-	m.HandleFunc("POST /operator/plugins", s.requireOperator(s.pluginInstall))
-	m.HandleFunc("GET /operator/plugins/file", s.requireOperator(s.pluginDownload))
-	m.HandleFunc("GET /operator/branding", s.requireOperator(s.brandingForm))
-	m.HandleFunc("POST /operator/branding", s.requireOperator(s.brandingSave))
-	m.HandleFunc("GET /operator/content", s.requireOperator(s.contentPage))
-	m.HandleFunc("POST /operator/content", s.requireOperator(s.contentAdd))
-	m.HandleFunc("POST /operator/content/job", s.requireOperator(s.contentJob))
-	m.HandleFunc("POST /operator/content/index", s.requireOperator(s.contentIndex))
+	m.HandleFunc("POST /operator/moderate", s.moderate)
+	m.HandleFunc("POST /operator/rescan", s.need(accounts.Librarian, s.rescan))
+	m.HandleFunc("POST /operator/plugin", s.need(accounts.Technician, s.pluginToggle))
+	m.HandleFunc("GET /operator/plugins", s.need(accounts.Technician, s.pluginsPage))
+	m.HandleFunc("POST /operator/plugins", s.need(accounts.Technician, s.pluginInstall))
+	m.HandleFunc("GET /operator/plugins/file", s.need(accounts.Technician, s.pluginDownload))
+	m.HandleFunc("GET /operator/branding", s.need(accounts.Steward|accounts.Announcer, s.brandingForm))
+	m.HandleFunc("POST /operator/branding", s.need(accounts.Steward|accounts.Announcer, s.brandingSave))
+	m.HandleFunc("GET /operator/content", s.need(accounts.Librarian, s.contentPage))
+	m.HandleFunc("POST /operator/content", s.need(accounts.Librarian, s.contentAdd))
+	m.HandleFunc("POST /operator/content/job", s.need(accounts.Librarian, s.contentJob))
+	m.HandleFunc("POST /operator/content/index", s.need(accounts.Librarian, s.contentIndex))
 
 	m.HandleFunc("/x/{id}/{path...}", s.pluginPage)
 	s.apiRoutes(m)
