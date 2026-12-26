@@ -56,7 +56,7 @@ outpost.page("/", { title: "Hello", nav: true }, function (req) {
 });
 ```
 
-The address is `/x/<id>` plus the path. `nav: true` adds it to the site menu. `offline: true` lists it on the Offline page, so people can save and download it. With `also: fn`, a function that returns `[{path, version, time}]`, further pages such as single entries are saved along with it. Change `version` when the page changes. `carry: "By sound"`, with `about: "…"`, lists the page under **Carry updates** as a way for runners to carry news. Use it instead of `nav` for that. The app keeps such pages for use out of range, and if the plugin adds a kind of link, the list shows whether one is on here. Paths match exactly.
+The address is `/x/<id>` plus the path. `nav: true` adds it to the site menu. `offline: true` lists it on the Offline page, so people can save and download it. With `also: fn`, a function that returns `[{path, version, time}]`, further pages such as single entries are saved along with it. Change `version` when the page changes. `carry: "By sound"`, with `about: "…"`, lists the page under **Carry updates** as a way for runners to carry news. Use it instead of `nav` for that. The app keeps such pages for use out of range, as it does with those in the menu, and if the plugin adds a kind of link, the list shows whether one is on here. `keep: ["/add"]` names further pages that every device should have out of range, up to ten, such as a [form](#forms-that-work-out-of-range). They are stored on the device, so leave out what others who use it must not see. Paths match exactly.
 
 `req` has `method` ("GET" or "POST"), `path`, `query`, `form`, `body` (for JSON posts), `operator` (true if an operator is signed in), `user` (with `accounts`: the account signed in, or null, with `id`, `username`, the `name` to show, `pronouns`, `picture` (an address, or "") and `contact`, the first way to reach them), `download` (true if the page is going into a file, so forms are no use), and `from` and `to` (with `download`, the dates to include, in milliseconds, or 0 for no limit).
 
@@ -113,7 +113,7 @@ if (!own.may(req, entry)) error = own.refusal(entry);    // when changing
 | `outpost.library.search(query, limit)` | Results with `title`, `url`, `snippet`, `in`, `provenance` |
 | `outpost.search.provide(fn)` | `fn(query)` returns `[{title, path, snippet}]` to add to site search |
 | `outpost.on("post.created", fn)` | Called after someone posts. Plugin posts do not trigger it. |
-| `outpost.share.provide(fn)` | `fn()` returns `[{id, data, time}]`, the entries that may travel to other outposts. An entry that is no longer returned is taken back there too. |
+| `outpost.share.provide(fn)` | `fn()` returns `[{id, data, time, until}]`, the entries that may travel to other outposts. An entry that is no longer returned is taken back there too. With `until`, in milliseconds, every outpost and runner's device erases it at that time by itself. |
 | `outpost.share.others()` | Entries from the same plugin elsewhere, as `[{id, data, from, code, trusted, via, time, received}]`. Always show `from`, and say so if `trusted` is false. |
 | `outpost.news.provide(fn)` | `fn()` returns `[{id, title, path, changed, kind, text, html, from, trusted, by}]` for the What's new page. `changed` is in milliseconds: when it was added, or `received` for entries from elsewhere. `html` is what people read there, so escape it. An entry becomes unread again when its words change. `by` is the account ID in its `owner`, so that people are not told about what they added themselves. |
 | `outpost.upcoming.provide(fn)` | `fn()` returns `[{title, path, day, text}]`, with `day` like `2026-12-25`, for Coming up on the front page |
@@ -168,7 +168,7 @@ On a page, `<script src="' + outpost.static("carry.js") + '" defer>` loads what 
 
 ## Forms that work out of range
 
-Add `data-later="event"` to a form, naming what it sends, and a script sends it in the background. Out of range it is kept on the device and sent on the next visit. The form then arrives with `later=1` and a random `once`. Answer with `json`: `{ok: true, title, url, message, code}`, or status 400 and `{error}`. The same form can arrive twice if the signal drops, so compare `once`. The calendar shows how. Without scripts it is an ordinary form.
+Add `data-later="event"` to a form, naming what it sends, and a script sends it in the background. Out of range it is kept on the device and sent on the next visit. The form then arrives with `later=1`, a random `once`, and `written`, the time by the clock of that device, in milliseconds. Answer with `json`: `{ok: true, title, url, message, code}`, or status 400 and `{error}`. The same form can arrive twice if the signal drops, so compare `once`. The calendar shows how. Without scripts it is an ordinary form.
 
 To mark an entry as read when someone opens a page that shows it, put `data-news="x:<plugin id>:<entry id>"` on an element there.
 

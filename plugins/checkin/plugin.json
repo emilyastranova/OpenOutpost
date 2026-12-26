@@ -1,0 +1,8 @@
+{
+  "id": "checkin",
+  "name": "Check-in",
+  "version": "0.1.0",
+  "description": "People say that they are safe or need help, and who they are looking for. Everyone chooses who can see it, and it is erased after some days.",
+  "api": 1,
+  "permissions": ["storage", "accounts", "search.provide", "share", "news.provide"]
+}

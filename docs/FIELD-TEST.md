@@ -44,6 +44,7 @@ Which step was hardest? ________________________________________
 - [ ] Set up a second outpost, and compare codes under **Other outposts**
 - [ ] Carry a parcel on a phone from one to the other. The posts arrive with the right names
 - [ ] Turn on **Carry news by itself** and take a round with the app
+- [ ] Check in as safe at one outpost, for everyone. After a round, look the name up at the other
 - [ ] Take a parcel on a USB stick as well
 
 ## 5. When things go wrong

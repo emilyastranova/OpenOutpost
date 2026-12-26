@@ -65,6 +65,7 @@ Outposts can also exchange bulletins, posts and replies between visits by runner
 - **Video.** Plays Khan Academy, TED and other video archives from Kiwix, with subtitles.
 - **Calendar.** Events with a place, a host, a way to reach them and repeats, from every day to the last Friday of the month. People answer Going, Maybe or Can't come, with a waiting list when it is full. Events and answers travel to other outposts, and any event can be copied to a phone's own calendar.
 - **What's new.** One page with everything that was added or arrived since you last looked, ready to read from top to bottom. Each device remembers what it has read, and the outpost never knows.
+- **Check-in.** After a storm or a fire, people say that they are safe or need help, or who they are looking for. Everyone chooses who can see it, and it is [erased after some days](docs/CHECKIN.md).
 - **Supplies.** Who holds what, what is running low, kits and what goes in them, and requests that neighbours can promise to fill.
 - **Market, jobs and directory.** Buy, sell, trade, lend and give away. Find work, people and services.
 - **Games.** Word of the day, crossword, sudoku and more, as one file to keep or a sheet to print.

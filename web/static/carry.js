@@ -398,6 +398,12 @@
       });
     }, Promise.resolve());
   }
+  // over reports whether an entry has reached the end that its outpost gave it.
+  function over(i) { var m = /"until":(\d+)/.test(i.data) && JSON.parse(i.data).until; return !!m && m < Date.now(); }
+  function dropEnded(items) {
+    var old = items.filter(over);
+    return old.length ? work(["items"], "readwrite", function (s) { old.forEach(function (i) { s["delete"](i.id); }); }) : Promise.resolve();
+  }
   // tidyFaces lets go of pictures that people have replaced or taken down.
   function tidyFaces() {
     return Promise.all([all("items"), pictureNames()]).then(function (x) {
@@ -428,6 +434,7 @@
   // with its replies.
   function things() {
     return Promise.all([all("items"), all("outposts"), notes()]).then(function (x) {
+      dropEnded(x[0]).catch(function () {});
       var by = {}, newest = {}, names = {}, out = [];
       x[1].forEach(function (o) { names[o.key] = o.name; });
       // What outposts say about the people there. It counts for all that they
@@ -453,8 +460,9 @@
           }
           newest[k] = t;
         } else if (v.type === "entry" && v.value && /^[a-z][\w-]*$/.test(v.plugin)) {
+          if (over(i)) return;
           var o = v.value, f = [];
-          Object.keys(o).forEach(function (n) { if (/^(string|number)$/.test(typeof o[n]) && !/^(id|title|name|item|owner|user|sample|time|changed|created|code|key|type|lat|lon)$/.test(n) && String(o[n]).trim()) f.push(n.charAt(0).toUpperCase() + n.slice(1).replace(/_/g, " ") + ": " + o[n]); });
+          Object.keys(o).forEach(function (n) { if (/^(string|number)$/.test(typeof o[n]) && !/^(id|title|name|item|owner|user|sample|time|changed|created|ends|code|key|type|lat|lon)$/.test(n) && String(o[n]).trim()) f.push(n.charAt(0).toUpperCase() + n.slice(1).replace(/_/g, " ") + ": " + o[n]); });
           out.push({ id: v.target, root: v.target, kind: "entry", title: String(o.title || o.name || o.item || v.plugin), body: f.join("\n"), who: "", time: v.time > 1e11 ? v.time / 1000 : v.time || i.got / 1000, images: [], from: i, replies: [], first: 0, tag: v.plugin, ids: [i.id] });
         }
       });
@@ -501,7 +509,7 @@
       mine.forEach(function (n) { n.pictures.forEach(function (p) { if (had["pictures/" + p.id + ".jpg"] && drawn.indexOf(p.id) < 0) drawn.push(p.id); }); });
       var used = {}, lines = x[0].filter(function (i) {
         var v = JSON.parse(i.data), r = v.record;
-        if (i.ok === false || o.pick && !o.pick(i) || r && r.expires && r.expires * 1000 < Date.now()) return false;
+        if (i.ok === false || over(i) || o.pick && !o.pick(i) || r && r.expires && r.expires * 1000 < Date.now()) return false;
         if (r) (r.images || []).forEach(function (im) { used["pictures/" + im.id] = 1; });
         if (v.person && v.person.picture) used["faces/" + v.person.picture] = 1;
         return true;

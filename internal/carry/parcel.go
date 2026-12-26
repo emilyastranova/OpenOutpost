@@ -36,6 +36,7 @@ type Item struct {
 	Target   string          `json:"target,omitempty"` // for withdraw: the contribution or entry
 	Plugin   string          `json:"plugin,omitempty"`
 	Time     int64           `json:"time,omitempty"`
+	Until    int64           `json:"until,omitempty"` // entries: when they are erased everywhere, in milliseconds
 	Value    json.RawMessage `json:"value,omitempty"`
 	Person   *Person         `json:"person,omitempty"`
 }

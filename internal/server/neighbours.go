@@ -5,8 +5,10 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"log"
+	"maps"
 	"os"
 	"path/filepath"
 	"sort"
@@ -58,6 +60,15 @@ type shared struct {
 	Stamp    int64 `json:"stamp"`
 	Gone     bool  `json:"gone,omitempty"`
 	Received int64 `json:"received"`
+	Until    int64 `json:"until,omitempty"` // in milliseconds
+}
+
+func ended(until int64) bool { return until > 0 && until < time.Now().UnixMilli() }
+
+// dropEnded erases entries that were only meant for some time. Copies that
+// arrive later are refused, since they say so too. The lock must be held.
+func (n *network) dropEnded() {
+	maps.DeleteFunc(n.Entries, func(_ string, e shared) bool { return ended(e.Until) })
 }
 
 type mine struct {
@@ -208,6 +219,7 @@ func (s *Server) ownEntries() []carry.Line {
 	name := s.config().Name
 	var items []carry.Item
 	s.net.change(func() {
+		s.net.dropEnded()
 		now := time.Now().Unix()
 		seen := map[string]bool{}
 		next := func(old int64) int64 { return max(old+1, now) }
@@ -216,15 +228,21 @@ func (s *Server) ownEntries() []carry.Line {
 			if seen[k] {
 				continue
 			}
+			if ended(e.Until) {
+				continue
+			}
 			seen[k] = true
 			h := sha256.Sum256(append([]byte(name+"\n"), e.Value...))
 			sum := hex.EncodeToString(h[:12])
+			if e.Until > 0 {
+				sum += fmt.Sprintf("-%x", e.Until)
+			}
 			m := s.net.Mine[k]
 			if m.Hash != sum {
 				m = mine{sum, next(m.Stamp)}
 				s.net.Mine[k] = m
 			}
-			items = append(items, carry.Item{Type: carry.Entry, Outpost: name, Stamp: m.Stamp, Plugin: e.Plugin, Target: e.ID, Time: e.Time, Value: e.Value})
+			items = append(items, carry.Item{Type: carry.Entry, Outpost: name, Stamp: m.Stamp, Plugin: e.Plugin, Target: e.ID, Time: e.Time, Until: e.Until, Value: e.Value})
 		}
 		for k, m := range s.net.Mine {
 			p, id, _ := strings.Cut(k, "/")
@@ -257,11 +275,15 @@ func (n *network) takeEntry(l carry.Line, i carry.Item) string {
 	if ok && i.Stamp <= old.Stamp {
 		return store.Known
 	}
+	if ended(i.Until) {
+		delete(n.Entries, k)
+		return store.Known
+	}
 	gone := i.Type == carry.Withdraw
 	if !ok && len(n.Entries) >= 20000 {
 		return store.Refused
 	}
-	n.Entries[k] = shared{l, i.Stamp, gone, time.Now().Unix()}
+	n.Entries[k] = shared{l, i.Stamp, gone, time.Now().Unix(), i.Until}
 	switch {
 	case gone && (!ok || old.Gone):
 		return store.Known
@@ -280,7 +302,7 @@ func (s *Server) PluginShared(plugin string) []map[string]any {
 	defer s.net.mu.Unlock()
 	for _, e := range s.net.Entries {
 		var i carry.Item
-		if e.Gone || json.Unmarshal([]byte(e.Data), &i) != nil || i.Plugin != plugin {
+		if e.Gone || ended(e.Until) || json.Unmarshal([]byte(e.Data), &i) != nil || i.Plugin != plugin {
 			continue
 		}
 		x := s.net.find(e.Key, carry.Code(e.Key))

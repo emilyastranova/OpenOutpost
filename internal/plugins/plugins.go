@@ -86,6 +86,7 @@ type Host interface {
 type Page struct {
 	Path, Title string
 	Nav         bool
+	Keep        []string      // more pages that every device keeps for use out of range
 	Carry       string        // name of a way to carry news, listed under Carry updates
 	About       string        // what is good about it
 	Offline     bool          // offered for saving and downloading
@@ -244,6 +245,24 @@ func (m *Manager) Ways() (out []Way) {
 	return
 }
 
+// Kept lists the pages that every device should have out of range.
+func (m *Manager) Kept() (out []string) {
+	for _, w := range m.Ways() {
+		out = append(out, w.URL)
+	}
+	for _, p := range m.List() {
+		if p.run == nil {
+			continue
+		}
+		for _, pg := range p.run.pages {
+			for _, k := range pg.Keep {
+				out = append(out, p.link(k))
+			}
+		}
+	}
+	return
+}
+
 // NavLink is a plugin page shown in the site menu.
 type NavLink struct{ Title, URL string }
 
@@ -391,6 +410,7 @@ func (m *Manager) Mine(account string) []Result {
 type Entry struct {
 	Plugin, ID string
 	Time       int64 // in milliseconds, if the entry has one
+	Until      int64 // when it ends everywhere, or 0
 	Value      json.RawMessage
 }
 
@@ -420,7 +440,7 @@ func (m *Manager) Shared() ([]Entry, map[string]bool) {
 				continue
 			}
 			t, _ := o["time"].(int64)
-			out = append(out, Entry{p.ID, id, t, b})
+			out = append(out, Entry{Plugin: p.ID, ID: id, Time: t, Until: number(o["until"]), Value: b})
 		}
 	}
 	return out, answered
@@ -717,6 +737,12 @@ func (m *Manager) start(p *Plugin) (*instance, error) {
 			pg.Nav, _ = o["nav"].(bool)
 			pg.Offline, _ = o["offline"].(bool)
 			pg.Carry, pg.About = str(o["carry"]), str(o["about"])
+			list, _ := o["keep"].([]any)
+			for _, x := range list {
+				if k := str(x); strings.HasPrefix(k, "/") && !strings.ContainsAny(k, " \t\n") && len(pg.Keep) < 10 {
+					pg.Keep = append(pg.Keep, k)
+				}
+			}
 			if a := c.Argument(1).ToObject(vm).Get("also"); a != nil && !goja.IsUndefined(a) {
 				pg.also = fnArg(a)
 			}

@@ -35,6 +35,7 @@ var guides = []guide{
 	{"SOUND", "docs/SOUND.md", "News by sound", "From a speaker to a microphone, for runners and outposts"},
 	{"LINKS", "docs/LINKS.md", "Links between outposts", "News by radio or cable, and how to add other ways"},
 	{"DEMO", "docs/DEMO.md", "On the Internet", "A public demo that starts over by itself, and running behind a web server"},
+	{"CHECKIN", "docs/CHECKIN.md", "Check-in", "Saying that you are safe, looking for someone, and who can see it"},
 	{"FIELD-TEST", "docs/FIELD-TEST.md", "Field test", "A checklist for trying an outpost with real devices"},
 	{"DEVELOPING", "docs/DEVELOPING.md", "Changing OpenOutpost", "The dev kit, the source code, tests and releases, with no Internet"},
 	{"PLUGINS", "docs/PLUGINS.md", "Writing plugins", "Small apps in JavaScript"},

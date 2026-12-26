@@ -220,7 +220,7 @@ func (s *Server) unconfirmed() []heldItem {
 			}
 			latest[root] = len(out)
 		case i.Plugin != "":
-			if s.net.has(l.key, i) || !h.entry(i.Value) {
+			if s.net.has(l.key, i) || ended(i.Until) || !h.entry(i.Value) {
 				continue
 			}
 			h.ID, h.Kind = i.Plugin+"-"+i.Target, names[i.Plugin]

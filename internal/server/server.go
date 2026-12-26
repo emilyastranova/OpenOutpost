@@ -174,6 +174,7 @@ func New(opt Options) (*Server, error) {
 		for {
 			s.sweepImages(24 * time.Hour)
 			s.sweepFaces()
+			s.net.change(s.net.dropEnded)
 			select {
 			case <-time.After(12 * time.Hour):
 			case <-s.quit:
@@ -385,6 +386,7 @@ type view struct {
 	AccountsOnly         bool
 	Nav                  []plugins.NavLink
 	Ways                 []plugins.Way // for runners to carry news
+	Kept                 []string      // pages of plugins to have out of range
 	HasMap, HasApps      bool
 	V                    string
 	Pulse                string
@@ -403,7 +405,7 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, page
 		Outpost: s.sid(), Code: s.ownCode(), Hide: strings.Join(s.hides(r).list(), "."), Unnamed: s.unnamed(),
 		Brand: c.Branding, BrandV: c.Branding.version(),
 		Site: c.Name, Title: title, Section: section, Here: r.URL.RequestURI(),
-		Eink: wantsEink(r), Theme: theme(r), Operator: s.isOperator(r), User: s.user(r), Fresh: s.takeFresh(w, r), Saved: r.URL.Query().Get("saved") != "", AccountsOnly: c.AccountsOnly, Nav: s.plug.Nav(), Ways: s.plug.Ways(), HasMap: s.hasMap(), HasApps: s.hasKind("app"), V: s.assetHash,
+		Eink: wantsEink(r), Theme: theme(r), Operator: s.isOperator(r), User: s.user(r), Fresh: s.takeFresh(w, r), Saved: r.URL.Query().Get("saved") != "", AccountsOnly: c.AccountsOnly, Nav: s.plug.Nav(), Ways: s.plug.Ways(), Kept: s.plug.Kept(), HasMap: s.hasMap(), HasApps: s.hasKind("app"), V: s.assetHash,
 		Rendered: time.Now().Unix(), Data: data, Demo: s.DemoEvery(), Pulse: pulse,
 	}
 	v.Face = faceURL(v.User)

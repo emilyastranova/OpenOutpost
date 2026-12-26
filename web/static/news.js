@@ -311,7 +311,7 @@
     f.addEventListener("submit", function (ev) {
       ev.preventDefault();
       var title = f.elements.title ? f.elements.title.value : $("h1").textContent;
-      var p = { url: f.getAttribute("action") || location.pathname + location.search, body: encode(f).concat("later=1", "once=" + once).join("&"), what: f.getAttribute("data-later"), title: title };
+      var p = { url: f.getAttribute("action") || location.pathname + location.search, body: encode(f).concat("later=1", "once=" + once, "written=" + Date.now()).join("&"), what: f.getAttribute("data-later"), title: title };
       if (spot) {
         var pick = f.querySelector("[name=answer]:checked"); p.spot = spot;
         p.answer = { answer: pick ? pick.value : "", name: f.elements.name ? f.elements.name.value : "", count: f.elements.count.value, note: f.elements.note.value };
