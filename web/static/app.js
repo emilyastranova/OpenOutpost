@@ -558,7 +558,7 @@
   function basics(cache) {
     var l = ["/", "/new", "/offline"];
     if (Date.now() - load("menued", 0) > 10 * 60 * 1000) {
-      keep("menued", Date.now()); l.push("/library", "/carry");
+      keep("menued", Date.now()); l.push("/library", "/carry", "/carry/read");
       each(".top nav a,footer nav a", function (a) { var u = a.pathname + a.search; if (a.origin === location.origin && !/^\/(operator|account|kit)/.test(u) && l.indexOf(u) < 0) l.push(u); });
     }
     return l.reduce(function (p, u) {

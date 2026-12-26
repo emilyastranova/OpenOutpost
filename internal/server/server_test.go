@@ -62,7 +62,7 @@ func start(t *testing.T) *site {
 		"Medical/filter.md": {Origin: "https://f.example", SHA256: sum},
 		"Medical/pic.png":   {Origin: "https://p.example", SHA256: strings.Repeat("0", 64)},
 	})
-	s, err := New(Options{DataDir: dir, LibraryDir: lib, PluginDirs: []string{"../../plugins"}, HTTPSPort: "8443"})
+	s, err := New(Options{DataDir: dir, LibraryDir: lib, PluginDirs: []string{filepath.Join(dir, "plugins"), "../../plugins"}, HTTPSPort: "8443"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -377,7 +377,7 @@ func TestPlugin(t *testing.T) {
 	has(t, x.get("/search?q=rice"), "5 kg in stock")
 	has(t, x.get("/x/supplies/list"), `"count":5`)
 
-	x.s.plug = plugins.New([]fs.FS{os.DirFS(filepath.Join(x.dir, "plugins"))}, x.dir, x.s)
+	x.s.plug = plugins.New("", []fs.FS{os.DirFS(filepath.Join(x.dir, "plugins"))}, x.dir, x.s)
 	x.s.plug.Load(map[string]bool{"nosy": true})
 	if got := x.get("/x/nosy/"); got != "[]" {
 		t.Errorf("allowed without permission: %s", got)

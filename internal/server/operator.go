@@ -194,7 +194,7 @@ func (s *Server) showOperator(w http.ResponseWriter, r *http.Request, status int
 				changed = append(changed, z.Title)
 			}
 		}
-		d["Plugins"], d["Problems"], d["Changed"] = s.plug.List(), s.lib.Problems(), changed
+		d["Problems"], d["Changed"] = s.lib.Problems(), changed
 		d["Removed"], d["Accepted"] = s.db.Removed(), r.URL.Query().Get("accepted") != ""
 		d["Hidden"] = s.presentAll(s.db.List(func(i store.Item) bool { return i.Hidden }))
 		d["Keys"] = s.allKeys()
@@ -288,33 +288,6 @@ func (s *Server) rescan(w http.ResponseWriter, r *http.Request) {
 	}
 	s.idx.refresh()
 	http.Redirect(w, r, "/operator/content#archives", http.StatusSeeOther)
-}
-
-func (s *Server) pluginToggle(w http.ResponseWriter, r *http.Request) {
-	id := r.FormValue("id")
-	s.mu.Lock()
-	next := map[string]bool{}
-	for k, v := range s.cfg.Plugins {
-		next[k] = v
-	}
-	if r.FormValue("enable") == "1" {
-		next[id] = true
-	} else {
-		delete(next, id)
-	}
-	c := s.cfg
-	c.Plugins = next
-	err := SaveConfig(s.opt.DataDir, c)
-	if err == nil {
-		s.cfg = c
-	}
-	s.mu.Unlock()
-	if err != nil {
-		s.message(w, r, 500, "The change was not saved", err.Error())
-		return
-	}
-	s.plug.Load(next)
-	http.Redirect(w, r, "/operator", http.StatusSeeOther)
 }
 
 var _ plugins.Host = (*Server)(nil)

@@ -8,6 +8,7 @@ import (
 
 	"openoutpost/internal/line"
 	"openoutpost/internal/meshcore"
+	"openoutpost/internal/sound"
 )
 
 // linkTest pretends to be what connects outposts, so that a link can be
@@ -37,8 +38,16 @@ func linkTest(kind string) error {
 		}
 		count = func() string { return fmt.Sprintf("%d bytes sent", c.Count()) }
 		fmt.Println("A pretend serial line is running. Now and then it damages a byte.")
+	case "sound":
+		r := &sound.Room{Noise: 0.01, Echo: 300 * time.Millisecond}
+		ports = []string{"6001", "6002", "6003"}
+		for range ports {
+			serve = append(serve, r.Serve)
+		}
+		count = func() string { return fmt.Sprintf("%d seconds of sound", r.Seconds()) }
+		fmt.Println("A pretend room with echoes and some noise is running. Choose the sound link, and use an address as the sound device.")
 	default:
-		return errors.New("usage: openoutpost linktest [meshcore|serial]")
+		return errors.New("usage: openoutpost linktest [meshcore|serial|sound]")
 	}
 	for i, p := range ports {
 		l, err := net.Listen("tcp", net.JoinHostPort("127.0.0.1", p))

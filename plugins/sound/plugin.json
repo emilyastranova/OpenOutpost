@@ -1,0 +1,8 @@
+{
+  "id": "sound",
+  "name": "Sound link",
+  "version": "1.0.0",
+  "description": "Sends news through the air, from a speaker to a microphone. For runners with a phone, and between outposts in the same room.",
+  "api": 1,
+  "permissions": ["links", "sound", "browser.scripts"]
+}

@@ -25,9 +25,9 @@ News also hops. If Cedar's parcel reaches Birch, the next runner from Birch take
 - **Clear origins.** Every page says whether it is a backup, was added by the operator, or came from the community. Checksums catch changed files.
 - **Board and community pages.** Anyone can contribute, with or without an account. Text can be formatted with buttons or by typing Markdown, with a preview. Posts can have pictures, which are made small unless someone needs the full detail. The board reads like a timeline, with replies, likes and other reactions. Authors can edit or delete what they wrote, and anyone can see what an edit changed. Operators can pin, endorse, hide and remove. PGP signatures are optional.
 - **Collections.** Anyone can start one, such as Anna's Crowdsourced Recipes, and others add their pages to it, also from other outposts. Whoever started it can take pages out, or let only helpers add. A whole collection downloads as one e-book.
-- **Links between outposts.** Outposts can exchange bulletins, posts and replies between visits by runners, over MeshCore radios, serial lines or anything you connect yourself. Cobble together what you have: several links fill in for each other, several outposts can share one, and news goes on from link to link. This is new and has not been tried with real equipment yet. See [Links between outposts](docs/LINKS.md).
+- **Links between outposts.** Outposts can exchange bulletins, posts and replies between visits by runners, over MeshCore radios, serial lines, sound or anything you connect yourself. Cobble together what you have: several links fill in for each other, several outposts can share one, and news goes on from link to link. This is new and has not been tried with real equipment yet. Every link can be tested before news goes over it. See [Links between outposts](docs/LINKS.md).
 - **Accounts, if you want one.** A username and a passkey, or a password if you prefer, with no email or phone number. People can add a picture, a display name, pronouns, a bio and any way to reach them, from a Meshtastic node to a bench at noon on Sundays. Only you, the helpers you choose and the operator can change what you add. Guests get a code for each thing they add instead, and are marked as guests.
-- **News that travels by hand.** [Runners](#runners-carry-the-news) take signed parcels from outpost to outpost. Library files, maps and new versions of OpenOutpost can travel the same way.
+- **News that travels by hand.** [Runners](#runners-carry-the-news) take signed parcels from outpost to outpost. Library files, maps and new versions of OpenOutpost can travel the same way. Runners can read what they carry on the way. A phone can also collect and hand over news [by sound](docs/SOUND.md), from speaker to microphone, with no network at all.
 - **Maps.** Street and trail maps that work offline, with wells, clinics, shelters and hazards marked by the people nearby. Tap a trail for its name and length. Any area can be printed to scale, over several sheets if needed, with a grid, a key and scale bars. Operators cut out the area they need, and places can be exchanged with GPS units as .gpx.
 - **Video.** Plays Khan Academy, TED and other video archives from Kiwix, with subtitles.
 - **Calendar.** Events with a place, a host, a way to reach them and repeats, from every day to the last Friday of the month. People answer Going, Maybe or Can't come, with a waiting list when it is full. Events and answers travel to other outposts, and any event can be copied to a phone's own calendar.
@@ -39,7 +39,7 @@ News also hops. If Cedar's parcel reaches Birch, the next runner from Birch take
 - **Your own name on it.** Towns, clinics and clubs can add their seal, colour and official contacts.
 - **Works out of range.** The app keeps chosen collections up to date on a phone, with rules for how long to keep what. The library, the board and the other pages in the menu always open, with links to what is not on the phone greyed out. Pages saved from an archive are listed with it, and a search looks through everything saved. Posts, events and answers written out there are sent on the next visit. Or download them as a web page, e-book or plain text, with or without pictures. A .zip adds video and sound.
 - **E-ink view** for e-readers, without needing scripts.
-- **Plugins** in plain JavaScript, written with nothing but a text editor. See [docs/PLUGINS.md](docs/PLUGINS.md).
+- **Plugins** in plain JavaScript, written with nothing but a text editor. Operators add, update and remove them one at a time while the outpost keeps running. Plugins can add pages and new kinds of links. See [docs/PLUGINS.md](docs/PLUGINS.md).
 - **HTTP API** for apps on unusual devices. See [docs/API.md](docs/API.md).
 
 | | |
@@ -173,7 +173,8 @@ Under **Outposts**, at the foot of every page, anyone can hide outposts they do 
 - Web page and e-book downloads hold up to 30 MB of pictures. The .zip has no limit.
 - Many e-readers cannot show the WebP pictures that Kiwix archives use.
 - A parcel carries what is on the board now. It does not merge two outposts' settings, pins or plugin data beyond the listings each plugin shares.
-- The app cannot hand over parcels, because a phone keeps the app of each outpost apart. Runners carry them as files.
+- The app cannot hand over parcels, because a phone keeps the app of each outpost apart. Runners carry them as files, or hand over recent news by sound.
+- Sound links need Linux at the outpost, and HTTPS on the phone.
 - A post or reply can only be edited at the outpost where it was written. The same goes for choosing what is in a collection.
 - Guests can react once per browser, so counts of reactions are friendly, not exact.
 - Maps have no contour lines or hillshading yet. Peaks show their height where OpenStreetMap has it. Trails, their names and trailheads need a map saved with the most detail.

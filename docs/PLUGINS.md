@@ -9,7 +9,13 @@ data/plugins/hello/
   assets/        optional images and CSS, served at /x/hello/assets/
 ```
 
-`openoutpost plugin hello` creates one to start from. Turn it on from the operator page. After editing, turn it off and on again to reload it. The plugins that come with OpenOutpost are inside the program, and their source is in `plugins/`. `plugins/jobs` is a good one to read first. A folder in `data/plugins/` with the same name as one of them takes its place.
+`openoutpost plugin hello` creates one to start from. Turn it on under Operator, **Plugins**. After editing, press **Start again** there. Only that plugin restarts, never the outpost. The plugins that come with OpenOutpost are inside the program, and their source is in `plugins/`. `plugins/jobs` is a good one to read first. A folder in `data/plugins/` with the same name as one of them takes its place.
+
+## Passing it on
+
+Zip the folder, and any operator can add it under Operator, **Plugins**. Adding a zip file with the same `id` updates the plugin. It keeps what it stored, so read old data with care. If the new version does not start, the old one runs again, and **Back to** returns to it later. A version that asks for more permissions stays off until the operator agrees. **Download** makes a zip file of any plugin.
+
+A zip file can have up to 500 files and 32 MB.
 
 ## plugin.json
 
@@ -37,6 +43,9 @@ data/plugins/hello/
 | `news.provide` | `outpost.news` and `outpost.upcoming`, for the What's new page and Coming up |
 | `map.read` | `outpost.places`, the names of places on the map |
 | `share` | `outpost.share`, which sends entries to other outposts and reads theirs |
+| `links` | `outpost.link`, which adds a kind of [link](LINKS.md) |
+| `sound` | Links that use the speaker and microphone |
+| `devices` | Links that use a serial port or a network address the operator enters |
 | `browser.scripts` | Serving `.js` files from `assets/`. They can do anything a visitor can, including an operator. |
 
 ## Pages
@@ -116,6 +125,47 @@ if (!own.may(req, entry)) error = own.refusal(entry);    // when changing
 | `outpost.markdownHelp` | A folded list of what can be typed. Put it after the label of a text box, and add `data-md` to the `textarea` to give it formatting buttons and a preview. |
 | `outpost.escape(text)`, `outpost.url(path, query)`, `outpost.log(text)` | |
 
+## Adding a kind of link
+
+A plugin can add a way for outposts to exchange news. It turns messages into sound or bytes and back. The outpost does the rest: the device, resending, trust, daily limits, tests and the page for the operator. `plugins/sound` is a full example.
+
+```js
+outpost.link.provide({
+  name: "Pigeon", about: "Shown when choosing it.", note: "To read before turning it on.",
+  over: "stream",                 // or "sound"
+  minutes: 0,                     // of sending a day to begin with, 0 for no limit
+  fields: [{ id: "loft", label: "Loft", options: [["n", "North"], ["s", "South"]], value: "n" }],
+  open: function (set, secret) {  // the settings, and secret("purpose") for 32 bytes that all on the link share
+    return {
+      size: 200,                          // most bytes in a message, 64 to 4000
+      time: function (n) { return n / 100; }, // seconds that sending n bytes takes
+      encode: function (bytes) { … },     // what to send
+      decode: function (chunk) { … }      // a list of the messages that are complete now
+    };
+  }
+});
+```
+
+With `"stream"`, the operator enters a serial port or an address, and `encode` and `decode` work with a `Uint8Array`. If a field has the ID `speed`, a serial port is opened at that speed. With `"sound"`, they work with a `Float32Array` of samples from -1 to 1, 48000 a second. Fields have either `options` or `check: true`. A second kind in the same plugin needs an `id`.
+
+Messages may get lost or damaged. The outpost notices, and sends them again. `open` can also return:
+
+| | |
+| --- | --- |
+| `answer`, `pause` | Seconds to wait for an answer at least, and between calls to an outpost that is silent at most |
+| `turn` | Seconds of silence before answering |
+| `rest` | Silence after each message, as a multiple of its time |
+| `most` | Most bytes of one post. Longer ones wait for a runner. |
+| `fast` | `true` if it is quick enough for library pages |
+| `quiet` | `true` to say nothing until someone calls |
+| `relayed` | `true` if others pass messages on, so answers can take longer |
+| `busy()` | `true` while a message is arriving |
+| `facts()` | `[[label, text]]` for the operator, such as how strong the signal is |
+
+`outpost.sound.fft(re, im)` and `outpost.sound.find(samples, pattern)` do the slow parts of a modem outside the interpreter. The first is a Fourier transform in place, for lengths that are a power of two. The second returns where a pattern fits best and how well, from 0 to 1.
+
+On a page, `<script src="' + outpost.static("carry.js") + '" defer>` loads what a runner's phone needs to take part in the exchange by itself. `plugins/sound/assets/sound.js` shows how to use it.
+
 ## Forms that work out of range
 
 Add `data-later="event"` to a form, naming what it sends, and a script sends it in the background. Out of range it is kept on the device and sent on the next visit. The form then arrives with `later=1` and a random `once`. Answer with `json`: `{ok: true, title, url, message, code}`, or status 400 and `{error}`. The same form can arrive twice if the signal drops, so compare `once`. The calendar shows how. Without scripts it is an ordinary form.
@@ -128,6 +178,6 @@ What a plugin shares goes along in every [parcel](CARRYING.md), signed by this o
 
 ## Limits
 
-- Each call may take up to 3 seconds. A plugin handles one call at a time.
+- Each call may take up to 3 seconds, or 10 for links. A plugin handles one call at a time.
 - Language support is ES5 plus most of ES6. There is no `require`, `fetch` or `setTimeout`, and no access to files or the network.
 - An error in one plugin shows a message on its page and is logged. The rest of the outpost keeps working.

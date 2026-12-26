@@ -24,13 +24,15 @@ import (
 	"openoutpost/internal/line"
 	"openoutpost/internal/link"
 	"openoutpost/internal/meshcore"
+	"openoutpost/internal/plugins"
 	"openoutpost/internal/store"
 )
 
 // Links keep this outpost and others up to date between visits by runners.
 // docs/LINKS.md explains them.
 
-// carriers are the ways a link can go. A new one only has to be added here.
+// carriers are the ways a link can go that are part of the program. Plugins
+// add more.
 var carriers = []link.Kind{meshcore.Kind, line.Kind}
 
 const (
@@ -38,13 +40,35 @@ const (
 	maxLinks = 8
 )
 
-func carrierKind(id string) *link.Kind {
-	for i := range carriers {
-		if carriers[i].ID == id {
-			return &carriers[i]
+func (s *Server) linkKinds() []link.Kind {
+	return append(slices.Clone(carriers), s.plug.LinkKinds()...)
+}
+
+func (s *Server) carrierKind(id string) *link.Kind {
+	for _, k := range s.linkKinds() {
+		if k.ID == id {
+			return &k
 		}
 	}
 	return nil
+}
+
+var errNoKind = errors.New("this kind of link comes from a plugin that is turned off or was removed")
+
+// withPluginLinks makes a change to a plugin while the links that need it are
+// disconnected.
+func (s *Server) withPluginLinks(plugin string, change func()) {
+	var which []*linkState
+	s.links.mu.Lock()
+	for _, l := range s.links.List {
+		if id := plugins.LinkKindID(plugin); plugin != "" && (l.Kind == id || strings.HasPrefix(l.Kind, id+"/")) {
+			which = append(which, l)
+		}
+	}
+	s.links.mu.Unlock()
+	s.stopLinks(which...)
+	change()
+	s.startLinks()
 }
 
 // links is the setup and state of all links, saved as links.json.
@@ -73,12 +97,16 @@ type linkState struct {
 	Used    time.Duration     `json:"used,omitempty"` // of that day's sending time
 	Sent    int               `json:"sent,omitempty"`
 	Got     int               `json:"got,omitempty"`
-	Heard   map[string]int64  `json:"heard,omitempty"` // when, by the key of the outpost
+	Heard   map[string]int64  `json:"heard,omitempty"`  // when, by the key of the outpost
+	Runner  int64             `json:"runner,omitempty"` // when a runner was last here
 
 	traits  *link.Traits // while connected
 	problem string
 	limited bool
 	reaches map[string]bool // outposts that news gets through to at present
+	testing bool            // or about to be tested
+	test    *linkTest       // the last one, or the one that runs
+	facts   func() [][2]string
 	stop    chan struct{}
 	stopped chan struct{}
 }
@@ -101,7 +129,11 @@ func openLinks(dir string) (*links, error) {
 
 // save must be called with the lock held.
 func (n *links) save() {
+	all := n.Has
+	n.Has = maps.Clone(all)
+	maps.DeleteFunc(n.Has, func(k string, _ map[string]int64) bool { return strings.HasPrefix(k, aRunner) })
 	b, err := json.Marshal(n)
+	n.Has = all
 	if err == nil {
 		err = store.WriteFile(n.file, append(b, '\n'), 0o600)
 	}
@@ -133,10 +165,10 @@ func (s *Server) startLinks() {
 	s.links.mu.Lock()
 	defer s.links.mu.Unlock()
 	for _, l := range s.links.List {
-		if k := carrierKind(l.Kind); l.On && l.stop == nil && k != nil {
+		if (l.On || l.testing) && l.stop == nil {
 			l.problem = ""
 			l.stop, l.stopped = make(chan struct{}), make(chan struct{})
-			go s.runLink(l, k, l.Words, maps.Clone(l.Set), l.stop, l.stopped)
+			go s.runLink(l, l.Words, maps.Clone(l.Set), l.stop, l.stopped)
 		}
 	}
 }
@@ -147,7 +179,7 @@ func (s *Server) stopLinks(which ...*linkState) {
 	for _, l := range which {
 		if l.stop != nil {
 			close(l.stop)
-			l.stop = nil
+			l.stop, l.testing = nil, false
 			wait = append(wait, l.stopped)
 		}
 	}
@@ -157,11 +189,14 @@ func (s *Server) stopLinks(which ...*linkState) {
 	}
 }
 
-func (s *Server) runLink(l *linkState, k *link.Kind, words string, set map[string]string, stop, stopped chan struct{}) {
+func (s *Server) runLink(l *linkState, words string, set map[string]string, stop, stopped chan struct{}) {
 	n := s.links
 	defer func() {
 		n.mu.Lock()
-		l.traits, l.limited, l.reaches = nil, false, nil
+		l.traits, l.limited, l.reaches, l.facts = nil, false, nil, nil
+		if l.stop == stop {
+			l.stop, l.testing = nil, false
+		}
 		n.save()
 		n.mu.Unlock()
 		close(stopped)
@@ -169,7 +204,14 @@ func (s *Server) runLink(l *linkState, k *link.Kind, words string, set map[strin
 	wait := 5 * time.Second
 	for {
 		began := time.Now()
-		err := s.useLink(l, k, words, set, stop)
+		err := errNoKind
+		k := s.carrierKind(l.Kind)
+		if k != nil {
+			err = s.useLink(l, k, words, set, stop)
+		}
+		if errors.Is(err, errTested) {
+			return
+		}
 		select {
 		case <-stop:
 			return
@@ -178,9 +220,9 @@ func (s *Server) runLink(l *linkState, k *link.Kind, words string, set map[strin
 		n.mu.Lock()
 		if text := linkProblem(set["device"], err); text != l.problem {
 			l.problem = text
-			log.Printf("link by %s: %v", k.ID, err)
+			log.Printf("link by %s: %v", l.Kind, err)
 		}
-		l.traits, l.reaches = nil, nil
+		l.traits, l.reaches, l.facts = nil, nil, nil
 		n.mu.Unlock()
 		if time.Since(began) > time.Minute {
 			wait = 5 * time.Second
@@ -219,13 +261,35 @@ func (s *Server) useLink(l *linkState, k *link.Kind, words string, set map[strin
 	n, traits := s.links, c.Traits()
 	n.mu.Lock()
 	l.traits, l.problem = &traits, ""
+	if f, ok := c.(interface{ Facts() [][2]string }); ok {
+		l.facts = f.Facts
+	}
+	testing, only := l.testing, !l.On
 	n.mu.Unlock()
 	h := s.linkHost(l, traits)
 	talk := link.NewLink(h, linkSecret(words, "link messages"), traits)
 	friends := h.friends()
+	var testEnd time.Time
+	if testing {
+		talk.Try(time.Now())
+		testEnd = time.Now().Add(testTime)
+	}
 	t := time.NewTimer(0)
 	defer t.Stop()
 	for {
+		if x := talk.Testing(); x != nil {
+			over := time.Now().After(testEnd)
+			s.noteTest(l, h, x, traits, over || x.Done)
+			if over && only {
+				return errTested
+			}
+			if over || x.Done && !only {
+				talk.EndTry()
+				n.mu.Lock()
+				l.testing = false
+				n.mu.Unlock()
+			}
+		}
 		b, wait := talk.Step(time.Now())
 		if b != nil {
 			switch err := c.Send(b); {
@@ -284,11 +348,12 @@ type linkHost struct {
 	t    link.Traits
 	keys map[link.Peer]string           // of outposts, by their short names
 	out  map[link.ID]map[link.Peer]bool // what is being sent, and for whom
+	run  map[link.Peer]bool             // runners among them
 	done map[link.ID]bool               // taken in or refused since the start
 }
 
 func (s *Server) linkHost(l *linkState, t link.Traits) *linkHost {
-	h := &linkHost{s: s, l: l, t: t, keys: map[link.Peer]string{}, out: map[link.ID]map[link.Peer]bool{}, done: map[link.ID]bool{}}
+	h := &linkHost{s: s, l: l, t: t, keys: map[link.Peer]string{}, out: map[link.ID]map[link.Peer]bool{}, run: map[link.Peer]bool{}, done: map[link.ID]bool{}}
 	for _, x := range s.net.list() { // trusted ones come first
 		if p := shortPeer(x.Key); x.Key != "" && h.keys[p] == "" {
 			h.keys[p] = x.Key
@@ -582,17 +647,45 @@ func (h *linkHost) Met(p link.Peer, b []byte) {
 	h.heard(key)
 }
 
+// aRunner starts the names of runners, where others have the key of an outpost.
+const aRunner = "runner/"
+
+// Runner notes a runner whose phone or computer is on the link. Runners get the
+// public news like anyone who opens the site. They need no trust for what
+// they bring either, because it carries the signatures of outposts.
+func (h *linkHost) Runner(p link.Peer, b []byte) {
+	if len(b) < 32 || shortPeer(carry.KeyOf(b[:32])) != p || h.keys[p] != "" {
+		return
+	}
+	if len(h.run) >= 100 { // forget them all, which only costs time
+		h.s.links.mu.Lock()
+		for p := range h.run {
+			delete(h.s.links.Has, h.keys[p])
+			delete(h.keys, p)
+		}
+		h.s.links.mu.Unlock()
+		clear(h.run)
+	}
+	h.keys[p], h.run[p] = aRunner+carry.KeyOf(b[:32]), true
+}
+
 func (h *linkHost) heard(key string) {
 	h.s.links.mu.Lock()
 	defer h.s.links.mu.Unlock()
+	if strings.HasPrefix(key, aRunner) {
+		h.l.Runner = time.Now().Unix()
+		return
+	}
 	if h.l.Heard == nil {
 		h.l.Heard = map[string]int64{}
 	}
 	h.l.Heard[key] = time.Now().Unix()
 }
 
-func (h *linkHost) Knows(p link.Peer) bool  { return h.keys[p] != "" }
-func (h *linkHost) Trusts(p link.Peer) bool { return h.keys[p] != "" && h.s.net.trusts(h.keys[p]) }
+func (h *linkHost) Knows(p link.Peer) bool { return h.keys[p] != "" }
+func (h *linkHost) Trusts(p link.Peer) bool {
+	return h.run[p] || h.keys[p] != "" && h.s.net.trusts(h.keys[p])
+}
 
 // Next gives the next few things to send. Official news goes by itself, since
 // it may use airtime that other things may not.
@@ -645,6 +738,12 @@ func (h *linkHost) Known(id link.ID) bool {
 
 func (h *linkHost) Take(p link.Peer, id link.ID, b []byte) bool {
 	key := h.keys[p]
+	if h.run[p] { // it comes from the outpost named first
+		if len(b) < 32 {
+			return false
+		}
+		key, b = carry.KeyOf(b[:32]), b[32:]
+	}
 	l, err := carry.Expand(b, key)
 	var i carry.Item
 	if err != nil || l.Open("item", &i) != nil {
@@ -755,6 +854,10 @@ type linkView struct {
 	Limited     bool
 	Ready, Held []queued
 	More        bool
+	Test        *linkTest
+	Testing     bool
+	Runner      int64
+	Facts       [][2]string
 }
 
 func (v *linkView) fill() {
@@ -772,7 +875,7 @@ func (v *linkView) fill() {
 
 func (s *Server) linksPage(w http.ResponseWriter, r *http.Request) {
 	var add *linkView
-	if k := carrierKind(r.URL.Query().Get("add")); k != nil {
+	if k := s.carrierKind(r.URL.Query().Get("add")); k != nil {
 		add = &linkView{Kind: k, linkState: linkState{Minutes: k.Minutes}}
 		add.fill()
 	}
@@ -785,14 +888,18 @@ func (s *Server) showLinks(w http.ResponseWriter, r *http.Request, status int, f
 	n := s.links
 	var list []*linkView
 	var states []*linkState
+	var facts []func() [][2]string
+	busy := false // a test is running
 	n.mu.Lock()
 	for _, l := range n.List {
-		k := carrierKind(l.Kind)
+		k := s.carrierKind(l.Kind)
 		if k == nil {
-			continue
+			k = &link.Kind{ID: l.Kind, Name: "Link of a plugin"}
 		}
 		l.today()
-		v := &linkView{Kind: k, Traits: l.traits, Time: l.Used.Round(time.Second).String(), Problem: l.problem, Limited: l.limited}
+		v := &linkView{Kind: k, Traits: l.traits, Time: l.Used.Round(time.Second).String(), Problem: l.problem, Limited: l.limited, Test: l.test, Testing: l.testing, Runner: l.Runner}
+		busy = busy || l.testing
+		facts = append(facts, l.facts)
 		v.linkState = linkState{ID: l.ID, On: l.On, Set: maps.Clone(l.Set), Words: l.Words, Minutes: l.Minutes, Sent: l.Sent, Got: l.Got, Heard: maps.Clone(l.Heard), reaches: l.reaches}
 		states = append(states, l)
 		list = append(list, v)
@@ -800,6 +907,12 @@ func (s *Server) showLinks(w http.ResponseWriter, r *http.Request, status int, f
 	n.mu.Unlock()
 	for i, v := range list {
 		v.fill()
+		if v.Traits != nil {
+			v.Facts = v.Traits.Facts
+		}
+		if facts[i] != nil {
+			v.Facts = append(slices.Clone(v.Facts), facts[i]()...)
+		}
 		var all []queued
 		for _, x := range s.net.list() {
 			at := v.Heard[x.Key]
@@ -831,7 +944,7 @@ func (s *Server) showLinks(w http.ResponseWriter, r *http.Request, status int, f
 			}
 		}
 	}
-	s.render(w, r, status, "links", "Links", "operator", map[string]any{"List": list, "Form": form, "Kinds": carriers, "Code": s.ownCode(),
+	s.render(w, r, status, "links", "Links", "operator", map[string]any{"List": list, "Form": form, "Kinds": s.linkKinds(), "Busy": busy, "Code": s.ownCode(),
 		"Limits": []int{5, 10, 30, 60, 0}, "Days": newsOnly, "Error": problem, "Full": len(list) >= maxLinks})
 }
 
@@ -859,20 +972,35 @@ func (s *Server) linksSave(w http.ResponseWriter, r *http.Request) {
 		}
 		back()
 		return
-	case "on":
+	case "start", "try": // with the settings it has
+		if old != nil {
+			s.stopLinks(old)
+			n.mu.Lock()
+			if old.problem = ""; do == "start" {
+				old.On = true
+			} else {
+				old.testing, old.test = true, nil
+			}
+			n.save()
+			n.mu.Unlock()
+			s.startLinks()
+		}
+		http.Redirect(w, r, "/operator/links#link-"+id, http.StatusSeeOther)
+		return
+	case "on", "test":
 	default:
 		back()
 		return
 	}
-	k := carrierKind(r.FormValue("kind"))
+	k := s.carrierKind(r.FormValue("kind"))
 	if old != nil {
-		k = carrierKind(old.Kind)
+		k = s.carrierKind(old.Kind)
 	}
 	if k == nil {
 		back()
 		return
 	}
-	x := linkState{ID: id, Kind: k.ID, Words: clip(r.FormValue("words"), 200), On: true, Set: map[string]string{}}
+	x := linkState{ID: id, Kind: k.ID, Words: clip(r.FormValue("words"), 200), On: do == "on", testing: do == "test", Set: map[string]string{}}
 	x.Minutes, _ = strconv.Atoi(r.FormValue("minutes"))
 	problem := ""
 	for _, f := range k.Fields {
@@ -896,7 +1024,7 @@ func (s *Server) linksSave(w http.ResponseWriter, r *http.Request) {
 	}
 	n.mu.Lock()
 	for _, l := range n.List {
-		if l != old && l.On && x.Set["device"] != "" && l.Set["device"] == x.Set["device"] {
+		if l != old && (l.On || l.testing) && x.Set["device"] != "" && l.Set["device"] == x.Set["device"] {
 			problem = "Another link uses " + x.Set["device"] + " already"
 		}
 	}
@@ -918,10 +1046,18 @@ func (s *Server) linksSave(w http.ResponseWriter, r *http.Request) {
 		x.ID = randomHex(4)
 		n.List = append(n.List, &x)
 	} else {
-		old.Words, old.Set, old.Minutes, old.On, old.problem = x.Words, x.Set, x.Minutes, true, ""
+		old.Words, old.Set, old.Minutes, old.problem = x.Words, x.Set, x.Minutes, ""
+		old.testing = x.testing
+		if old.On = old.On || x.On; x.testing {
+			old.test = nil
+		}
+		id = old.ID
+	}
+	if id == "" {
+		id = x.ID
 	}
 	n.save()
 	n.mu.Unlock()
 	s.startLinks()
-	back()
+	http.Redirect(w, r, "/operator/links#link-"+id, http.StatusSeeOther)
 }

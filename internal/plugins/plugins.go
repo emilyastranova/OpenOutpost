@@ -54,6 +54,9 @@ var Permissions = map[string]string{
 	"map.read":        "See the names of places on the map",
 	"news.provide":    "Add to What's new and Coming up",
 	"share":           "Send its entries to other outposts, and show theirs",
+	"links":           "Add a way to exchange news with other outposts",
+	"sound":           "Use the speaker and microphone of this outpost, while one of its links is on",
+	"devices":         "Use the serial port or address that you enter for its links",
 	"browser.scripts": "Run its own scripts in visitors' browsers, which gives it full control of the pages they see",
 }
 
@@ -92,6 +95,9 @@ type Plugin struct {
 	Enabled bool
 	Error   string
 
+	Installed bool   // added by the operator, and not part of the program
+	Previous  string // version before the last update
+
 	run *instance
 }
 
@@ -113,19 +119,34 @@ func (p Plugin) PermissionText() []string {
 }
 
 type Manager struct {
-	dirs    []fs.FS
+	home    string  // folder for those the operator adds
+	dirs    []fs.FS // the first one is home
 	dataDir string
 	host    Host
 
-	mu   sync.RWMutex
-	list []*Plugin
+	Static func(name string) string // address of one of the outpost's own scripts or styles
+
+	mu     sync.RWMutex
+	list   []*Plugin
+	change sync.Mutex // held while plugins are added, updated or removed
 }
 
-func New(dirs []fs.FS, dataDir string, host Host) *Manager {
-	return &Manager{dirs: dirs, dataDir: dataDir, host: host}
+func New(home string, dirs []fs.FS, dataDir string, host Host) *Manager {
+	return &Manager{home: home, dirs: dirs, dataDir: dataDir, host: host}
 }
 
 var validID = regexp.MustCompile(`^[a-z][a-z0-9-]{1,31}$`)
+
+func manifestID(b []byte) (string, error) {
+	var m Manifest
+	if err := json.Unmarshal(b, &m); err != nil {
+		return "", fmt.Errorf("plugin.json: %w", err)
+	}
+	if !validID.MatchString(m.ID) {
+		return "", errors.New("plugin.json: id must use only a-z, 0-9 and -")
+	}
+	return m.ID, nil
+}
 
 func readManifest(dir fs.FS, name string) (Manifest, error) {
 	var m Manifest
@@ -151,41 +172,6 @@ func readManifest(dir fs.FS, name string) (Manifest, error) {
 		}
 	}
 	return m, nil
-}
-
-// Load finds plugins and starts those in enabled.
-func (m *Manager) Load(enabled map[string]bool) {
-	var list []*Plugin
-	seen := map[string]bool{}
-	for _, dir := range m.dirs {
-		entries, _ := fs.ReadDir(dir, ".")
-		for _, e := range entries {
-			pdir, err := fs.Sub(dir, e.Name())
-			if err != nil || seen[e.Name()] {
-				continue
-			}
-			if _, err := fs.Stat(pdir, "plugin.json"); err != nil {
-				continue
-			}
-			seen[e.Name()] = true
-			man, err := readManifest(pdir, e.Name())
-			p := &Plugin{Manifest: man, FS: pdir}
-			if err != nil {
-				p.ID, p.Name, p.Error = e.Name(), e.Name(), err.Error()
-			} else if enabled[p.ID] {
-				p.Enabled = true
-				if p.run, err = m.start(p); err != nil {
-					p.Error = err.Error()
-					log.Printf("plugin %s: %v", p.ID, err)
-				}
-			}
-			list = append(list, p)
-		}
-	}
-	sort.Slice(list, func(i, j int) bool { return list[i].Name < list[j].Name })
-	m.mu.Lock()
-	m.list = list
-	m.mu.Unlock()
 }
 
 func (m *Manager) List() []*Plugin {
@@ -558,12 +544,18 @@ type instance struct {
 	data     map[string]json.RawMessage
 	dataFile string
 	hide     map[string]bool // during a call: outposts to leave out
+	closed   bool
+	links    []*linkKind
 }
 
 func (in *instance) limited(f func() (goja.Value, error)) (goja.Value, error) {
+	return in.within(callLimit, f)
+}
+
+func (in *instance) within(limit time.Duration, f func() (goja.Value, error)) (goja.Value, error) {
 	fired := make(chan struct{})
-	t := time.AfterFunc(callLimit, func() {
-		in.vm.Interrupt("took longer than " + callLimit.String())
+	t := time.AfterFunc(limit, func() {
+		in.vm.Interrupt("took longer than " + limit.String())
 		close(fired)
 	})
 	v, err := f()
@@ -579,6 +571,9 @@ func (in *instance) call(fn goja.Callable, arg any) (any, error) { return in.cal
 func (in *instance) callFor(fn goja.Callable, arg any, hide map[string]bool) (out any, err error) {
 	in.mu.Lock()
 	defer in.mu.Unlock()
+	if in.closed {
+		return nil, errStopped
+	}
 	in.hide = hide
 	defer func() { in.hide = nil }()
 	defer func() {
@@ -673,6 +668,12 @@ func (m *Manager) start(p *Plugin) (*instance, error) {
 	})
 	api.Set("hash", func(s string) string {
 		return p.hash(s)
+	})
+	api.Set("static", func(name string) string {
+		if m.Static == nil {
+			return "/static/" + name
+		}
+		return m.Static(name)
 	})
 	api.Set("asset", func(name string) string {
 		if strings.ContainsAny(name, `/\`) {
@@ -773,6 +774,21 @@ func (m *Manager) start(p *Plugin) (*instance, error) {
 		return in.js(l)
 	})
 	api.Set("share", share)
+
+	links := vm.NewObject()
+	links.Set("provide", func(c goja.FunctionCall) goja.Value {
+		need("links")
+		o, ok := c.Argument(0).(*goja.Object)
+		if !ok {
+			fail("expected an object")
+		}
+		if err := p.provideLink(in, o); err != nil {
+			fail("%v", err)
+		}
+		return goja.Undefined()
+	})
+	api.Set("link", links)
+	api.Set("sound", soundTools(vm))
 
 	if p.Can("accounts") {
 		v, err := vm.RunScript("owner.js", ownerJS)

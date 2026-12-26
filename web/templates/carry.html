@@ -12,7 +12,7 @@
 {{if $d.Tools}}<label class="radio"><input type="checkbox" name="tools" value="1"> OpenOutpost and the dev kit, for changing it, {{size $d.Tools}} more</label>{{end}}
 <label>Your name <span class="hint">optional, for the delivery log</span><input name="runner" maxlength="60" data-remember="author"></label>
 <button>Download the parcel</button></form>
-<p class="hint">On a phone it goes to your downloads. At the next outpost, join its Wi-Fi and open <strong>Carry updates</strong> there.</p></section>
+<p class="hint">On a phone it goes to your downloads. At the next outpost, join its Wi-Fi and open <strong>Carry updates</strong> there. You can also <a href="/carry/read">read what is in it</a> on the way.</p></section>
 <section id="drop"><h2>2. Drop off</h2><p>Did you bring a parcel from another outpost? Hand it over to {{.Site}} here.</p>
 <form method="post" action="/carry" enctype="multipart/form-data" class="form"><label>Your name <span class="hint">optional</span><input name="runner" maxlength="60" data-remember="author"></label>
 <label>Parcel <span class="hint">a file ending in .parcel, on a phone usually in your downloads</span><input type="file" name="parcel" required></label><button>Hand it over</button></form>

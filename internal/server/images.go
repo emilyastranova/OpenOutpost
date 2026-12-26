@@ -176,7 +176,7 @@ func takesPictures(r *http.Request) bool {
 		return true
 	}
 	return strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/form-data") &&
-		(p == "/board" || strings.HasPrefix(p, "/board/") || p == "/community" || p == "/maps/places" || p == "/operator/places" || p == "/operator/branding")
+		(p == "/board" || strings.HasPrefix(p, "/board/") || p == "/community" || p == "/maps/places" || p == "/operator/places" || p == "/operator/branding" || p == "/operator/plugins")
 }
 
 // readForm parses a form that may contain files, and answers the visitor

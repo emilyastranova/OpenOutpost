@@ -4,7 +4,7 @@
 // link, or a whole group of which not everyone hears everyone. docs/LINKS.md
 // describes it, and how to add a carrier.
 //
-// The exchange has four kinds of message. A hello says who is there. An offer
+// The exchange has four kinds of message, besides two for trying out a link. A hello says who is there. An offer
 // lists a few contributions by a short ID, and whom it is for. Each of those
 // answers in turn which of them, or which pieces of them, it lacks. Then every
 // piece that somebody lacks is sent once, for all to hear, and the offer is made
@@ -45,6 +45,12 @@ const (
 	hello  = 4
 
 	complete = 0xff
+
+	// Flags of a hello.
+	inquiry = 1 // others should introduce themselves too
+	carried = 2 // from the device of a runner, not from an outpost
+
+	runnerGone = 10 * time.Minute
 )
 
 // ErrBusy means that a carrier has too much to send already.
@@ -67,6 +73,7 @@ type Host interface {
 	Self() Peer
 	Hello() []byte                                       // what to say when introducing this outpost, shortest first
 	Met(p Peer, b []byte)                                // someone said hello
+	Runner(p Peer, b []byte)                             // the same, by a runner who carries news in the app
 	Knows(p Peer) bool                                   // whether it has been introduced
 	Trusts(p Peer) bool                                  // whether to exchange news with it
 	Next(to []Peer, most int, skip func(ID) bool) []Item // what at least one of them should get next
@@ -103,6 +110,7 @@ type member struct {
 	tries   int       // questions without an answer
 	missing int       // pieces at the last answer
 	stuck   int       // answers since then without progress
+	runner  bool
 }
 
 // round is one offer and the answers to it.
@@ -116,9 +124,10 @@ type round struct {
 }
 
 type reply struct {
-	to  Peer
-	ids []ID
-	at  time.Time
+	to   Peer
+	ids  []ID
+	at   time.Time
+	pong []byte // to a test, instead of ids
 }
 
 // Link is one end of the exchange. It does nothing by itself: the caller asks
@@ -143,12 +152,18 @@ type Link struct {
 	pause   time.Time
 	others  map[ID]time.Time // what someone else is passing on, and until when to leave it to them
 
+	test    *Test // while this end tries out the link
+	pinging map[Peer]*pinged
+	pongs   time.Time // since when ponged counts
+	ponged  int
+	called  time.Time // when anyone else last said anything
+
 	Heard   time.Time // when any other outpost was last heard
 	Limited bool      // today's sending time is used up
 }
 
 func NewLink(h Host, secret [32]byte, t Traits) *Link {
-	return &Link{host: h, key: secret[:], t: t, self: h.Self(), members: map[Peer]*member{}, parts: map[partKey]*part{}, others: map[ID]time.Time{}, inquire: true}
+	return &Link{host: h, key: secret[:], t: t, self: h.Self(), members: map[Peer]*member{}, parts: map[partKey]*part{}, others: map[ID]time.Time{}, pinging: map[Peer]*pinged{}, inquire: true}
 }
 
 // Reaches lists the trusted outposts heard on this link, and whether news gets
@@ -186,7 +201,12 @@ func (l *Link) slot() time.Duration {
 
 func random(d time.Duration) time.Duration { return time.Duration(rand.Int64N(int64(d) + 1)) }
 
-func (l *Link) patience() time.Duration { return max(l.t.Answer, 12*l.t.Time(l.t.Size)) }
+func (l *Link) patience() time.Duration {
+	if l.t.Direct {
+		return max(l.t.Answer, 3*l.t.Time(l.t.Size))
+	}
+	return max(l.t.Answer, 12*l.t.Time(l.t.Size))
+}
 
 // Step returns the next message to send, if it is time for one, or how long to
 // wait before asking again.
@@ -203,9 +223,15 @@ func (l *Link) Step(now time.Time) ([]byte, time.Duration) {
 		}
 		l.replies = slices.Delete(l.replies, i, i+1)
 		if l.Limited = !l.host.Allow(true); !l.Limited {
+			if r.pong != nil {
+				return l.send(l.seal(r.pong), now), 0
+			}
 			return l.send(l.reply(r), now), 0
 		}
 		break
+	}
+	if l.t.Quiet && l.test == nil && now.Sub(l.called) > 4*l.patience() {
+		return nil, wait // until someone calls
 	}
 	if now.Before(l.quiet) {
 		until(l.quiet)
@@ -236,6 +262,10 @@ func (l *Link) Step(now time.Time) ([]byte, time.Duration) {
 		}
 		until(l.helloAt)
 	}
+	if l.test != nil {
+		b, d := l.try(now)
+		return b, min(wait, d)
+	}
 	for len(l.queue) > 0 {
 		f := l.queue[0]
 		l.queue = l.queue[1:]
@@ -258,6 +288,10 @@ func (l *Link) Step(now time.Time) ([]byte, time.Duration) {
 	}
 	var ask []Peer
 	for p, m := range l.members {
+		if m.runner && now.Sub(m.heard) > runnerGone {
+			delete(l.members, p)
+			continue
+		}
 		if !l.host.Trusts(p) {
 			continue
 		}
@@ -313,7 +347,7 @@ func (l *Link) introduce(now time.Time) ([]byte, time.Duration) {
 	}
 	flag := byte(0)
 	if l.inquire {
-		flag = 1
+		flag = inquiry
 	}
 	l.inquire = false
 	b := append(l.start(hello), flag)
@@ -383,6 +417,9 @@ func (l *Link) send(b []byte, now time.Time) []byte {
 // Unsent puts back a message that the carrier did not take.
 func (l *Link) Unsent(b []byte, now time.Time) {
 	l.free = now.Add(min(5*time.Second, 1+l.patience()/4))
+	if l.t.Direct { // someone is talking, or this outpost still is
+		l.free = now.Add(min(time.Second, l.slot()/4))
+	}
 	switch b[0] {
 	case piece:
 		l.queue = slices.Insert(l.queue, 0, frame{b, false, ID(b[header:])})
@@ -424,21 +461,46 @@ func (l *Link) reply(r reply) []byte {
 
 // Hear takes in a message from another outpost, and says from which.
 func (l *Link) Hear(b []byte, now time.Time) (from Peer, ok bool) {
+	whole := b
 	kind, from, b, ok := l.open(b)
-	if !ok || from == l.self {
+	if !ok {
 		return from, false
 	}
+	if from == l.self {
+		l.echo(whole)
+		return from, false
+	}
+	l.called = now
+	if t := now.Add(l.t.Turn); t.After(l.free) {
+		l.free = t
+	}
+	runner := false
 	if kind == hello && len(b) > 0 {
 		new := l.members[from] == nil
-		l.host.Met(from, b[1:])
-		if (b[0] != 0 || new) && now.Sub(l.helloed) > 5*l.slot() {
-			l.greet(now, false)
+		if runner = b[0]&carried != 0; runner {
+			l.host.Runner(from, b[1:])
+		} else {
+			l.host.Met(from, b[1:])
+		}
+		if (b[0]&inquiry != 0 || new) && now.Sub(l.helloed) > 5*l.slot() {
+			slots := 8
+			if runner { // someone is standing there and waiting
+				slots = 1
+			}
+			l.greet(now, false, slots)
 		}
 	} else if !l.host.Knows(from) && now.Sub(l.helloed) > helloRest {
-		l.greet(now, true) // to find out who that is
+		l.greet(now, true, 8) // to find out who that is
+	}
+	switch kind {
+	case ping:
+		l.pinged(from, b, now)
+		l.hold(now, 1)
+	case pong:
+		l.answeredPing(from, b, now)
 	}
 	if !l.host.Trusts(from) {
-		if kind != hello {
+		if kind != hello && kind != pong {
 			l.hold(now, l.gap())
 		}
 		return from, true
@@ -448,15 +510,19 @@ func (l *Link) Hear(b []byte, now time.Time) (from Peer, ok bool) {
 		m = &member{}
 		l.members[from] = m
 		if kind != hello && l.helloed.IsZero() {
-			l.greet(now, false)
+			l.greet(now, false, 8)
 		}
 	}
-	l.Heard, m.heard = now, now
+	l.Heard, m.heard, m.runner = now, now, m.runner || runner
 	if m.tries > 0 {
 		m.tries, m.retry = 0, time.Time{}
 	}
 	switch kind {
 	case offer:
+		if l.test != nil {
+			l.hold(now, 1) // there is time for that afterwards
+			break
+		}
 		l.offered(from, b, now)
 	case answer:
 		l.answered(from, m, b, now)
@@ -481,13 +547,13 @@ func (l *Link) leave(id ID, now time.Time) {
 // Greet introduces this outpost again, for example because it trusts others now.
 func (l *Link) Greet(now time.Time) {
 	l.said = 0 // and soon again, in case it gets lost
-	l.greet(now, true)
+	l.greet(now, true, 8)
 }
 
 // greet plans an introduction, at a moment that others are unlikely to choose.
-func (l *Link) greet(now time.Time, ask bool) {
+func (l *Link) greet(now time.Time, ask bool, slots int) {
 	l.inquire = l.inquire || ask
-	if at := now.Add(random(8 * l.slot())); l.helloAt.IsZero() || at.Before(l.helloAt) {
+	if at := now.Add(random(time.Duration(slots) * l.slot())); l.helloAt.IsZero() || at.Before(l.helloAt) {
 		l.helloAt = at
 	}
 }
@@ -529,7 +595,7 @@ func (l *Link) offered(from Peer, b []byte, now time.Time) {
 		l.host.Has(from, ID(b))
 		l.leave(ID(b), now)
 	}
-	l.replies = slices.DeleteFunc(l.replies, func(x reply) bool { return x.to == from })
+	l.replies = slices.DeleteFunc(l.replies, func(x reply) bool { return x.to == from && x.pong == nil })
 	if turn >= n && !slices.ContainsFunc(r.ids, func(id ID) bool { return !l.host.Known(id) }) {
 		r.ids = nil // nobody asked, and nothing is missing
 	}

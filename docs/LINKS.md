@@ -13,9 +13,11 @@ Use whatever you have. An outpost can have up to eight links, of any kind, and t
 | --- | --- | --- |
 | **MeshCore radio** | Kilometres, with a small LoRa radio at each outpost | A short post in two or three seconds, or several times longer with slow radio settings |
 | **Serial line** | A cable between two serial ports, or radio modems that act like one | From a page of text in half a minute to several pages a second |
+| **Sound** | A phone or another outpost in the same room, with a speaker and a microphone. See [Sending news by sound](SOUND.md). | A short post in 5 to 10 seconds |
+| **Plugins** | [Plugins](PLUGINS.md#adding-a-kind-of-link) can add more kinds | Depends on the plugin |
 | **A program of yours** | Anything else, through the serial line kind. See [below](#connecting-something-else). | Depends on the program |
 
-**Links are new, and have only been tried with pretend radios and cables.** If you use them with real ones, please tell the project how it went.
+**Links are new, and have only been tried with pretend radios, cables and rooms.** If you use them with real ones, please tell the project how it went.
 
 ## What goes over a link
 
@@ -34,12 +36,19 @@ Nothing has to be sorted by hand. The next parcel holds everything, and what alr
 
 1. Connect the radio or the cable.
 2. Open Operator, **Links**, and choose the kind. Say where the device is, such as `/dev/ttyACM0`, `COM3` or `192.168.1.40`.
-3. Do the same at the other outposts.
-4. The outposts introduce themselves, and appear on the Links page with their codes. Compare each code with its operator, by voice if you can, and press **The code matches, trust it**. News goes over once both sides have done so. Outposts that trust each other already can skip this.
+3. Press **Test it first**, and do the same at the other outposts.
+4. When the test says that it works, press **Start using it**.
+5. The outposts introduce themselves, and appear on the Links page with their codes. Compare each code with its operator, by voice if you can, and press **The code matches, trust it**. News goes over once both sides have done so. Outposts that trust each other already can skip this.
 
 **Shared words** are optional. Outposts with different words ignore each other, so they keep strangers and their mistakes off your link. Without any, every outpost in reach can join, which is useful when you cannot agree on words first. Either way, only outposts you trust can bring you news.
 
 The Links page shows who is in reach, who does not answer, and what is waiting for whom. An outpost that does not answer is called less and less often. That changes as soon as it is heard again. After a long silence it can take an hour or two on a bad link.
+
+### Testing a link
+
+A test sends ten messages, short and long, and every outpost that hears one sends it back. No news goes over the link meanwhile. The page shows for each outpost how much arrived, how long it took, and about how long a post would take.
+
+The other outpost can be testing too, or have its link turned on. They do not have to trust each other yet. If nobody answers, the test keeps calling, so you can move the antenna and watch. It ends by itself after ten minutes. You can also test a link that is in use: its news waits until the test is done.
 
 ### MeshCore radios
 
@@ -74,7 +83,7 @@ What goes over a serial line is signed but not encrypted.
 
 ### Trying it without equipment
 
-One program can pretend to be three radios at their real speed, losing one message in five. It can also pretend to be a cable that damages a byte now and then:
+One program can pretend to be three radios at their real speed, losing one message in five. It can also pretend to be a cable that damages a byte now and then, or a room with echoes:
 
 ```bash
 openoutpost linktest meshcore
@@ -82,6 +91,10 @@ openoutpost linktest meshcore
 
 ```bash
 openoutpost linktest serial
+```
+
+```bash
+openoutpost linktest sound
 ```
 
 Each says which addresses to enter at outposts on the same computer.
@@ -96,7 +109,11 @@ Do not rely on a link for secrets. Everything that is sent is public at the outp
 
 ## Connecting something else
 
-The exchange does not depend on MeshCore. It only needs something that moves short messages, to one outpost or to many, and it copes with ones that get lost, come twice or come late. There are two ways to add one.
+The exchange does not depend on MeshCore. It only needs something that moves short messages, to one outpost or to many, and it copes with ones that get lost, come twice or come late. There are three ways to add one.
+
+### With a plugin
+
+A [plugin](PLUGINS.md#adding-a-kind-of-link) is easiest to share with others. It is written in JavaScript, and can use the speaker and microphone, a serial port or a network address.
 
 ### With a program of your own
 
@@ -134,11 +151,15 @@ Every message starts with its type, one byte, and the sender's short name, 4 byt
 | 1, offer | How many outposts are asked, their short names, and up to 8 IDs of 6 bytes |
 | 2, answer | The short name of the outpost that made the offer. Then for each ID: the ID and one byte. 255 means nothing is missing. Otherwise it is the length of a bitmap that follows, with a bit for each piece that arrived, lowest first. IDs that did not fit are left out, and offered again. |
 | 3, piece | An ID, the number of the piece from 0, how many there are, and the bytes. All pieces but the last are as long as the carrier allows. |
-| 4, hello | One byte, 1 to ask others for theirs. Then the outpost's key, 32 bytes, and its name. Repeated about once an hour for ever, for those who come into reach later. |
+| 4, hello | One byte: 1 to ask others for theirs, plus 2 if it is from the device of a runner. Then the outpost's key, 32 bytes, and its name. Repeated about once an hour for ever, for those who come into reach later. Runners send any 32 bytes instead of a key, and no name. |
+| 5, test | A random name for the test, 4 bytes, the number of the message, and 1 if it is a long one. The rest is filled up at random. |
+| 6, test answer | The short name of the outpost that tests, the same 6 bytes, and how many messages of this test have arrived. Filled up to the length of the message it answers. |
 
 An ID is the start of the SHA-256 of the item's type, its outpost's key, the ID of the contribution and the stamp, with line breaks between them.
 
 One outpost makes an offer. Those asked answer in turn, in the order of the list, and say what they lack. Others may answer after them. Every piece that someone lacks follows once, and then the offer is made again, until nobody lacks anything. Everyone who hears an answer learns what that outpost has.
+
+When a runner hands something over, the pieces start with the key of the outpost it was collected from, 32 bytes. Its contents are as described below, as if that outpost had sent it.
 
 ### Over MeshCore
 

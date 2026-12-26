@@ -28,6 +28,9 @@ type Traits struct {
 	Pause  time.Duration                 // longest pause between calls to an outpost that does not answer
 	Most   int                           // most bytes of one contribution. Longer ones wait for a runner
 	Fast   bool                          // quick enough for library pages, places and old news too
+	Quiet  bool                          // says nothing until another outpost calls, such as one that people can hear
+	Direct bool                          // nobody passes messages on, so answers come at once
+	Turn   time.Duration                 // silence after hearing someone, so that they are ready to listen
 	Name   string                        // what the device calls itself, if it does
 	Facts  [][2]string                   // more about it for the operator
 }

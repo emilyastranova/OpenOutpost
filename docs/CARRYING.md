@@ -8,7 +8,9 @@ When there is no network between outposts, people walk the news from one to the 
 2. **Drop off.** At the next outpost, join its Wi-Fi and open its own **Carry updates** page. Under **Drop off**, choose the file and press **Hand it over**.
 3. **Bring one back.** The page then offers a parcel for the outpost you came from. Take it along and drop it off there in the same way.
 
-The app does not carry parcels, because a phone keeps the app of each outpost apart. What one saves, the other cannot open.
+**Reading on the way.** Open **Read what you carry** on the Carry updates or Offline page, and choose the parcel. The app shows bulletins, posts, replies, pages, places and listings, with their pictures, and keeps them on your device. This works out of range. It checks every signature if the browser can, and says so if it cannot. **Load the news** does the same without a file, while you are in range.
+
+A phone keeps the app of each outpost apart, so the app of the next outpost cannot see what you loaded into this one. Hand over the file there. If the next outpost has a [sound link](SOUND.md), the app of your own outpost can hand over recent news by sound.
 
 You cannot spoil a parcel. If a single letter in it changes, the outpost refuses it and says so. It is safe to deliver the same parcel twice, to deliver parcels out of order, and to have several runners on the same route.
 

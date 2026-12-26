@@ -223,3 +223,4 @@ main p>.button,main p>button{margin:0 .4rem .4rem 0}.places .cat,.read .meta .ca
 .acts .pick{border:0;margin:0;padding:0}
 .item.just-in:not(.card){padding-left:1rem}
 .curate{margin:1rem 0}.curate form{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.4rem 1rem;margin:0}.start{margin:1rem 0 1.4rem}
+code{overflow-wrap:anywhere}.moderate form{display:flex;flex-wrap:wrap;gap:.5rem}.search select{flex:none;width:auto;max-width:45%}@media(max-width:30rem){.search[data-carry-find]{flex-wrap:wrap}.search[data-carry-find] input,.search[data-carry-find] select{flex:1 1 100%;max-width:none}}

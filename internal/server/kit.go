@@ -32,6 +32,7 @@ var guides = []guide{
 	{"README", "README.md", "Overview", "What OpenOutpost does, and how to run and fill one"},
 	{"MAINTAINING", "docs/MAINTAINING.md", "Looking after an outpost", "Starting with the computer, backups, moving, updates, and what to do when it breaks"},
 	{"CARRYING", "docs/CARRYING.md", "Carrying updates", "Runners, parcels and trust between outposts"},
+	{"SOUND", "docs/SOUND.md", "News by sound", "From a speaker to a microphone, for runners and outposts"},
 	{"LINKS", "docs/LINKS.md", "Links between outposts", "News by radio or cable, and how to add other ways"},
 	{"DEVELOPING", "docs/DEVELOPING.md", "Changing OpenOutpost", "The dev kit, the source code, tests and releases, with no Internet"},
 	{"PLUGINS", "docs/PLUGINS.md", "Writing plugins", "Small apps in JavaScript"},

@@ -138,10 +138,15 @@ func New(opt Options) (*Server, error) {
 		return nil, err
 	}
 	var dirs []fs.FS
+	home := ""
+	if len(opt.PluginDirs) > 0 {
+		home = opt.PluginDirs[0]
+	}
 	for _, d := range opt.PluginDirs {
 		dirs = append(dirs, os.DirFS(d))
 	}
-	s.plug = plugins.New(append(dirs, bundled.FS), filepath.Join(opt.DataDir, "plugin-data"), s)
+	s.plug = plugins.New(home, append(dirs, bundled.FS), filepath.Join(opt.DataDir, "plugin-data"), s)
+	s.plug.Static = func(name string) string { return "/static/" + name + "?v=" + s.assetHash }
 	s.plug.Load(s.config().Plugins)
 	s.idx = newIndexes(filepath.Join(opt.DataDir, "index"))
 	s.down = content.NewManager(content.Kiwix(), s.lib, opt.LibraryDir, filepath.Join(opt.DataDir, "downloads.json"))
@@ -593,6 +598,7 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("GET /carry", s.carryPage)
 	m.HandleFunc("POST /carry", s.carryDrop)
 	m.HandleFunc("GET /carry/parcel", s.carryParcel)
+	m.HandleFunc("GET /carry/read", s.carryRead)
 	m.HandleFunc("GET /operator/outposts", s.requireOperator(s.outpostsPage))
 	m.HandleFunc("POST /operator/outposts", s.requireOperator(s.outpostsSave))
 	m.HandleFunc("GET /operator/links", s.requireOperator(s.linksPage))
@@ -614,6 +620,9 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("POST /operator/moderate", s.requireOperator(s.moderate))
 	m.HandleFunc("POST /operator/rescan", s.requireOperator(s.rescan))
 	m.HandleFunc("POST /operator/plugin", s.requireOperator(s.pluginToggle))
+	m.HandleFunc("GET /operator/plugins", s.requireOperator(s.pluginsPage))
+	m.HandleFunc("POST /operator/plugins", s.requireOperator(s.pluginInstall))
+	m.HandleFunc("GET /operator/plugins/file", s.requireOperator(s.pluginDownload))
 	m.HandleFunc("GET /operator/branding", s.requireOperator(s.brandingForm))
 	m.HandleFunc("POST /operator/branding", s.requireOperator(s.brandingSave))
 	m.HandleFunc("GET /operator/content", s.requireOperator(s.contentPage))
@@ -667,6 +676,8 @@ func (s *Server) manifest(w http.ResponseWriter, r *http.Request) {
 	b, _ := json.Marshal(map[string]any{
 		"name": c.Name, "short_name": c.Name, "start_url": "/", "scope": "/", "display": "standalone",
 		"background_color": "#e9eee9", "theme_color": c.Branding.Theme(), "icons": icons,
+		// On computers, a parcel can then be opened with the app.
+		"file_handlers": []any{map[string]any{"action": "/carry/read", "accept": map[string]any{"application/x-tar": []string{".parcel"}}}},
 	})
 	w.Header().Set("Content-Type", "application/manifest+json")
 	send(w, r, 200, b)

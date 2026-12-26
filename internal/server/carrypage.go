@@ -381,3 +381,12 @@ func (s *Server) bulletinSave(w http.ResponseWriter, r *http.Request) {
 	}
 	http.Redirect(w, r, "/bulletins", http.StatusSeeOther)
 }
+
+// carryRead is a page that works by itself, on the device of a runner.
+func (s *Server) carryRead(w http.ResponseWriter, r *http.Request) {
+	sound := ""
+	if p := s.plug.Get("sound"); p != nil {
+		sound = p.Front()
+	}
+	s.render(w, r, 200, "carryread", "Read what you carry", "carry", map[string]any{"Sound": sound})
+}

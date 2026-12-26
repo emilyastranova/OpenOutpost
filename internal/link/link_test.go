@@ -31,11 +31,12 @@ func newNode(name byte, items []Item) *node {
 	return n
 }
 
-func (n *node) Self() Peer           { return Peer{n.name} }
-func (n *node) Hello() []byte        { return []byte{n.name} }
-func (n *node) Met(p Peer, b []byte) { n.met[p] = true }
-func (n *node) Knows(p Peer) bool    { return n.met[p] }
-func (n *node) Trusts(p Peer) bool   { return n.met[p] && !n.shun[p] }
+func (n *node) Self() Peer              { return Peer{n.name} }
+func (n *node) Hello() []byte           { return []byte{n.name} }
+func (n *node) Met(p Peer, b []byte)    { n.met[p] = true }
+func (n *node) Runner(p Peer, b []byte) { n.Met(p, b) }
+func (n *node) Knows(p Peer) bool       { return n.met[p] }
+func (n *node) Trusts(p Peer) bool      { return n.met[p] && !n.shun[p] }
 func (n *node) Lacks(p Peer, id ID) bool {
 	_, ok := n.items[id]
 	return ok && !n.has[p][id]
