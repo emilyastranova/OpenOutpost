@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -143,9 +144,17 @@ func (s *Server) image(w http.ResponseWriter, r *http.Request) {
 }
 
 // gallery is the HTML for a contribution's pictures.
-func gallery(images []store.Image, full bool) string {
+func gallery(images []store.Image, full bool, away []string) string {
 	var b strings.Builder
 	for _, im := range images {
+		if slices.Contains(away, im.ID) {
+			b.WriteString("<p><em>A picture belongs here. It has not arrived yet, and comes with a parcel")
+			if im.Caption != "" {
+				b.WriteString(": " + clean.Escape(im.Caption))
+			}
+			b.WriteString("</em></p>")
+			continue
+		}
 		fmt.Fprintf(&b, `<figure><img src="/images/%s.jpg" alt="%s" width="%d" height="%d" loading="lazy"/>`, im.ID, clean.Escape(im.Caption), im.Width, im.Height)
 		full := full && im.Full != ""
 		if im.Caption != "" || full {

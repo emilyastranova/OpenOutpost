@@ -19,6 +19,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -73,6 +74,7 @@ type Server struct {
 	idx       *indexes
 	net       *network
 	react     *reactions
+	links     *links
 	held      struct {
 		sync.Mutex
 		m map[string]heldParcel
@@ -119,6 +121,9 @@ func New(opt Options) (*Server, error) {
 	if s.net, err = openNetwork(opt.DataDir); err != nil {
 		return nil, err
 	}
+	if s.links, err = openLinks(opt.DataDir); err != nil {
+		return nil, err
+	}
 	if err := s.settle(); err != nil {
 		return nil, err
 	}
@@ -143,6 +148,7 @@ func New(opt Options) (*Server, error) {
 	s.down.OnDone = s.downloaded
 	if !opt.Idle {
 		s.down.Start()
+		s.startLinks()
 	}
 	go func() {
 		for {
@@ -160,6 +166,10 @@ func New(opt Options) (*Server, error) {
 
 func (s *Server) Close() error {
 	close(s.quit)
+	s.links.mu.Lock()
+	list := slices.Clone(s.links.List)
+	s.links.mu.Unlock()
+	s.stopLinks(list...)
 	if !s.opt.Idle {
 		s.down.Stop()
 	}
@@ -310,6 +320,7 @@ var funcs = template.FuncMap{
 		return n + " " + many
 	},
 	"args": func(v ...any) []any { return v },
+	"join": func(l []string) string { return strings.Join(l, ", ") },
 }
 
 func sizeText(n int64) string {
@@ -584,6 +595,8 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("GET /carry/parcel", s.carryParcel)
 	m.HandleFunc("GET /operator/outposts", s.requireOperator(s.outpostsPage))
 	m.HandleFunc("POST /operator/outposts", s.requireOperator(s.outpostsSave))
+	m.HandleFunc("GET /operator/links", s.requireOperator(s.linksPage))
+	m.HandleFunc("POST /operator/links", s.requireOperator(s.linksSave))
 
 	m.HandleFunc("GET /offline", s.offline)
 	m.HandleFunc("GET /export", s.export)

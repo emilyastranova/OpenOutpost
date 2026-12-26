@@ -25,6 +25,7 @@ News also hops. If Cedar's parcel reaches Birch, the next runner from Birch take
 - **Clear origins.** Every page says whether it is a backup, was added by the operator, or came from the community. Checksums catch changed files.
 - **Board and community pages.** Anyone can contribute, with or without an account. Text can be formatted with buttons or by typing Markdown, with a preview. Posts can have pictures, which are made small unless someone needs the full detail. The board reads like a timeline, with replies, likes and other reactions. Authors can edit or delete what they wrote, and anyone can see what an edit changed. Operators can pin, endorse, hide and remove. PGP signatures are optional.
 - **Collections.** Anyone can start one, such as Anna's Crowdsourced Recipes, and others add their pages to it, also from other outposts. Whoever started it can take pages out, or let only helpers add. A whole collection downloads as one e-book.
+- **Links between outposts.** Outposts can exchange bulletins, posts and replies between visits by runners, over MeshCore radios, serial lines or anything you connect yourself. Cobble together what you have: several links fill in for each other, several outposts can share one, and news goes on from link to link. This is new and has not been tried with real equipment yet. See [Links between outposts](docs/LINKS.md).
 - **Accounts, if you want one.** A username and a passkey, or a password if you prefer, with no email or phone number. People can add a picture, a display name, pronouns, a bio and any way to reach them, from a Meshtastic node to a bench at noon on Sundays. Only you, the helpers you choose and the operator can change what you add. Guests get a code for each thing they add instead, and are marked as guests.
 - **News that travels by hand.** [Runners](#runners-carry-the-news) take signed parcels from outpost to outpost. Library files, maps and new versions of OpenOutpost can travel the same way.
 - **Maps.** Street and trail maps that work offline, with wells, clinics, shelters and hazards marked by the people nearby. Tap a trail for its name and length. Any area can be printed to scale, over several sheets if needed, with a grid, a key and scale bars. Operators cut out the area they need, and places can be exchanged with GPS units as .gpx.
@@ -94,6 +95,7 @@ Everything it saves goes in `data/`. Back up that folder and you have backed up 
 | `data/certs/` | The outpost's certificate authority. Keep `ca.key` private. |
 | `data/identity.json` | The key that signs parcels. Keep it private, and back it up. |
 | `data/outposts.json` | Other outposts, and which ones you trust |
+| `data/links.json` | Links to other outposts, and what went over them |
 | `data/incoming/` | Parcels waiting for the operator |
 | `data/config.json` | Name, contacts, password hash, enabled plugins |
 | `data/accounts.json` | Accounts, with hashes of passwords and recovery codes, and passkeys. Keep it private, and back it up. |

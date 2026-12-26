@@ -14,6 +14,8 @@ You cannot spoil a parcel. If a single letter in it changes, the outpost refuses
 
 A parcel is not secret. Anyone who finds it can read it, though everything in it was already public at the outpost it came from.
 
+Between visits, two outposts can also exchange news over a [link](LINKS.md), such as a pair of radios.
+
 ## For operators
 
 ### Knowing who sent it

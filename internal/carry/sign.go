@@ -134,3 +134,8 @@ func (s Signed) Open(purpose string, v any) error {
 	}
 	return json.Unmarshal([]byte(s.Data), v)
 }
+
+// Raw is a key as bytes, and KeyOf undoes that.
+func Raw(key string) []byte { b, _ := dec(key); return b }
+
+func KeyOf(raw []byte) string { return enc(raw) }

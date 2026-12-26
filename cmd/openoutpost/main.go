@@ -49,6 +49,7 @@ const usage = `OpenOutpost, an offline knowledge hub
   openoutpost plugin NAME          create a new plugin to start from
   openoutpost demo                 add sample content (stop the outpost first)
   openoutpost demo remove          take the sample content away again
+  openoutpost linktest [KIND]      pretend to be two radios or a cable, to try a link
   openoutpost version
 
 Options (put them after the command):
@@ -111,6 +112,8 @@ func main() {
 		} else if err = plugins.Scaffold(filepath.Join(*data, "plugins"), fl.Arg(0)); err == nil {
 			fmt.Printf("Created %s\nTurn it on from the operator page.\n", filepath.Join(*data, "plugins", fl.Arg(0)))
 		}
+	case "linktest":
+		err = linkTest(fl.Arg(0))
 	case "version":
 		fmt.Println(version)
 	case "help":

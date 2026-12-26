@@ -43,6 +43,7 @@ Pages, styles and scripts are built into the program, so build again after chang
 | `internal/store/` | Posts and pages, kept as a text file that only grows |
 | `internal/accounts/` | People, passwords and passkeys |
 | `internal/carry/` | Parcels and signatures |
+| `internal/link/`, `meshcore/`, `line/`, `serial/` | Links between outposts, and the ways they can go |
 | `internal/library/`, `zim/`, `search/`, `tiles/` | Reference files, archives, search and maps |
 | `internal/plugins/` | What plugins can do |
 | `internal/clean/` | Makes HTML from elsewhere safe |

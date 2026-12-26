@@ -6,6 +6,7 @@ import (
 	"math"
 	"net/http"
 	"net/url"
+	"os"
 	"slices"
 	"sort"
 	"strings"
@@ -46,12 +47,13 @@ type post struct {
 	Replies int
 	Tally   map[string]int // reactions
 	Acts    []Act          // the same as buttons
+	away    []string       // pictures that have not arrived here yet
 	slim    bool           // without links to full-size pictures
 }
 
 func (p post) content() clean.Result {
 	c := clean.HTML(library.Posted(p.Body), nil)
-	c.HTML += gallery(p.Images, !p.slim)
+	c.HTML += gallery(p.Images, !p.slim, p.away)
 	for _, im := range p.Images {
 		c.Text = strings.TrimSpace(c.Text + "\n\n[Picture] " + im.Caption)
 	}
@@ -66,6 +68,13 @@ func (p post) Text() string        { return p.content().Text }
 
 func (s *Server) present(it store.Item) post {
 	p := post{Item: it, URL: "/board/" + it.ID, Label: categoryName(it.Category)}
+	if it.From != nil {
+		for _, im := range it.Images {
+			if _, err := os.Stat(s.imageFile(im.ID, ".jpg")); err != nil {
+				p.away = append(p.away, im.ID)
+			}
+		}
+	}
 	switch {
 	case it.Kind == store.Page:
 		p.URL = "/community/" + rootOf(it.Record)
