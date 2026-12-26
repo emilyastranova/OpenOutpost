@@ -1,6 +1,6 @@
 {{define "content"}}{{$d := .Data}}{{$v := .}}<div class="wrap read"><h1>From unconfirmed outposts</h1>
 {{if $d.Sees}}<p class="notice">Nobody here has confirmed who sent any of this. It may be wrong, out of date or made up, so check it before you act on it.</p>
-{{range $d.Items}}<article class="item held" id="h-{{.ID}}"><h2><span class="kind">{{.Kind}}</span> {{.Title}}</h2>
+{{range $d.Items}}<article class="item held" id="h-{{.ID}}"><h2><span class="kind">{{t .Kind}}</span> {{.Title}}</h2>
 {{if .Coords}}<p class="coords">{{.Coords}}</p>{{end}}<div class="prose">{{.HTML}}</div>{{if .Pictures}}<p class="hint">With {{count .Pictures "picture" "pictures"}}, shown once the operator takes it in.</p>{{end}}
 <p class="meta"><span class="tag bad">Not confirmed</span> {{with .Author}}{{.}}, {{end}}{{if .Written}}{{date .Written}}, {{end}}says it is from {{.Outpost}}{{with .Via}}, passed on by {{.}}{{end}}</p><p class="fp">Outpost {{.Code}}. <a href="/outposts#{{.Code}}">Hide it</a></p></article>
 {{else}}<p>There is nothing right now. When a parcel arrives from an outpost the operator has not confirmed, you can read it here.</p>{{end}}

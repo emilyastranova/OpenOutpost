@@ -5,7 +5,7 @@
 var FIELDS = { title: 100, details: 2000, pay: 100, place: 100, contact: 300, name: 60 };
 var DAYS = [["7", "1 week"], ["30", "1 month"], ["90", "3 months"]];
 var MOST = 2000, DAY = 86400000;
-var e = outpost.escape, own = outpost.owner;
+var e = outpost.escape, own = outpost.owner, T = outpost.t; // T is for the list above
 
 function load() {
   // Ended listings are kept for a month in case the clock was wrong.
@@ -48,7 +48,7 @@ function away(j, o) {
     '<p class="meta">From ' + e(o.from) + (o.trusted ? "" : ", not confirmed by the operator") + ", until " + day(j.ends) + "</p></li>";
 }
 function plain(j) { var o = own.open(j); if (j.owner) o.name = own.label(j, j.name); o.guest = own.guest(j); return o; }
-own.list(function (id) { return load().filter(function (j) { return j.owner === id; }).map(function (j) { return { title: j.title, path: "/edit?id=" + j.id, snippet: (j.filled ? "filled" : "until " + day(j.ends)) }; }); });
+own.list(function (id) { return load().filter(function (j) { return j.owner === id; }).map(function (j) { return { title: j.title, path: "/edit?id=" + j.id, snippet: (j.filled ? T("filled") : "until " + day(j.ends)) }; }); });
 outpost.share.provide(function () { return load().filter(function (j) { return open(j) && !j.sample; }).map(function (j) { return { id: j.id, time: j.time, data: plain(j) }; }); });
 
 function input(label, name, v, hint) {
@@ -72,7 +72,7 @@ function alarm(t) { return t ? '<p class="error" role="alert">' + e(t) + "</p>" 
 function until(form) { var d = DAYS.filter(function (x) { return x[0] === form.days; })[0]; return Date.now() + Number(d ? d[0] : 30) * DAY; }
 function howLong(keep) {
   return "<label>Show it for<select name=\"days\">" + (keep ? '<option value="keep">Until ' + day(keep) + ", as now</option>" : "") +
-    DAYS.map(function (d) { return '<option value="' + d[0] + '"' + (!keep && d[0] === "30" ? " selected" : "") + ">" + d[1] + "</option>"; }).join("") + "</select></label>";
+    DAYS.map(function (d) { return '<option value="' + d[0] + '"' + (!keep && d[0] === "30" ? " selected" : "") + ">" + T(d[1]) + "</option>"; }).join("") + "</select></label>";
 }
 
 outpost.page("/add", { title: "Add a job" }, function (req) {

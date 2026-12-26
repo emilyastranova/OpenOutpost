@@ -4,6 +4,6 @@
 <form method="post" action="/code"><p>This device forgets the code after an hour. On a shared computer, make it forget the code when you are done.</p><button name="do" value="forget">Forget it now</button></form>
 {{else}}<h1>Use a guest code</h1>
 <p>When you add something without an account, you get a code. Enter it here to change that or take it down.</p>
-{{if $d.Error}}<p class="error" role="alert">{{$d.Error}}</p>{{end}}
+{{if $d.Error}}<p class="error" role="alert">{{t $d.Error}}</p>{{end}}
 <form method="post" action="/code" class="form"><input type="hidden" name="back" value="{{$d.Back}}"><label>Code<input name="code" required maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false"></label><button>Use it</button></form>
 <p>If you lost the code, ask the operator.</p>{{end}}</div>{{end}}

@@ -1,7 +1,7 @@
 {{define "content"}}{{$a := .Data}}{{$v := .}}<article class="wrap read">
 {{with $a.In}}<p class="crumb">In the collection <a href="{{.URL}}">{{.Title}}</a></p>{{end}}
 <h1>{{$a.Title}}</h1>
-{{if $a.Notice}}<p class="notice">{{$a.Notice}} <a href="/community/{{$a.Root}}">Read the current version</a></p>{{end}}
+{{if $a.Notice}}<p class="notice">{{t $a.Notice}} <a href="/community/{{$a.Root}}">Read the current version</a></p>{{end}}
 {{template "prov" $a.Prov}}
 {{with $a.Doc}}{{$f := path .Path}}
 {{if eq .Kind "video"}}<video controls preload="metadata" src="/files/{{$f}}"></video>

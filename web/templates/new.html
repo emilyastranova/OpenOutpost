@@ -6,8 +6,8 @@
 <section data-reminders hidden><h2>My reminders</h2><ul class="list" data-reminder-list></ul></section>
 <p class="notice" data-waiting hidden></p>
 {{template "heldnote" .}}
-<div data-fresh="news">{{range $d.Groups}}<section class="news-group"><h2>{{.Day}}{{if .From}}<span class="hint">brought from {{.From}}{{if not .Trusted}}, which the operator has not confirmed{{end}}</span>{{end}}</h2>
-{{range .Items}}<details class="item news-item" data-key="{{.Key}}" data-version="{{.Version}}" data-kind="{{.Kind}}" data-url="{{.URL}}"{{if .Mine}} data-mine{{end}}><summary><span class="kind">{{.Kind}}</span> <strong>{{.Title}}</strong>{{with .Text}}<span class="snippet">{{.}}</span>{{end}}</summary>
+<div data-fresh="news">{{range $d.Groups}}<section class="news-group"{{with .From}} data-from="{{.}}"{{end}}><h2>{{.Day}}{{if .From}}<span class="hint">brought from {{.From}}{{if not .Trusted}}, which the operator has not confirmed{{end}}</span>{{end}}</h2>
+{{range .Items}}<details class="item news-item" data-key="{{.Key}}" data-version="{{.Version}}" data-kind="{{t .Kind}}" data-url="{{.URL}}"{{if .Mine}} data-mine{{end}}><summary><span class="kind">{{t .Kind}}</span> <strong>{{.Title}}</strong>{{with .Text}}<span class="snippet">{{.}}</span>{{end}}</summary>
 <div class="body">{{if .HTML}}{{.HTML}}{{end}}<p class="meta">{{with .Who}}{{.}}, {{end}}{{date .Written}}</p><p><a class="button" href="{{.URL}}">Open the page</a> <button type="button" class="plain" data-keep-unread hidden>Mark as unread</button></p></div></details>
 {{end}}</section>{{else}}<p>Nothing has been added in the last three months.</p>{{end}}</div>
 <p class="notice" data-caught-up hidden></p>

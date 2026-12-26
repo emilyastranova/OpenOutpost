@@ -38,6 +38,7 @@ var guides = []guide{
 	{"CHECKIN", "docs/CHECKIN.md", "Check-in", "Saying that you are safe, looking for someone, and who can see it"},
 	{"FIELD-TEST", "docs/FIELD-TEST.md", "Field test", "A checklist for trying an outpost with real devices"},
 	{"DEVELOPING", "docs/DEVELOPING.md", "Changing OpenOutpost", "The dev kit, the source code, tests and releases, with no Internet"},
+	{"TRANSLATING", "docs/TRANSLATING.md", "Translating", "Adding a language, or correcting one"},
 	{"PLUGINS", "docs/PLUGINS.md", "Writing plugins", "Small apps in JavaScript"},
 	{"API", "docs/API.md", "HTTP API", "For apps and devices that talk to an outpost"},
 	{"HOSTS", "docs/HOSTS.md", "Small and unusual hosts", "The plan for Android, ESP32, routers and others"},

@@ -2,7 +2,7 @@
 {{if and .CanOperate (not .Operator)}}<p>Your account is an operator here. You are in your normal view, and see what everyone else sees.</p>
 <form method="post" action="/operator/view"><input type="hidden" name="back" value="/operator"><button name="as" value="operator" class="main">Switch to the operator view</button></form><p class="hint">It switches back by itself after 12 hours.</p>
 {{else if not .Operator}}<p>Operators pin notices, endorse or hide contributions, and look after the library.</p>
-{{if $d.Error}}<p class="error" role="alert">{{$d.Error}}</p>{{end}}
+{{if $d.Error}}<p class="error" role="alert">{{t $d.Error}}</p>{{end}}
 {{if not $d.Secure}}<p class="notice">This connection is not encrypted, so others on the network could read your password. Sign in on the outpost itself or use the secure address if you can.</p>{{end}}
 <form method="post" action="/operator/login" class="form"><label>Password<input type="password" name="password" required autocomplete="current-password"></label>{{if .User}}<label class="radio"><input type="checkbox" name="mine" value="1"> <span>Make my account, {{.User.Username}}, an operator<span class="hint">From then on you switch views at the top of the page, without this password.</span></span></label>{{end}}<button>Sign in</button></form>
 {{else}}
@@ -13,7 +13,7 @@
 {{if $d.Changed}}<div class="error"><p>These files no longer match the checksum recorded for them:</p><ul>{{range $d.Changed}}<li>{{.}}</li>{{end}}</ul></div>{{end}}
 {{if $d.Problems}}<div class="error"><p>These files could not be added to the library:</p><ul>{{range $d.Problems}}<li>{{.}}</li>{{end}}</ul></div>{{end}}
 <section id="reports"><h2>Reports</h2>{{if $d.Reported}}<ul class="list">{{range $d.Reported}}{{$i := .Item}}<li class="item"><a href="{{$i.URL}}"><strong>{{if $i.Title}}{{$i.Title}}{{else}}Reply{{end}}</strong></a> {{template "tag" $i.Prov}}{{with .Text}}<p>{{.}}</p>{{end}}<p class="meta">{{$i.Author}}, {{date $i.Time}}</p>
-<ul>{{range .Reports}}<li>{{.Reason}}{{with .Note}}: “{{.}}”{{end}} <span class="hint">{{.By}}, {{date .Time}}{{if .Older}}. It was changed since{{end}}</span></li>{{end}}</ul>
+<ul>{{range .Reports}}<li>{{t .Reason}}{{with .Note}}: “{{t .}}”{{end}} <span class="hint">{{.By}}, {{date .Time}}{{if .Older}}. It was changed since{{end}}</span></li>{{end}}</ul>
 {{if .Kept}}<p class="hint">You kept it before, on {{date .Kept}}.</p>{{end}}
 {{if .Earlier}}<p class="hint">If you hide or remove this version, the one before it shows again. <a href="/history/{{.Root}}">See what changed</a></p>{{end}}
 <div class="moderate"><form method="post" action="/operator/reports"><input type="hidden" name="root" value="{{.Root}}"><input type="hidden" name="version" value="{{.Version}}"><button>Keep it</button></form>{{template "act" args $i.ID "hide" "Hide" "/operator#reports"}}{{template "act" args $i.ID "remove" "Remove for good" "/operator#reports"}}</div></li>{{end}}</ul>{{else}}<p>None.</p>{{end}}</section>

@@ -172,6 +172,21 @@ Add `data-later="event"` to a form, naming what it sends, and a script sends it 
 
 To mark an entry as read when someone opens a page that shows it, put `data-news="x:<plugin id>:<entry id>"` on an element there.
 
+## Other languages
+
+Write your plugin in English. To translate it, add a file such as `lang/es.json` to its folder:
+
+```json
+{"name": "Español", "texts": {"Add a tool": "Añadir una herramienta", "Lent to {1}": "Prestado a {1}"}}
+```
+
+The outpost finds the texts in your code and replaces them for visitors who use that language. Bits of HTML are fine: only the text between the tags is looked up. The rules are in [Translating](TRANSLATING.md#rules).
+
+- `outpost.t(text)` translates a text that is not written where it is shown.
+- `outpost.lang()` is the code of the visitor's language, such as `en` or `es`.
+- Texts in lists outside of your functions, such as `var KINDS = ["Tools", "Books"]`, are left alone everywhere, because you may store them. Translate them where you show them: `"<h2>" + outpost.t(kind) + "</h2>"`.
+- Never store or compare a text that is written inside a function. It can be in any language. Use a short name such as `lent` for that.
+
 ## Sharing with other outposts
 
 What a plugin shares goes along in every [parcel](CARRYING.md), signed by this outpost. Leave out anything private, such as owners and code hashes. `outpost.owner.open` does that. Treat what `others()` returns like something a stranger typed, even from a trusted outpost: check its type and escape it.

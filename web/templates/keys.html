@@ -5,7 +5,7 @@
 <h2>Keys on this outpost</h2>
 {{if $d.Keys}}<ul class="list">{{range $d.Keys}}<li class="item"><strong>{{.Author}}</strong> {{if .Endorsed}}<span class="tag signed">Verified</span>{{else}}<span class="tag">Not confirmed</span>{{end}}<p class="fp">{{.Fingerprint}}</p><p><a href="/signed/{{.ID}}">Public key</a></p></li>{{end}}</ul>{{else}}<p>None yet.</p>{{end}}
 <h2>Add your public key</h2>
-{{if $d.Error}}<p class="error" role="alert">Not added: {{$d.Error}}.</p>{{end}}
+{{if $d.Error}}<p class="error" role="alert">Not added: {{t $d.Error}}.</p>{{end}}
 <form method="post" action="/keys" class="form"><label>Public key<textarea name="key" rows="8" required spellcheck="false" placeholder="-----BEGIN PGP PUBLIC KEY BLOCK-----">{{$d.Key}}</textarea></label>
 <p class="hint">Any email address in the key becomes visible to everyone on this network.</p><button>Add key</button></form>
 <h2>How to sign with GnuPG</h2>

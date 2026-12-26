@@ -57,7 +57,7 @@ func (s *Server) home(w http.ResponseWriter, r *http.Request) {
 		"Contacts":  contacts[:min(len(contacts), 4)],
 		"Bulletins": official[:min(len(official), 4)],
 		"Pinned":    pinned, "Recent": recent, "Shelves": s.shelves(),
-		"Archives": s.lib.Archives(), "Community": loose, "Collections": cols, "Soon": s.soon(6, h),
+		"Archives": s.lib.Archives(), "Community": loose, "Collections": cols, "Soon": s.soon(6, h, tongueOf(r)),
 	})
 }
 
@@ -482,11 +482,11 @@ func (s *Server) search(w http.ResponseWriter, r *http.Request) {
 	h := s.hides(r)
 	var extra []plugins.Result
 	if q != "" {
-		extra = s.plug.Search(q, h)
+		extra = s.plug.Search(q, h, tongueOf(r).language())
 	}
 	title := "Search"
 	if q != "" {
-		title = "Search: " + q
+		title = say(r, "Search") + ": " + q
 	}
 	d := map[string]any{"Q": q, "Hits": s.find(q, 20, h), "Plugins": extra, "Here": r.URL.RequestURI()}
 	if left := s.unindexed(); len(left) > 0 {
@@ -542,7 +542,7 @@ func (s *Server) pluginPage(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	req := plugins.Request{Method: r.Method, Path: "/" + strings.Trim(file, "/"), Query: map[string]string{}, Form: map[string]string{}, Operator: s.isOperator(r), Hide: s.hides(r), Code: s.guestCode(r)}
+	req := plugins.Request{Method: r.Method, Path: "/" + strings.Trim(file, "/"), Query: map[string]string{}, Form: map[string]string{}, Operator: s.isOperator(r), Hide: s.hides(r), Code: s.guestCode(r), Lang: tongueOf(r).language()}
 	if u := s.user(r); u != nil && p.Can("accounts") {
 		req.User = pluginUser(u)
 	}

@@ -1,6 +1,8 @@
 /* The page with what this device keeps until an outpost is in range. */
 (function () {
   "use strict";
+  // Dates as the device likes them, or in the language of the page.
+  var LOC = document.documentElement.lang === "en" ? undefined : document.documentElement.lang;
   var doc = document;
   function $(s) { return doc.querySelector(s); }
   var box = $("[data-write]");
@@ -10,7 +12,7 @@
   function say(t) { $("[data-write-status]").textContent = t; }
   function many(n, a, b) { return n + " " + (n === 1 ? a : b); }
   function name(n) { return n.title || (n.body || "").replace(/[*#`]/g, "").slice(0, 60) || "Without text"; }
-  function day(t) { return new Date(t * 1000).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }); }
+  function day(t) { return new Date(t * 1000).toLocaleString(LOC, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }); }
   function where(n) { var id = Carry.noteId(n.ref); return n.replaces ? "" : n.kind === "page" || n.kind === "collection" ? "/community/" + id : n.kind === "post" ? "/board/" + id : n.kind === "place" ? "/maps/place/" + id : n.kind === "reply" && n.parent ? "/board/" + n.parent : ""; }
   function button(to, text, f) { var b = el("button", text, "quiet"); b.type = "button"; b.onclick = f; to.appendChild(b); to.appendChild(doc.createTextNode(" ")); return b; }
   function shelve() { return window.outpost.shelve ? window.outpost.shelve(true).catch(function () {}) : Promise.resolve(); }

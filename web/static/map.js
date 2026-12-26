@@ -2,6 +2,8 @@
    Tiles come from the outpost, or from a map saved on this device. */
 (function () {
   "use strict";
+  // Dates as the device likes them, or in the language of the page.
+  var LOC = document.documentElement.lang === "en" ? undefined : document.documentElement.lang;
   var doc = document, box = doc.querySelector("[data-map]");
   if (!box || !window.fetch || !window.Path2D || !window.Promise) return;
   function $(s) { return doc.querySelector(s); }
@@ -130,7 +132,7 @@
         if ((!label && !sign) || !lines.length) return;
         if (type === 1 && (name === "places" || name === "pois" || name === "water" || name === "earth")) {
           var high = sign && sign[0] === "peak" && Number(tags.elevation);
-          out.names.push({ t: String(label || "") + (high ? (label ? ", " : "") + Math.round(high / .3048).toLocaleString() + " ft" : ""), sign: sign && sign[0], x: lines[0][0] * k, y: lines[0][1] * k, layer: name, min: Number(tags.min_zoom) || 0, rank: name === "places" ? 100 + (Number(tags.population_rank) || 0) : name === "pois" ? (sign ? sign[1] : 1) : 30, big: tags.kind === "locality" });
+          out.names.push({ t: String(label || "") + (high ? (label ? ", " : "") + Math.round(high / .3048).toLocaleString(LOC) + " ft" : ""), sign: sign && sign[0], x: lines[0][0] * k, y: lines[0][1] * k, layer: name, min: Number(tags.min_zoom) || 0, rank: name === "places" ? 100 + (Number(tags.population_rank) || 0) : name === "pois" ? (sign ? sign[1] : 1) : 30, big: tags.kind === "locality" });
         } else if (type === 2 && name === "roads" && trail !== "town" && (trail || tags.kind !== "path")) {
           var l = lines.reduce(function (a, b) { return b.length > a.length ? b : a; }), m = Math.floor(l.length / 4) * 2;
           if (l.length < 4) return;

@@ -30,6 +30,7 @@ import (
 	"openoutpost/internal/backup"
 	"openoutpost/internal/certs"
 	"openoutpost/internal/content"
+	"openoutpost/internal/lang"
 	"openoutpost/internal/library"
 	"openoutpost/internal/plugins"
 	"openoutpost/internal/store"
@@ -75,6 +76,9 @@ type Server struct {
 	pages     map[string]*template.Template
 	assets    map[string]asset
 	assetHash string
+	english   *tongue
+	tongues   map[string]*tongue
+	langs     []*lang.Language
 	limit     limiter
 	taking    intake
 	saving    sync.Mutex   // one backup at a time
@@ -165,7 +169,13 @@ func New(opt Options) (*Server, error) {
 		dirs = append(dirs, os.DirFS(d))
 	}
 	s.plug = plugins.New(home, append(dirs, bundled.FS), filepath.Join(opt.DataDir, "plugin-data"), s)
-	s.plug.Static = func(name string) string { return "/static/" + name + "?v=" + s.assetHash }
+	s.plug.Static = func(name string, l *lang.Language) string {
+		v := s.assetHash
+		if l != nil && s.tongues[l.Code] != nil {
+			v = s.tongues[l.Code].v
+		}
+		return "/static/" + name + "?v=" + v
+	}
 	s.plug.Load(s.config().Plugins)
 	s.idx = newIndexes(filepath.Join(opt.DataDir, "index"))
 	s.down = content.NewManager(content.Kiwix(), s.lib, opt.LibraryDir, filepath.Join(opt.DataDir, "downloads.json"))
@@ -300,22 +310,10 @@ func (s *Server) loadAssets() error {
 		s.assets[name] = a
 	}
 
-	s.pages = map[string]*template.Template{}
-	files, err := fs.Glob(web.FS, "templates/*.html")
-	if err != nil {
+	if s.pages, err = parsePages(nil); err != nil {
 		return err
 	}
-	for _, f := range files {
-		name := strings.TrimSuffix(path.Base(f), ".html")
-		if name == "layout" {
-			continue
-		}
-		t, err := template.New("layout.html").Funcs(funcs).ParseFS(web.FS, "templates/layout.html", f)
-		if err != nil {
-			return err
-		}
-		s.pages[name] = t
-	}
+	s.loadLanguages()
 	return nil
 }
 
@@ -348,6 +346,7 @@ var funcs = template.FuncMap{
 		}
 		return n + " " + many
 	},
+	"t":    func(v any) string { return fmt.Sprint(v) }, // in another language: translate
 	"args": func(v ...any) []any { return v },
 	"join": func(l []string) string { return strings.Join(l, ", ") },
 }
@@ -395,6 +394,9 @@ type view struct {
 	Kept                 []string      // pages of plugins to have out of range
 	HasMap, HasApps      bool
 	V                    string
+	Lang                 string // the code of the language of this page
+	Langs                []spoken
+	LangNote             string // such as that nobody has checked the translation
 	Pulse                string
 	Rendered             int64
 	Brand                Branding
@@ -404,14 +406,17 @@ type view struct {
 }
 
 func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, page, title, section string, data any) {
-	c := s.config()
+	c, l := s.config(), tongueOf(r)
+	if l == nil {
+		l = s.speak(r)
+	}
 	s.keepCookies(w, r)
 	pulse := r.Header.Get(livePulse)
 	v := view{
 		Outpost: s.sid(), Code: s.ownCode(), Hide: strings.Join(s.hides(r).list(), "."), Unnamed: s.unnamed(),
 		Brand: c.Branding, BrandV: c.Branding.version(),
-		Site: c.Name, Title: title, Section: section, Here: r.URL.RequestURI(),
-		Eink: wantsEink(r), Theme: theme(r), Operator: s.isOperator(r), User: s.user(r), Fresh: s.takeFresh(w, r), Saved: r.URL.Query().Get("saved") != "", AccountsOnly: c.AccountsOnly, Nav: s.plug.Nav(), Ways: s.plug.Ways(), Kept: s.plug.Kept(), HasMap: s.hasMap(), HasApps: s.hasKind("app"), V: s.assetHash,
+		Site: c.Name, Title: l.text(title), Lang: l.code(), Langs: s.choices(l), LangNote: l.note(), Section: section, Here: r.URL.RequestURI(),
+		Eink: wantsEink(r), Theme: theme(r), Operator: s.isOperator(r), User: s.user(r), Fresh: s.takeFresh(w, r), Saved: r.URL.Query().Get("saved") != "", AccountsOnly: c.AccountsOnly, Nav: s.plug.Nav(l.language()), Ways: s.plug.Ways(), Kept: s.plug.Kept(), HasMap: s.hasMap(), HasApps: s.hasKind("app"), V: l.v,
 		Rendered: time.Now().Unix(), Data: data, Demo: s.DemoEvery(), Pulse: pulse,
 	}
 	v.Face = faceURL(v.User)
@@ -427,7 +432,7 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, page
 		v.Here = "/"
 	}
 	var buf bytes.Buffer
-	if err := s.pages[page].Execute(&buf, v); err != nil {
+	if err := l.pages[page].Execute(&buf, v); err != nil {
 		log.Printf("template %s: %v", page, err)
 		http.Error(w, "This page could not be shown.", http.StatusInternalServerError)
 		return
@@ -436,6 +441,8 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, page
 	h.Set("Content-Type", "text/html; charset=utf-8")
 	h.Set("Content-Security-Policy", pageCSP)
 	h.Set("Cache-Control", "no-cache")
+	h.Set("Content-Language", l.code())
+	h.Add("Vary", "Accept-Language")
 	if section == "account" || section == "people" || v.Fresh != "" {
 		h.Set("Cache-Control", "no-store")
 	}
@@ -463,7 +470,7 @@ func send(w http.ResponseWriter, r *http.Request, status int, b []byte) {
 }
 
 func (s *Server) message(w http.ResponseWriter, r *http.Request, status int, title, text string) {
-	s.render(w, r, status, "message", title, "", text)
+	s.render(w, r, status, "message", title, "", say(r, text))
 }
 
 func (s *Server) notFound(w http.ResponseWriter, r *http.Request) {
@@ -497,6 +504,8 @@ func (s *Server) setView(w http.ResponseWriter, r *http.Request) {
 		http.SetCookie(w, &http.Cookie{Name: name, Value: v, Path: "/", MaxAge: 5 * 365 * 24 * 3600, SameSite: http.SameSiteLaxMode})
 	}
 	switch v := r.FormValue("theme"); {
+	case r.FormValue("lang") == "en" || s.tongues[r.FormValue("lang")] != nil:
+		keep("lang", r.FormValue("lang"))
 	case v == "light" || v == "dark":
 		keep("theme", v)
 	case r.FormValue("view") == "eink":
@@ -529,7 +538,11 @@ func (s *Server) static(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) asset(w http.ResponseWriter, r *http.Request, name, cache string) {
-	a, ok := s.assets[name]
+	v := r.URL.Query().Get("v")
+	if name == "sw.js" {
+		v = s.speak(r).v
+	}
+	a, ok := s.assetFor(name, v)
 	if !ok {
 		http.NotFound(w, r)
 		return
@@ -538,6 +551,9 @@ func (s *Server) asset(w http.ResponseWriter, r *http.Request, name, cache strin
 	h.Set("Content-Type", a.ctype)
 	h.Set("Cache-Control", cache)
 	h.Set("Vary", "Accept-Encoding")
+	if name == "sw.js" {
+		h.Set("Vary", "Accept-Encoding, Accept-Language, Cookie")
+	}
 	if name == "round.html" {
 		h.Set("Content-Security-Policy", roundCSP)
 	}
@@ -698,6 +714,7 @@ func (s *Server) Handler() http.Handler {
 	})
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		r = s.behindProxy(r)
+		r = s.withTongue(r)
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Referrer-Policy", "same-origin")
 		if !s.rightOutpost(w, r) {

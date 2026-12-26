@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"{{if .Eink}} class="eink"{{end}}{{if .Theme}} data-theme="{{.Theme}}"{{end}}>
+<html lang="{{.Lang}}"{{if .Eink}} class="eink"{{end}}{{if .Theme}} data-theme="{{.Theme}}"{{end}}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -48,6 +48,7 @@
 <footer><div class="wrap">
 <form method="post" action="/view"><input type="hidden" name="back" value="{{.Here}}">
 {{if .Eink}}<button name="view" value="standard">Switch to the standard view</button>{{else}}<button name="view" value="eink">Switch to the e-ink view</button>{{end}}</form>
+{{if .Langs}}<form method="post" action="/view" class="langs" aria-label="Language"><input type="hidden" name="back" value="{{.Here}}">{{range .Langs}} <button name="lang" value="{{.Code}}" lang="{{.Code}}"{{if .On}} aria-current="true"{{end}}>{{.Name}}</button>{{end}}{{with .LangNote}}<p class="hint">{{.}} <a href="/docs/TRANSLATING">Help translate</a></p>{{end}}</form>{{end}}
 {{if and .Eink .CanOperate}}{{template "viewas" .}}{{end}}
 <nav aria-label="More pages"><a href="/bulletins">Bulletins</a> <a href="/carry">Carry updates</a> <a href="/outposts">Outposts</a> {{if .Brand.HasContacts}}<a href="/contacts">Official contacts</a> {{end}}<a href="/keys">Signing keys</a> <a href="/kit">Dev kit and guides</a>{{if not .Demo}} <a href="/operator">Operator</a>{{end}}</nav>
 </div></footer>
@@ -76,10 +77,10 @@
 {{define "handle"}}{{with .Prov.Handle}} <span class="handle">{{.}}</span>{{end}}{{end}}
 
 {{define "byline"}}<div class="byline">{{if .Face}}<img class="face" src="{{.Face}}" alt="" width="44" height="44" loading="lazy">{{end}}<div><p class="by"><strong>{{if .Person}}<a href="/people/{{.Person}}">{{.Author}}</a>{{else}}{{.Author}}{{end}}</strong>{{if .Prov.Pronouns}} ({{.Prov.Pronouns}}){{end}}</p>
-<p class="meta">{{if .Prov.Handle}}<span class="handle">{{.Prov.Handle}}</span> {{else if and .Person (ne .Person .Author)}}<span class="handle">@{{.Person}}</span> {{end}}<span class="when">{{if ne .Kind "reply"}}<span class="cat">{{.Label}}</span>, {{end}}{{date .Time}}{{if .Written}} (written {{date .Written}}){{end}}{{if .Edited}}, <a href="/history/{{.ID}}" title="Changed {{date .Edited}}">edited</a>{{end}}</span><span class="marks">{{template "tag" .Prov}}{{if .Hidden}} <span class="tag bad">Hidden</span>{{end}}</span></p></div></div>{{end}}
+<p class="meta">{{if .Prov.Handle}}<span class="handle">{{.Prov.Handle}}</span> {{else if and .Person (ne .Person .Author)}}<span class="handle">@{{.Person}}</span> {{end}}<span class="when">{{if ne .Kind "reply"}}<span class="cat">{{t .Label}}</span>, {{end}}{{date .Time}}{{if .Written}} (written {{date .Written}}){{end}}{{if .Edited}}, <a href="/history/{{.ID}}" title="Changed {{date .Edited}}">edited</a>{{end}}</span><span class="marks">{{template "tag" .Prov}}{{if .Hidden}} <span class="tag bad">Hidden</span>{{end}}</span></p></div></div>{{end}}
 
 {{define "row"}}<li class="item{{if .Hidden}} hidden-item{{end}}"><a href="{{.URL}}"><strong>{{.Title}}</strong></a>
-<p class="meta"><span class="cat">{{.Label}}</span> {{.Author}}{{template "handle" .}}, {{date .Time}}{{if .Replies}}, {{count .Replies "reply" "replies"}}{{end}}{{if .Images}}, {{count .ImageCount "picture" "pictures"}}{{end}} {{template "tag" .Prov}}{{if .Hidden}} <span class="tag bad">Hidden</span>{{end}}</p></li>{{end}}
+<p class="meta"><span class="cat">{{t .Label}}</span> {{.Author}}{{template "handle" .}}, {{date .Time}}{{if .Replies}}, {{count .Replies "reply" "replies"}}{{end}}{{if .Images}}, {{count .ImageCount "picture" "pictures"}}{{end}} {{template "tag" .Prov}}{{if .Hidden}} <span class="tag bad">Hidden</span>{{end}}</p></li>{{end}}
 
 {{define "asker"}}{{if .Face}}<img class="face" src="{{.Face}}" alt="" width="36" height="36">{{else}}<span class="face none" aria-hidden="true"></span>{{end}}{{end}}
 
@@ -88,7 +89,7 @@
 {{with $p.Excerpt}}<p class="excerpt">{{.}}</p>{{end}}{{if $p.Images}}<p class="meta">{{count $p.ImageCount "picture" "pictures"}}</p>{{end}}{{template "acts" .}}</li>{{end}}
 
 {{/* Reply and reactions. The parts are the post and the page to go back to. */}}
-{{define "acts"}}{{$p := index . 0}}{{if $p.Acts}}<div class="acts" data-acts>{{if eq $p.Kind "post"}}<a class="act" href="/board/{{$p.ID}}#reply"><span class="emo" aria-hidden="true">↩&#xfe0e;</span> <span>Reply</span>{{if $p.Replies}} <b>{{$p.Replies}}</b><span class="sr"> {{if eq $p.Replies 1}}reply{{else}}replies{{end}} so far</span>{{end}}</a>{{end}}
+{{define "acts"}}{{$p := index . 0}}{{if $p.Acts}}<div class="acts" data-acts>{{if eq $p.Kind "post"}}<a class="act" href="/board/{{$p.ID}}#reply"><span class="emo" aria-hidden="true">↩&#xfe0e;</span> <span>Reply</span>{{if $p.Replies}} <b>{{$p.Replies}}</b><span class="sr"> {{if eq $p.Replies 1}}reply so far{{else}}replies so far{{end}}</span>{{end}}</a>{{end}}
 <form method="post" action="/react"><input type="hidden" name="target" value="{{$p.ID}}"><input type="hidden" name="back" value="{{index . 1}}">{{range $i, $a := $p.Acts}}{{if or (eq $i 0) .Count}}{{template "react" .}}{{end}}{{end}}
 <details class="pick"><summary title="React"><span class="emo" aria-hidden="true">☺&#xfe0e;</span><span class="word">React</span></summary><div class="menu">{{range $i, $a := $p.Acts}}{{if $i}}<button name="kind" value="{{.ID}}" aria-pressed="{{.On}}" title="{{.Word}}"><span class="emo" aria-hidden="true">{{.Icon}}</span><span class="word">{{.Word}}</span></button>{{end}}{{end}}</div></details></form></div>{{end}}{{end}}
 {{define "react"}}<button class="act {{.ID}}" name="kind" value="{{.ID}}" aria-pressed="{{.On}}" title="{{if .On}}Take back: {{end}}{{.Word}}"><span class="emo" aria-hidden="true">{{.Icon}}</span><span class="word">{{.Word}}</span>{{if .Count}} <b>{{.Count}}</b>{{end}}</button>{{end}}
@@ -99,7 +100,7 @@
 {{define "colrow"}}<li class="item"><a href="{{.URL}}"><strong>{{.Title}}</strong></a>{{with .Excerpt}}<p>{{.}}</p>{{end}}<p class="meta">{{count (len .Pages) "page" "pages"}}, started by {{.Author}}{{template "handle" .}} {{template "tag" .Prov}}</p></li>{{end}}
 
 {{define "docs"}}<ul class="list">{{range .}}<li class="item"><a href="/library/{{path .Path}}"><strong>{{.Title}}</strong></a>
-<p class="meta">{{if ne .Kind "page"}}<span class="cat">{{.Kind}}</span> {{size .Size}} {{end}}{{template "tag" .Prov}}</p></li>{{end}}</ul>{{end}}
+<p class="meta">{{if ne .Kind "page"}}<span class="cat">{{t .Kind}}</span> {{size .Size}} {{end}}{{template "tag" .Prov}}</p></li>{{end}}</ul>{{end}}
 
 {{define "archives"}}<ul class="list">{{range .}}<li class="item"><a href="/read/{{.Name}}/"><strong>{{.Title}}</strong></a>
 {{if .Summary}}<p>{{.Summary}}</p>{{end}}<p class="meta">{{count .Articles "title" "titles"}}, {{size .Size}} {{template "tag" .Prov}}</p></li>{{end}}</ul>{{end}}
@@ -136,7 +137,7 @@
 <label class="radio"><input type="checkbox" name="open" value="1"{{if .Open}} checked{{end}}> <span>Anyone may change it. Earlier versions are kept.</span></label>
 <button name="do" value="share">Save</button></form></details>{{end}}
 {{if and .SignedIn .ByCode}}<form method="post" action="/own"><input type="hidden" name="thing" value="{{.Thing}}"><button name="do" value="adopt">Move it to my account</button></form>{{end}}
-{{if and (eq .Kind "page") (not .Operator)}}<p><a href="/delete/{{.Thing}}">Delete this {{if .Collection}}collection{{else}}page{{end}}</a></p>{{end}}</div>{{end}}{{end}}
+{{if and (eq .Kind "page") (not .Operator)}}<p><a href="/delete/{{.Thing}}">{{if .Collection}}Delete this collection{{else}}Delete this page{{end}}</a></p>{{end}}</div>{{end}}{{end}}
 
 {{/* What the reader may do with a post, reply or place, behind three dots. */}}
 {{define "dots"}}{{$p := index . 0}}{{$a := index . 1}}{{$v := index . 2}}{{if or $a.Mine $v.Operator (not $v.Demo)}}<details class="dots"><summary title="More"><span aria-hidden="true">•••</span><span class="sr"> More</span></summary><div class="menu">
@@ -157,12 +158,12 @@
 
 {{define "receipt"}}<div class="receipt" role="status"><h2>Parcel received from {{.Outpost}}</h2>
 <p>{{if .Runner}}Your device put this parcel together. Each thing in it was checked by the signature of the outpost that wrote it.</p>{{else}}{{if eq .Trust "trusted"}}<span class="tag signed">Genuine</span> The signature matches an outpost the operator has confirmed.{{else}}<span class="tag community">Not confirmed</span> The parcel is intact and signed with the code below, but nobody here has confirmed whose code that is.{{end}}</p><p class="fp">{{.Code}}</p>{{end}}
-<ul>{{if .Added}}<li>{{.Added}} new</li>{{end}}{{if .Updated}}<li>{{.Updated}} updated</li>{{end}}{{if .Withdrawn}}<li>{{.Withdrawn}} taken back by their outpost</li>{{end}}{{if .Known}}<li>{{.Known}} already here</li>{{end}}{{if .Refused}}<li>{{.Refused}} refused</li>{{end}}{{if .New}}<li>{{.New}} posted for the people who wrote {{if eq .New 1}}it{{else}}them{{end}}</li>{{end}}{{if .Before}}<li>{{.Before}} that people wrote away from here {{if eq .Before 1}}was{{else}}were{{end}} here already</li>{{end}}{{range .Files}}<li>Added to the library: {{.}}</li>{{end}}{{if .Program}}<li>OpenOutpost {{.Program}}, ready for the operator to install</li>{{end}}{{range .Skipped}}<li>{{.}}</li>{{end}}{{if .Held}}<li><strong>{{.Waiting}} waiting</strong> for the operator to look at them</li>{{end}}</ul>{{if .Posted}}<h3>Written away from here</h3><ul>{{range .Posted}}<li>{{if .URL}}<a href="{{.URL}}">{{.Title}}</a>{{else}}{{.Title}}{{end}}{{with .Error}}: not posted, {{.}}{{end}}</li>{{end}}</ul>{{end}}</div>{{end}}
+<ul>{{if .Added}}<li>{{.Added}} new</li>{{end}}{{if .Updated}}<li>{{.Updated}} updated</li>{{end}}{{if .Withdrawn}}<li>{{.Withdrawn}} taken back by their outpost</li>{{end}}{{if .Known}}<li>{{.Known}} already here</li>{{end}}{{if .Refused}}<li>{{.Refused}} refused</li>{{end}}{{if .New}}<li>{{if eq .New 1}}1 posted for the person who wrote it{{else}}{{.New}} posted for the people who wrote them{{end}}</li>{{end}}{{if .Before}}<li>{{if eq .Before 1}}1 that someone wrote away from here was here already{{else}}{{.Before}} that people wrote away from here were here already{{end}}</li>{{end}}{{range .Files}}<li>Added to the library: {{.}}</li>{{end}}{{if .Program}}<li>OpenOutpost {{.Program}}, ready for the operator to install</li>{{end}}{{range .Skipped}}<li>{{.}}</li>{{end}}{{if .Held}}<li><strong>{{.Waiting}} waiting</strong> for the operator to look at them</li>{{end}}</ul>{{if .Posted}}<h3>Written away from here</h3><ul>{{range .Posted}}<li>{{if .URL}}<a href="{{.URL}}">{{.Title}}</a>{{else}}{{.Title}}{{end}}{{with .Error}}: not posted, {{t .}}{{end}}</li>{{end}}</ul>{{end}}</div>{{end}}
 
-{{define "placeform"}}{{$d := index . 0}}{{$v := index . 1}}{{with $d.Draft}}{{if .Error}}<p class="error" role="alert">Not saved: {{.Error}}.</p>{{end}}
+{{define "placeform"}}{{$d := index . 0}}{{$v := index . 1}}{{with $d.Draft}}{{if .Error}}<p class="error" role="alert">Not saved: {{t .Error}}.</p>{{end}}
 <form method="post" action="/maps/places" enctype="multipart/form-data" class="form" data-outbox="place" data-place-form><input type="hidden" name="replaces" value="{{.Replaces}}">
 <label>Name<input name="title" maxlength="140" required value="{{.Title}}"></label>
-<label>Kind<select name="category">{{$c := .Category}}{{range $d.Kinds}}<option value="{{.ID}}"{{if eq .ID $c}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>
+<label>Kind<select name="category">{{$c := .Category}}{{range $d.Kinds}}<option value="{{.ID}}"{{if eq .ID $c}} selected{{end}}>{{t .Name}}</option>{{end}}</select></label>
 <div class="pair"><label>Latitude<input name="lat" required inputmode="text" maxlength="40" value="{{.Lat}}" placeholder="38.57331"></label><label>Longitude<input name="lon" inputmode="text" maxlength="40" value="{{.Lon}}" placeholder="-109.54984"></label></div>
 <p class="hint" data-place-hint>You can paste both numbers into the first box.</p>
 <label>Details <span class="hint">optional, such as opening times or what to bring</span><textarea name="body" data-md rows="4">{{.Body}}</textarea></label>{{mdhelp}}

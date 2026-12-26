@@ -1,6 +1,6 @@
 /* Serves saved pages when the outpost is out of range. Pages are only stored
    when someone asks for them, so nothing private is kept by accident. */
-var SHELL = "shell-__VERSION__", V = "?v=__VERSION__";
+var SHELL = "shell-__VERSION__", V = "?v=__VERSION__", LANG = V.split("-").slice(1, -1).join("-") || "en";
 var FILES = ["/static/style.css" + V, "/static/live.js" + V, "/static/eink.css" + V, "/static/app.js" + V, "/static/news.js" + V, "/static/carry.js" + V, "/static/shelf.js" + V, "/static/carryread.js" + V, "/static/runner.js" + V, "/static/round.html" + V, "/static/leaf.js" + V, "/static/write.js" + V, "/static/map.js" + V, "/static/mapprint.js" + V, "/static/icon.svg", "/static/icon-192.png"];
 
 // Several outposts can have this address. What is saved from each is kept
@@ -49,7 +49,7 @@ self.addEventListener("message", function () { known = null; });
 
 self.addEventListener("install", function (e) {
   e.waitUntil(caches.open(SHELL).then(function (c) {
-    return Promise.all([c.addAll(FILES), fetch("/offline", { credentials: "omit" }).then(function (r) {
+    return Promise.all([c.addAll(FILES), fetch("/offline", { credentials: "omit", headers: { "X-Lang": LANG } }).then(function (r) {
       // The page may use the outpost's own colours and seal.
       return r.clone().text().then(function (t) {
         var extra = t.match(/\/static\/brand\.css\?v=\w+|\/branding\/[\w.-]+/g) || [];
@@ -130,7 +130,7 @@ function lookForNews() {
     var c = x[1];
     return read(c).then(function (s) {
       if (!s.state.read) return;
-      var fresh = x[0].items.filter(function (n) { return !n.mine && s.state.read[n.key] !== n.version && s.told[n.key] !== n.version; }), h = {};
+      var fresh = x[0].items.filter(function (n) { return !n.mine && s.state.read[n.key] !== n.version && s.told[n.key] !== n.version; }), h = { "X-Lang": LANG };
       if (s.state.hide) h["X-Hide"] = s.state.hide;
       if (!fresh.length) return;
       fresh.forEach(function (n) { s.told[n.key] = n.version; });
@@ -156,7 +156,7 @@ function remind(c) {
     if (!due.length) return;
     return Promise.all(due.map(function (r) {
       s.told[r.url + r.at] = 1;
-      return self.registration.showNotification(r.title, { body: new Date(r.at).toLocaleString() + (r.place ? ", " + r.place : ""), tag: r.url, icon: "/static/icon-192.png", data: { url: r.url } });
+      return self.registration.showNotification(r.title, { body: new Date(r.at).toLocaleString(LANG === "en" ? undefined : LANG) + (r.place ? ", " + r.place : ""), tag: r.url, icon: "/static/icon-192.png", data: { url: r.url } });
     })).then(function () { return c.put("/local/told", new Response(JSON.stringify(s.told))); });
   });
 }

@@ -6,7 +6,7 @@
 {{if $d.Code}}{{template "receipt" $d}}
 {{else if $d.User}}<h1>{{$d.User.Shown}}</h1>
 {{if .Saved}}<p class="notice" role="status">Saved.</p>{{end}}
-{{if $d.Error}}<p class="error" role="alert">{{$d.Error}}</p>{{end}}
+{{if $d.Error}}<p class="error" role="alert">{{t $d.Error}}</p>{{end}}
 <p>Your username is <strong>{{$d.User.Username}}</strong>. You are signed in on {{count $d.Devices "device" "devices"}}. You sign in with it only at {{.Site}}. At other outposts, what you wrote is shown as from <strong>{{$d.User.Username}}@{{$d.Home}}</strong>.</p>
 <form method="post" action="/account/sign-out" class="row"><button>Sign out</button></form>
 <section id="profile"><h2>About me</h2><p>All of this is optional. <a href="/people/{{$d.User.Username}}">See what others see</a></p>
@@ -46,12 +46,12 @@
 <details><summary>Sign out other devices</summary><form method="post" action="/account" class="form"><p>Use this if you lost a phone or forgot to sign out somewhere.</p><button name="do" value="devices">Sign them out</button></form></details>
 <p data-passkey-status role="status"></p></section>
 {{else if $d.Recover}}<h1>Get back into your account</h1>
-{{if $d.Error}}<p class="error" role="alert">{{$d.Error}}</p>{{end}}{{template "plain" $d}}
+{{if $d.Error}}<p class="error" role="alert">{{t $d.Error}}</p>{{end}}{{template "plain" $d}}
 <form method="post" action="/account/recover" class="form"><label>Username<input name="username" required maxlength="60" value="{{$d.Name}}" autocapitalize="none" spellcheck="false" autocomplete="username"></label><label>Recovery code<input name="recovery" required maxlength="40" autocomplete="off"></label><label>New password <span class="hint">{{if $d.Keys}}optional. Leave it empty to add a passkey next. {{end}}At least 8 characters.</span><input type="password" name="password"{{if not $d.Keys}} required{{end}} minlength="8" autocomplete="new-password"></label><p class="hint">Your old password stops working, and every device is signed out.</p><button>Let me in</button></form>
 <p>No recovery code either? The operator can give you a new one.</p>
 {{else}}<div data-receipt hidden>{{template "receipt" $d}}</div><div data-entry><h1>Sign in to {{.Site}}</h1>
 <p>{{with .Brand.Tagline}}{{.}}. {{end}}Each outpost has its own accounts. This one's code starts with <strong>{{slice .Code 0 5}}</strong>.</p>
-{{if $d.Error}}<p class="error" role="alert">{{$d.Error}}</p>{{end}}{{template "plain" $d}}
+{{if $d.Error}}<p class="error" role="alert">{{t $d.Error}}</p>{{end}}{{template "plain" $d}}
 <form method="post" action="/account/sign-in" class="form"{{if $d.Keys}} data-choice="sign-in"{{if $d.Name}} data-password-first{{end}}{{end}} data-back="{{$d.Back}}"><input type="hidden" name="back" value="{{$d.Back}}">
 <div class="key-first" data-with-key hidden><button type="button" class="main">Sign in with a passkey</button></div>
 <div data-with-password><label>Username<input name="username" required maxlength="60" value="{{if not $d.New}}{{$d.Name}}{{end}}" autocapitalize="none" spellcheck="false" autocomplete="username"></label><label>Password<input type="password" name="password" required autocomplete="current-password"></label><button>Sign in</button></div>

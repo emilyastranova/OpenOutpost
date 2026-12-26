@@ -6,7 +6,7 @@
 {{if $p.Signed}}<p class="meta">Signed {{date $p.SignedAt}}. <a href="/signed/{{$p.ID}}">Signed original</a></p>{{end}}
 {{template "acts" args $p $v.Here}}{{template "source" $p.Prov}}</div></div>
 <details class="compose" id="reply"{{if $d.Draft.Error}} open{{end}}><summary>{{template "asker" $v}}<span class="ask">Write a reply</span><span class="go" aria-hidden="true">Reply</span></summary>
-{{if $d.Draft.Error}}<p class="error" role="alert">Not posted: {{$d.Draft.Error}}.</p>{{end}}
+{{if $d.Draft.Error}}<p class="error" role="alert">Not posted: {{t $d.Draft.Error}}.</p>{{end}}
 <form method="post" action="/board/{{$p.ID}}" enctype="multipart/form-data" class="form" data-outbox="reply" data-parent="{{$p.ID}}">
 <label>Your reply<textarea name="body" data-md rows="4">{{$d.Draft.Body}}</textarea></label>{{mdhelp}}
 {{template "pictures" $d.Draft.Images}}

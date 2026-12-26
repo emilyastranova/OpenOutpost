@@ -7,6 +7,8 @@
    file is for the choices on the Carry updates page. */
 (function () {
   "use strict";
+  // Dates as the device likes them, or in the language of the page.
+  var LOC = document.documentElement.lang === "en" ? undefined : document.documentElement.lang;
   var doc = document, GAP = 60000, REST = 15 * 60000;
   function load(k, d) { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } }
   function keep(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
@@ -92,7 +94,7 @@
   if (!box || !app || !app.round || !window.indexedDB || !window.TextDecoder || !Blob.prototype.arrayBuffer) return;
   var form = box.querySelector("form"), met = box.querySelector("[data-runner-met]"), places = box.querySelector("[data-runner-places]"), more = box.querySelector("[data-runner-more]"), go = box.querySelector("[data-runner-now]"), said = box.querySelector("[data-runner-said]"), add = box.querySelector("[data-runner-add]");
   function el(tag, text, cls) { var x = doc.createElement(tag); if (text) x.textContent = text; if (cls) x.className = cls; return x; }
-  function ago(t) { var m = Math.round((Date.now() - t) / 60000); return m < 1 ? "just now" : m < 60 ? many(m, "minute", "minutes") + " ago" : new Date(t).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }); }
+  function ago(t) { var m = Math.round((Date.now() - t) / 60000); return m < 1 ? "just now" : m < 60 ? many(m, "minute", "minutes") + " ago" : new Date(t).toLocaleString(LOC, { dateStyle: "medium", timeStyle: "short" }); }
   function draw() {
     var c = choices(), seen = load("runner-seen", {}), codes = Object.keys(seen).sort(function (a, b) { return seen[b].at - seen[a].at; });
     form.on.checked = !!c.on; form.pictures.checked = c.pictures !== false; more.hidden = go.hidden = !c.on;

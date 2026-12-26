@@ -1,5 +1,5 @@
 {{define "content"}}{{$d := .Data}}<div class="wrap read"><h1>Name and contacts</h1>{{template "tabs" "branding"}}
-{{if $d.Error}}<p class="error" role="alert">{{$d.Error}}</p>{{end}}{{if $d.Saved}}<p class="notice" role="status">Saved.</p>{{end}}
+{{if $d.Error}}<p class="error" role="alert">{{t $d.Error}}</p>{{end}}{{if $d.Saved}}<p class="notice" role="status">Saved.</p>{{end}}
 <form method="post" action="/operator/branding" enctype="multipart/form-data" class="form">
 <label>Name of this outpost <span class="hint">such as the place or the group it serves, like “Longmont Library”. People from here appear as name@{{if $d.New}}your-outpost{{else}}{{$d.Handle}}{{end}} elsewhere.</span><input name="name" maxlength="80" required value="{{$d.Name}}"></label>
 <label>What it is for <span class="hint">one line, such as “Emergency information for residents”. It is shown under the name, and at other outposts.</span><input name="tagline" maxlength="140" value="{{$d.B.Tagline}}"></label>

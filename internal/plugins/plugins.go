@@ -28,6 +28,7 @@ import (
 	"time"
 
 	"openoutpost/internal/clean"
+	"openoutpost/internal/lang"
 	"openoutpost/internal/library"
 	"openoutpost/internal/store"
 
@@ -105,6 +106,35 @@ type Plugin struct {
 	run *instance
 }
 
+// in adds the texts of the plugin itself, from lang/es.json and so on.
+func (p *Plugin) in(l *lang.Language) *lang.Language {
+	if l == nil || p.run == nil {
+		return l
+	}
+	if x, ok := p.run.langs.Load(l.Code); ok && x.([2]*lang.Language)[0] == l {
+		return x.([2]*lang.Language)[1]
+	}
+	out := l
+	if b, err := fs.ReadFile(p.FS, "lang/"+l.Code+".json"); err == nil {
+		if own, err := lang.Read(l.Code+".json", b); err != nil {
+			log.Printf("plugin %s: %v", p.ID, err)
+		} else {
+			out = l.With(own)
+		}
+	}
+	p.run.langs.Store(l.Code, [2]*lang.Language{l, out})
+	return out
+}
+
+// ownerCode is the script that comes with "accounts", ready to translate.
+var ownerCode = sync.OnceValue(func() string {
+	s, err := lang.Plugin("owner.js", ownerJS)
+	if err != nil {
+		panic(err)
+	}
+	return strings.ReplaceAll(s, "outpost.t(", "o.t(") // its name for it in there
+})
+
 func (p Plugin) Can(perm string) bool {
 	for _, x := range p.Permissions {
 		if x == perm {
@@ -128,7 +158,7 @@ type Manager struct {
 	dataDir string
 	host    Host
 
-	Static func(name string) string // address of one of the outpost's own scripts or styles
+	Static func(name string, l *lang.Language) string // address of one of the outpost's own scripts or styles
 
 	mu     sync.RWMutex
 	list   []*Plugin
@@ -217,7 +247,7 @@ func (m *Manager) OfflinePages(hide map[string]bool) []OfflinePage {
 			if pg.Offline {
 				o := OfflinePage{Title: pg.Title, URL: "/x/" + p.ID + pg.Path, Plugin: p, Path: pg.Path}
 				if pg.also != nil {
-					for _, x := range p.objects(pg.also, "pages", hide) {
+					for _, x := range p.objects(pg.also, "pages", hide, nil) {
 						o.Also = append(o.Also, SavedPage{p.link(x["path"]), str(x["version"]), number(x["time"]) / 1000})
 					}
 				}
@@ -266,7 +296,7 @@ func (m *Manager) Kept() (out []string) {
 // NavLink is a plugin page shown in the site menu.
 type NavLink struct{ Title, URL string }
 
-func (m *Manager) Nav() []NavLink {
+func (m *Manager) Nav(l *lang.Language) []NavLink {
 	var out []NavLink
 	for _, p := range m.List() {
 		if p.run == nil {
@@ -274,7 +304,7 @@ func (m *Manager) Nav() []NavLink {
 		}
 		for _, pg := range p.run.pages {
 			if pg.Nav {
-				out = append(out, NavLink{pg.Title, "/x/" + p.ID + pg.Path})
+				out = append(out, NavLink{p.in(l).Text(pg.Title), "/x/" + p.ID + pg.Path})
 			}
 		}
 	}
@@ -291,13 +321,13 @@ type Result struct {
 // Search collects results from plugins that provide them.
 // Search leaves out what came from the outposts in hide, given by code. So do
 // News, Upcoming and Handle.
-func (m *Manager) Search(q string, hide map[string]bool) []Result {
+func (m *Manager) Search(q string, hide map[string]bool, l *lang.Language) []Result {
 	var out []Result
 	for _, p := range m.List() {
 		if p.run == nil || p.run.search == nil {
 			continue
 		}
-		v, err := p.run.callFor(p.run.search, q, hide)
+		v, err := p.run.callFor(p.run.search, q, hide, p.in(l))
 		if err != nil {
 			log.Printf("plugin %s: search: %v", p.ID, err)
 			continue
@@ -323,8 +353,8 @@ func (p *Plugin) results(v any, most int) (out []Result) {
 // link points into the plugin's own pages, whatever it was given.
 func (p *Plugin) link(path any) string { return "/x/" + p.ID + "/" + strings.TrimLeft(str(path), "/") }
 
-func (p *Plugin) objects(fn goja.Callable, what string, hide map[string]bool) (out []map[string]any) {
-	v, err := p.run.callFor(fn, nil, hide)
+func (p *Plugin) objects(fn goja.Callable, what string, hide map[string]bool, l *lang.Language) (out []map[string]any) {
+	v, err := p.run.callFor(fn, nil, hide, l)
 	if err != nil {
 		log.Printf("plugin %s: %s: %v", p.ID, what, err)
 	}
@@ -356,13 +386,13 @@ type News struct {
 	By                                string // the account that added it, if any
 }
 
-func (m *Manager) News(hide map[string]bool) []News {
+func (m *Manager) News(hide map[string]bool, l *lang.Language) []News {
 	var out []News
 	for _, p := range m.List() {
 		if p.run == nil || p.run.news == nil {
 			continue
 		}
-		for _, o := range p.objects(p.run.news, "news", hide) {
+		for _, o := range p.objects(p.run.news, "news", hide, p.in(l)) {
 			n := News{Key: "x:" + p.ID + ":" + str(o["id"]), Kind: str(o["kind"]), Title: str(o["title"]), URL: p.link(o["path"]), Text: str(o["text"]), HTML: str(o["html"]), Changed: number(o["changed"]) / 1000, From: str(o["from"]), By: str(o["by"])}
 			n.Trusted, _ = o["trusted"].(bool)
 			if n.Kind == "" {
@@ -377,11 +407,11 @@ func (m *Manager) News(hide map[string]bool) []News {
 // Soon is something about to happen, such as an event.
 type Soon struct{ Title, URL, Day, Text string }
 
-func (m *Manager) Upcoming(hide map[string]bool) []Soon {
+func (m *Manager) Upcoming(hide map[string]bool, l *lang.Language) []Soon {
 	var out []Soon
 	for _, p := range m.List() {
 		if p.run != nil && p.run.soon != nil {
-			for _, o := range p.objects(p.run.soon, "upcoming", hide) {
+			for _, o := range p.objects(p.run.soon, "upcoming", hide, p.in(l)) {
 				out = append(out, Soon{str(o["title"]), p.link(o["path"]), str(o["day"]), str(o["text"])})
 			}
 		}
@@ -390,13 +420,13 @@ func (m *Manager) Upcoming(hide map[string]bool) []Soon {
 }
 
 // Mine collects what an account has added in plugins.
-func (m *Manager) Mine(account string) []Result {
+func (m *Manager) Mine(account string, l *lang.Language) []Result {
 	var out []Result
 	for _, p := range m.List() {
 		if p.run == nil || p.run.mine == nil {
 			continue
 		}
-		v, err := p.run.call(p.run.mine, account)
+		v, err := p.run.callFor(p.run.mine, account, nil, p.in(l))
 		if err != nil {
 			log.Printf("plugin %s: list: %v", p.ID, err)
 			continue
@@ -476,6 +506,7 @@ type Request struct {
 	Code     string            `json:"-"`        // a guest's code, which plugins see only as a hash:
 	Guest    string            `json:"guest"`    // the same as outpost.hash(code)
 	Hide     map[string]bool   `json:"-"`        // codes of outposts the visitor does not want to see
+	Lang     *lang.Language    `json:"-"`        // nil for English
 }
 
 // User is an account as plugins see it.
@@ -513,11 +544,11 @@ func (p *Plugin) Handle(r Request) (Response, error) {
 	if r.Code != "" {
 		r.Guest = p.hash(strings.ToLower(r.Code))
 	}
-	v, err := p.run.callFor(h.fn, r, r.Hide)
+	v, err := p.run.callFor(h.fn, r, r.Hide, p.in(r.Lang))
 	if err != nil {
 		return Response{}, err
 	}
-	res := Response{Status: 200, Title: h.page.Title}
+	res := Response{Status: 200, Title: p.in(r.Lang).Text(h.page.Title)}
 	if s, ok := v.(string); ok {
 		res.HTML = s
 		return res, nil
@@ -585,8 +616,10 @@ type instance struct {
 	data     map[string]json.RawMessage
 	dataFile string
 	hide     map[string]bool // during a call: outposts to leave out
+	lang     *lang.Language  // and the language to answer in
 	closed   bool
 	links    []*linkKind
+	langs    sync.Map // translations that come with it, by code
 }
 
 func (in *instance) limited(f func() (goja.Value, error)) (goja.Value, error) {
@@ -607,16 +640,18 @@ func (in *instance) within(limit time.Duration, f func() (goja.Value, error)) (g
 	return v, err
 }
 
-func (in *instance) call(fn goja.Callable, arg any) (any, error) { return in.callFor(fn, arg, nil) }
+func (in *instance) call(fn goja.Callable, arg any) (any, error) {
+	return in.callFor(fn, arg, nil, nil)
+}
 
-func (in *instance) callFor(fn goja.Callable, arg any, hide map[string]bool) (out any, err error) {
+func (in *instance) callFor(fn goja.Callable, arg any, hide map[string]bool, l *lang.Language) (out any, err error) {
 	in.mu.Lock()
 	defer in.mu.Unlock()
 	if in.closed {
 		return nil, errStopped
 	}
-	in.hide = hide
-	defer func() { in.hide = nil }()
+	in.hide, in.lang = hide, l
+	defer func() { in.hide, in.lang = nil, nil }()
 	defer func() {
 		if r := recover(); r != nil {
 			err = fmt.Errorf("crashed: %v", r)
@@ -647,7 +682,13 @@ func (m *Manager) start(p *Plugin) (*instance, error) {
 	if err != nil {
 		return nil, err
 	}
-	prog, err := goja.Compile(p.ID+"/main.js", string(src), true)
+	// Each text in it is looked up when it is used, so it needs no changes to
+	// be translated.
+	code, err := lang.Plugin(p.ID+"/main.js", string(src))
+	if err != nil {
+		return nil, err
+	}
+	prog, err := goja.Compile(p.ID+"/main.js", code, true)
 	if err != nil {
 		return nil, err
 	}
@@ -683,10 +724,17 @@ func (m *Manager) start(p *Plugin) (*instance, error) {
 	api.Set("version", APIVersion)
 	api.Set("log", func(s string) { log.Printf("plugin %s: %s", p.ID, s) })
 	api.Set("escape", clean.Escape)
+	api.Set("t", func(s string) string { return in.lang.HTML(s) })
+	api.Set("lang", func() string {
+		if in.lang == nil {
+			return "en"
+		}
+		return in.lang.Code
+	})
 	api.Set("markdown", func(s, from string) string {
 		return clean.HTML(library.PostedBy(s, m.host.PluginMentions(from)), nil).HTML
 	})
-	api.Set("markdownHelp", library.MarkdownHelp())
+	api.DefineAccessorProperty("markdownHelp", vm.ToValue(func() string { return in.lang.HTML(library.MarkdownHelp()) }), nil, goja.FLAG_FALSE, goja.FLAG_TRUE)
 	api.Set("url", func(path string, q map[string]string) string {
 		v := url.Values{}
 		for k, s := range q {
@@ -716,7 +764,7 @@ func (m *Manager) start(p *Plugin) (*instance, error) {
 		if m.Static == nil {
 			return "/static/" + name
 		}
-		return m.Static(name)
+		return m.Static(name, in.lang)
 	})
 	api.Set("asset", func(name string) string {
 		if strings.ContainsAny(name, `/\`) {
@@ -841,7 +889,7 @@ func (m *Manager) start(p *Plugin) (*instance, error) {
 	api.Set("sound", soundTools(vm))
 
 	if p.Can("accounts") {
-		v, err := vm.RunScript("owner.js", ownerJS)
+		v, err := vm.RunScript("owner.js", ownerCode())
 		if err != nil {
 			return nil, err
 		}

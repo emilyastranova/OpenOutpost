@@ -6,13 +6,13 @@ var CATS = ["Food and plants", "Animals", "Tools", "Building materials", "Clothi
 var STATE = [["open", "Available"], ["held", "Set aside for someone"], ["done", "Gone"]];
 var DAYS = [["7", "1 week"], ["30", "1 month"], ["90", "3 months"]];
 var FIELDS = { title: 100, details: 2000, price: 100, swap: 160, amount: 60, place: 100, contact: 300, name: 60 };
-var MOST = 3000, DAY = 86400000, e = outpost.escape, own = outpost.owner;
+var MOST = 3000, DAY = 86400000, e = outpost.escape, own = outpost.owner, T = outpost.t; // T is for the lists above
 
 function load() { return outpost.storage.get("listings", []).filter(function (x) { return x.ends > Date.now() - 30 * DAY; }); }
 function save(l) { outpost.storage.set("listings", l); }
 function live(x) { return x.ends > Date.now() && x.state !== "done"; }
 function tidy(s, n) { return String(s || "").replace(/[ \t\r]+/g, " ").trim().slice(0, n); }
-function named(l, v) { return (l.filter(function (x) { return x[0] === v; })[0] || l[0])[1]; }
+function named(l, v) { return (l.filter(function (x) { return x[0] === v; })[0] || l[0]).slice(1).map(T)[0]; }
 function day(t) { return new Date(t).toISOString().slice(0, 10); }
 function text(x) { return [x.title, x.details, x.swap, x.cat, x.place].join(" ").toLowerCase(); }
 function matches(x, q) { var t = text(x); return q.toLowerCase().split(/\s+/).every(function (w) { return t.indexOf(w) >= 0; }); }
@@ -37,7 +37,7 @@ function facts(x) {
 function show(x, plain, from) {
   return '<li class="item"' + (from ? "" : ' id="' + e(x.id) + '"') + "><strong>" + (plain || from ? e(x.title) : '<a href="' + e(outpost.url("/listing", { id: x.id })) + '">' + e(x.title) + "</a>") + '</strong> <span class="tag community">' + named(KINDS, x.kind) + "</span>" +
     (x.state === "held" ? ' <span class="tag bad">Set aside</span>' : "") + (plain || from ? outpost.markdown(x.details || "", from ? from.code : "") : "") + "<p>" + facts(x) + "</p>" +
-    '<p class="meta">' + (from ? e(x.name || "Anonymous") : own.person(x, x.name, plain)) + ", " + e(x.cat) + ", until " + day(x.ends) + (from ? ". From " + e(from.from) + (from.trusted ? "" : ", not confirmed by the operator") : "") + "</p></li>";
+    '<p class="meta">' + (from ? e(x.name || "Anonymous") : own.person(x, x.name, plain)) + ", " + e(T(x.cat)) + ", until " + day(x.ends) + (from ? ". From " + e(from.from) + (from.trusted ? "" : ", not confirmed by the operator") : "") + "</p></li>";
 }
 function option(v, t, now) { return '<option value="' + e(v) + '"' + (v === now ? " selected" : "") + ">" + e(t) + "</option>"; }
 
@@ -47,9 +47,9 @@ outpost.page("/", { title: "Market", nav: true, offline: true }, function (req) 
   var list = load().filter(ok).sort(function (a, b) { return b.time - a.time; }), far = outpost.share.others().filter(function (o) { return ok(o.data); });
   var html = "<h1>Market</h1>";
   if (!req.download) {
-    html += '<p>' + KINDS.map(function (k) { return '<a class="button" href="' + e(outpost.url("/add", { kind: k[0] })) + '">' + k[2] + "</a>"; }).join(" ") + "</p>" +
-      '<form class="form filters"><label>Find<input type="search" name="q" value="' + e(q) + '"></label><label>Show<select name="kind">' + option("", "Everything", kind) + KINDS.map(function (k) { return option(k[0], k[1], kind); }).join("") + "</select></label>" +
-      '<label>Category<select name="cat">' + option("", "All", cat) + CATS.map(function (c) { return option(c, c, cat); }).join("") + "</select></label><button>Show</button></form>";
+    html += '<p>' + KINDS.map(function (k) { return '<a class="button" href="' + e(outpost.url("/add", { kind: k[0] })) + '">' + T(k[2]) + "</a>"; }).join(" ") + "</p>" +
+      '<form class="form filters"><label>Find<input type="search" name="q" value="' + e(q) + '"></label><label>Show<select name="kind">' + option("", "Everything", kind) + KINDS.map(function (k) { return option(k[0], T(k[1]), kind); }).join("") + "</select></label>" +
+      '<label>Category<select name="cat">' + option("", "All", cat) + CATS.map(function (c) { return option(c, T(c), cat); }).join("") + "</select></label><button>Show</button></form>";
   }
   html += list.length ? '<ul class="list">' + list.map(function (x) { return show(x, req.download); }).join("") + "</ul>" : "<p>Nothing listed" + (q || kind || cat ? " that matches" : " yet") + ".</p>";
   if (far.length) html += '<h2>At other outposts</h2><ul class="list">' + far.slice(0, 200).map(function (o) { return show(o.data, req.download, o); }).join("") + "</ul>";
@@ -61,11 +61,11 @@ function input(label, name, v, hint) {
 }
 function fields(req, v, keep) {
   var want = v.kind === "want";
-  return '<label>Listing<select name="kind">' + KINDS.map(function (k) { return option(k[0], k[2], v.kind); }).join("") + "</select></label>" + input(want ? "What you are looking for" : "What it is", "title", v) +
-    '<label>Category<select name="cat">' + CATS.map(function (c) { return option(c, c, v.cat || "Other"); }).join("") + "</select></label>" +
+  return '<label>Listing<select name="kind">' + KINDS.map(function (k) { return option(k[0], T(k[2]), v.kind); }).join("") + "</select></label>" + input(want ? "What you are looking for" : "What it is", "title", v) +
+    '<label>Category<select name="cat">' + CATS.map(function (c) { return option(c, T(c), v.cat || "Other"); }).join("") + "</select></label>" +
     '<label>Details <span class="hint">optional, such as its condition</span><textarea name="details" data-md rows="4" maxlength="' + FIELDS.details + '">' + e(v.details || "") + "</textarea></label>" + outpost.markdownHelp +
     input(want ? "What you can pay or give" : "Price", "price", v, "optional") + (want ? "" : input("What you would swap it for", "swap", v, "optional. People offering that are shown to you.")) + input("How much or how many", "amount", v, "optional") + input("Where", "place", v, "optional") + input("How to reach you", "contact", v) + who(req, v) +
-    '<label>Show it for<select name="days">' + (keep ? option("keep", "Until " + day(keep) + ", as now", "keep") : "") + DAYS.map(function (d) { return option(d[0], d[1], keep ? "" : "30"); }).join("") + "</select></label>";
+    '<label>Show it for<select name="days">' + (keep ? option("keep", "Until " + day(keep) + ", as now", "keep") : "") + DAYS.map(function (d) { return option(d[0], T(d[1]), keep ? "" : "30"); }).join("") + "</select></label>";
 }
 // Someone signed in posts under their own name. An entry keeps the name it has.
 function who(req, v) { return v.owner ? "" : req.user && !v.id ? '<p class="as">Posting as <strong>' + e(req.user.name) + "</strong></p>" : input("Your name", "name", v, "optional"); }
@@ -107,8 +107,8 @@ outpost.page("/listing", { title: "Market" }, function (req) {
       l[l.indexOf(x)] = v; save(l); return { redirect: "/listing?id=" + v.id };
     }
   }
-  return '<p><a href="' + e(outpost.url("/")) + '">Market</a></p><h1>' + e(x.title) + '</h1><p><span class="tag community">' + named(KINDS, x.kind) + "</span> " + named(STATE, x.state) + "</p>" + outpost.markdown(x.details || "") + "<p>" + facts(x) + '</p><p class="meta">' + own.person(x, x.name) + ", " + e(x.cat) + ", posted " + day(x.time) + ", until " + day(x.ends) + "</p>" +
-    alarm(error) + (own.possible(req, x) ? "<details" + (error ? " open" : "") + '><summary>Change this listing</summary><form method="post" class="form"><label>Is it still there?<select name="state">' + STATE.map(function (s) { return option(s[0], s[1], v.state || "open"); }).join("") + "</select></label>" + fields(req, own.keep(x, v), x.ends) +
+  return '<p><a href="' + e(outpost.url("/")) + '">Market</a></p><h1>' + e(x.title) + '</h1><p><span class="tag community">' + named(KINDS, x.kind) + "</span> " + named(STATE, x.state) + "</p>" + outpost.markdown(x.details || "") + "<p>" + facts(x) + '</p><p class="meta">' + own.person(x, x.name) + ", " + e(T(x.cat)) + ", posted " + day(x.time) + ", until " + day(x.ends) + "</p>" +
+    alarm(error) + (own.possible(req, x) ? "<details" + (error ? " open" : "") + '><summary>Change this listing</summary><form method="post" class="form"><label>Is it still there?<select name="state">' + STATE.map(function (s) { return option(s[0], T(s[1]), v.state || "open"); }).join("") + "</select></label>" + fields(req, own.keep(x, v), x.ends) +
     own.field(req, x) + "<button>Save changes</button>" + (own.known(req, x) && !own.controls(req, x) ? "" : '<button name="action" value="remove" class="quiet">Remove the listing</button>') + "</form></details>" + own.settings(req, x) : own.only(x)) + pairs(x, l);
 });
 

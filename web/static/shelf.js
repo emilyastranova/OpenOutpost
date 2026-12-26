@@ -3,10 +3,12 @@
    the address it has at an outpost. */
 (function () {
   "use strict";
+  // Dates as the device likes them, or in the language of the page.
+  var LOC = document.documentElement.lang === "en" ? undefined : document.documentElement.lang;
   var doc = document;
   function el(tag, text, cls) { var x = doc.createElement(tag); if (text) x.textContent = text; if (cls) x.className = cls; return x; }
   function link(text, to, cls) { var a = el("a", text, cls); a.setAttribute("href", to); return a; }
-  function day(t) { return new Date(t * 1000).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }); }
+  function day(t) { return new Date(t * 1000).toLocaleDateString(LOC, { day: "numeric", month: "short", year: "numeric" }); }
   function big(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
 
   // --- Text ---------------------------------------------------------------------

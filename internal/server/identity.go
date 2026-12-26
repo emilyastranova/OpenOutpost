@@ -147,7 +147,7 @@ const (
 // says which it is from, so what was written there never ends up here.
 func (s *Server) rightOutpost(w http.ResponseWriter, r *http.Request) bool {
 	w.Header().Set(outpostHeader, s.sid())
-	w.Header().Set(appHeader, s.assetHash)
+	w.Header().Set(appHeader, s.speak(r).v)
 	if to := r.Header.Get(outpostHeader); to == "" || to == s.sid() {
 		return true
 	}

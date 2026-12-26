@@ -66,12 +66,12 @@ func reply(w http.ResponseWriter, r *http.Request, status int, v any) {
 }
 
 func apiError(w http.ResponseWriter, r *http.Request, status int, msg string) {
-	reply(w, r, status, map[string]string{"error": msg})
+	reply(w, r, status, map[string]string{"error": say(r, msg)})
 }
 
 func (s *Server) apiStatus(w http.ResponseWriter, r *http.Request) {
 	cursor := s.db.Seq()
-	reply(w, r, 200, map[string]any{"name": s.config().Name, "software": "openoutpost", "version": s.opt.Version, "api": 1, "app": s.assetHash, "guests": !s.config().AccountsOnly, "about": s.config().Branding.Tagline, "outpost": s.sid(), "address": s.ownURL(), "key": s.net.id.Key, "code": s.ownCode(), "time": time.Now().Unix(), "cursor": cursor, "pulse": s.pulse()})
+	reply(w, r, 200, map[string]any{"name": s.config().Name, "software": "openoutpost", "version": s.opt.Version, "api": 1, "app": s.speak(r).v, "guests": !s.config().AccountsOnly, "about": s.config().Branding.Tagline, "outpost": s.sid(), "address": s.ownURL(), "key": s.net.id.Key, "code": s.ownCode(), "time": time.Now().Unix(), "cursor": cursor, "pulse": s.pulse()})
 }
 
 func (s *Server) apiLibrary(w http.ResponseWriter, r *http.Request) {
@@ -335,7 +335,7 @@ func (p *pack) add(bytes int64, x packPage) {
 }
 
 // packs are sets of pages the web app can save for offline use.
-func (s *Server) packs(h hiding) []pack {
+func (s *Server) packs(h hiding, l *tongue) []pack {
 	board := pack{ID: "board", Title: "Board"}
 	board.add(0, packPage{URL: "/board", Keep: true})
 	touched := map[string]int64{} // the newest change to a post or its replies
@@ -416,12 +416,15 @@ func (s *Server) packs(h hiding) []pack {
 	}
 	for i := range out { // each page also carries a few KB of layout
 		out[i].Bytes += int64(len(out[i].URLs)) * 6000
+		if l != nil && !strings.HasPrefix(out[i].ID, "shelf") {
+			out[i].Title = l.text(out[i].Title)
+		}
 	}
 	return out
 }
 
 func (s *Server) apiPacks(w http.ResponseWriter, r *http.Request) {
-	reply(w, r, 200, map[string]any{"packs": s.packs(s.hides(r)), "layout": s.assetHash + s.config().Branding.version() + s.config().Name + strings.Join(s.hides(r).list(), "")})
+	reply(w, r, 200, map[string]any{"packs": s.packs(s.hides(r), tongueOf(r)), "layout": s.speak(r).v + s.config().Branding.version() + s.config().Name + strings.Join(s.hides(r).list(), "")})
 }
 
 func (s *Server) apiCreate(w http.ResponseWriter, r *http.Request) {

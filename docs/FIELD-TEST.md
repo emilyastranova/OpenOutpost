@@ -60,6 +60,7 @@ Which step was hardest? ________________________________________
 - [ ] Leave it running for 24 hours with two phones connected. It still answers quickly
 - [ ] Battery used by a phone with the app open for one hour: ______ %
 - [ ] On the e-reader, the pages can be read and turned
+- [ ] Someone who reads another language uses the site in it. Which words were wrong? ____________
 - [ ] Read one page with VoiceOver or TalkBack. Can you find and write a post? ____________
 
 ## 7. If you have them

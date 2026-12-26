@@ -73,6 +73,7 @@ Outposts can also exchange bulletins, posts and replies between visits by runner
 - **Your own name on it.** Towns, clinics and clubs can add their seal, colour and official contacts.
 - **Keeps itself up to date.** New posts, replies and reactions appear on an open page within seconds, and it says when you go out of range or come back. On e-ink it only tells you, so the screen does not flicker.
 - **Works out of range.** The app keeps chosen collections up to date on a phone, with rules for how long to keep what. The library, the board and the other pages in the menu always open, with links to what is not on the phone greyed out. Pages saved from an archive are listed with it, and a search looks through everything saved. Posts, events and answers written out there are sent on the next visit. Or download them as a web page, e-book or plain text, with or without pictures. A .zip adds video and sound.
+- **Other languages.** The site follows the language of each visitor's browser, and a button at the foot of every page changes it. Spanish is a first version by a computer, which nobody has checked yet. Anyone can [add a language or correct one](docs/TRANSLATING.md) in a text file, with no Internet.
 - **E-ink view** for e-readers, without needing scripts.
 - **Plugins** in plain JavaScript, written with nothing but a text editor. Operators add, update and remove them one at a time while the outpost keeps running. Plugins can add pages and new kinds of links. See [docs/PLUGINS.md](docs/PLUGINS.md).
 - **HTTP API** for apps on unusual devices. See [docs/API.md](docs/API.md).
@@ -126,6 +127,7 @@ Everything it saves goes in `data/`. Back up that folder and you have backed up 
 | `data/index/` | Search indexes. Safe to delete. |
 | `data/branding/` | The outpost's seal or logo |
 | `data/plugins/`, `data/plugin-data/` | Plugins and what they store |
+| `data/lang/` | Languages added or corrected here |
 | `data/kit/` | Copies of OpenOutpost and its dev kit for others to download |
 | `data/certs/` | The outpost's certificate authority. Keep `ca.key` private. |
 | `data/identity.json` | The key that signs parcels. Keep it private, and back it up. |

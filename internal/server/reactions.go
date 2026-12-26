@@ -306,7 +306,7 @@ func (s *Server) reactTo(w http.ResponseWriter, r *http.Request) {
 		p.Replies = s.replyCounts()[id]
 		p.act(s.react.mine(id, who))
 		var buf bytes.Buffer
-		if err := s.pages["post"].ExecuteTemplate(&buf, "acts", []any{p, r.FormValue("back")}); err != nil {
+		if err := tongueOf(r).pages["post"].ExecuteTemplate(&buf, "acts", []any{p, r.FormValue("back")}); err != nil {
 			http.Error(w, "This could not be shown.", http.StatusInternalServerError)
 			return
 		}

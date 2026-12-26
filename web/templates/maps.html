@@ -23,7 +23,7 @@
 <noscript><p class="notice">Drawing the map needs scripts. The places below work without them.</p></noscript>
 <section id="places"><h2>Places</h2>
 {{if $d.Places}}<ul class="list places" data-places>{{range $d.Places}}<li class="item" id="p-{{.ID}}" data-lat="{{.Lat}}" data-lon="{{.Lon}}" data-kind="{{.Category}}" data-letter="{{.Letter}}"><a href="{{.URL}}"><strong>{{.Title}}</strong></a>
-<p class="meta"><span class="cat">{{.Label}}</span> <span class="coords">{{.Lat}}, {{.Lon}}</span>, {{date .Time}} {{template "tag" .Prov}}</p></li>{{end}}</ul>
+<p class="meta"><span class="cat">{{t .Label}}</span> <span class="coords">{{.Lat}}, {{.Lon}}</span>, {{date .Time}} {{template "tag" .Prov}}</p></li>{{end}}</ul>
 <p>Take the places to another map app: <a href="/maps/places.gpx">.gpx</a> <a href="/maps/places.geojson">.geojson</a></p>{{else}}<p>Nobody has marked a place yet.</p>{{end}}</section>
 <section id="add"><h2>Mark a place</h2><p class="hint" data-map-hint hidden>Press “Mark a place here” on the map, or hold a finger on it, to fill in the position.</p>{{template "placeform" args $d $v}}</section>
 {{if .Operator}}<section><h2>Add places from a file</h2><form method="post" action="/operator/places" enctype="multipart/form-data" class="form"><label>Waypoints from a GPS or map app (.gpx)<input type="file" name="gpx" accept=".gpx" required></label><button>Add them</button></form></section>{{end}}

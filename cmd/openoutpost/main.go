@@ -52,6 +52,7 @@ const usage = `OpenOutpost, an offline knowledge hub
   openoutpost check                check library files for damage or changes
   openoutpost verify FILE          check a parcel and say who packed it
   openoutpost plugin NAME          create a new plugin to start from
+  openoutpost lang CODE            write a file for translating the site, such as fr
   openoutpost demo                 add sample content (stop the outpost first)
   openoutpost demo remove          take the sample content away again
   openoutpost linktest [KIND]      pretend to be two radios or a cable, to try a link
@@ -142,6 +143,12 @@ func main() {
 			err = errors.New("usage: openoutpost plugin NAME")
 		} else if err = plugins.Scaffold(filepath.Join(*data, "plugins"), fl.Arg(0)); err == nil {
 			fmt.Printf("Created %s\nTurn it on from the operator page.\n", filepath.Join(*data, "plugins", fl.Arg(0)))
+		}
+	case "lang":
+		if fl.NArg() != 1 {
+			err = errors.New("usage: openoutpost lang CODE, such as fr or pt-BR")
+		} else {
+			err = language(*data, fl.Arg(0))
 		}
 	case "linktest":
 		err = linkTest(fl.Arg(0))

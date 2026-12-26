@@ -16,7 +16,7 @@ var SEES = [["all", "Everyone, also at other outposts", "Runners take it along. 
 var DAYS = [[3, "3 days"], [7, "1 week"], [14, "2 weeks"], [30, "1 month"]];
 var FIELDS = { name: 80, by: 60, place: 120, contact: 120, note: 300 };
 var MOST = 5000, SHOWN = 200, DAY = 86400000;
-var e = outpost.escape, own = outpost.owner;
+var e = outpost.escape, own = outpost.owner, T = outpost.t; // T is for the lists above
 
 function tidy(s, n) { return String(s || "").replace(/\s+/g, " ").trim().slice(0, n); }
 function words(s) { return String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[’'.]/g, "").split(/[\s,\-]+/).filter(Boolean); }
@@ -53,7 +53,7 @@ function writer(x, plain) { return x.far ? e(x.by || "Someone") : own.person(x, 
 function show(x, req, plain) {
   var tag = { safe: "signed", help: "bad", looking: "community" }[x.kind];
   // The address of one that is not listed is only for its writer.
-  return '<li class="item"' + (x.see === "name" ? "" : ' id="' + e(x.id) + '" data-news="x:checkin:' + e(x.id) + '"') + "><strong>" + e(x.name) + '</strong> <span class="tag ' + tag + '">' + KINDS[x.kind] + "</span>" +
+  return '<li class="item"' + (x.see === "name" ? "" : ' id="' + e(x.id) + '" data-news="x:checkin:' + e(x.id) + '"') + "><strong>" + e(x.name) + '</strong> <span class="tag ' + tag + '">' + T(KINDS[x.kind]) + "</span>" +
     (x.note ? "<p>" + e(x.note) + "</p>" : "") + (x.place ? '<p class="detail">' + e(x.place) + "</p>" : "") + (x.contact ? '<p class="detail">Reach: ' + e(x.contact) + "</p>" : "") +
     '<p class="meta">' + when(x.changed) + ", written by " + writer(x, plain) + (x.far ? ". From " + e(x.far.from) + (x.far.trusted ? "" : ", not confirmed by the operator") : "") +
     (!plain && !x.far && own.possible(req, x) ? ' <a href="' + e(outpost.url("/entry", { id: x.id })) + '" aria-label="Change ' + e(x.name) + '">Change</a>' : "") + "</p></li>";
@@ -115,8 +115,8 @@ function fields(v) {
     (look ? input("How can they reach you?", "contact", v, "everyone who sees this can read it", " required") + input("Anything that helps", "note", v, "optional. Do not write where they live, or anything they would not want known.")
       : input(v.kind === "help" ? "What do you need?" : "A few words", "note", v, v.kind === "help" ? "" : "optional", v.kind === "help" ? " required" : "") +
         input("Where are you?", "place", v, "optional. An area or a shelter is enough. Do not say that a home is empty.") + input("How can people reach you?", "contact", v, "optional")) +
-    "<fieldset><legend>Who may see this?</legend>" + SEES.filter(function (s) { return !look || s[0] !== "name"; }).map(function (s) { return radio("see", s[0], s[1], v.see === s[0], look && s[0] === "all" ? "Runners take it along." : s[2]); }).join("") + '<p class="hint">The operator can see it in any case.</p></fieldset>' +
-    '<label>Erase it after<select name="days">' + DAYS.map(function (d) { return '<option value="' + d[0] + '"' + (d[0] === (v.days || 7) ? " selected" : "") + ">" + d[1] + "</option>"; }).join("") + "</select></label>";
+    "<fieldset><legend>Who may see this?</legend>" + SEES.filter(function (s) { return !look || s[0] !== "name"; }).map(function (s) { return radio("see", s[0], T(s[1]), v.see === s[0], look && s[0] === "all" ? "Runners take it along." : T(s[2])); }).join("") + '<p class="hint">The operator can see it in any case.</p></fieldset>' +
+    '<label>Erase it after<select name="days">' + DAYS.map(function (d) { return '<option value="' + d[0] + '"' + (d[0] === (v.days || 7) ? " selected" : "") + ">" + T(d[1]) + "</option>"; }).join("") + "</select></label>";
 }
 function read(form, kind) {
   var v = { kind: kind === "looking" ? "looking" : form.kind === "help" || !form.kind && kind === "help" ? "help" : "safe" };
@@ -163,7 +163,7 @@ outpost.page("/add", { title: "Check in" }, function (req) {
     }
     if (req.form.later) return { status: 400, json: { error: error.replace(/\.$/, "") } };
   }
-  return "<h1>" + TITLES[kind] + "</h1>" + alarm(error) + urgent(v) + '<form method="post" class="form" data-later="check-in">' + fields(v) +
+  return "<h1>" + T(TITLES[kind]) + "</h1>" + alarm(error) + urgent(v) + '<form method="post" class="form" data-later="check-in">' + fields(v) +
     (req.user ? '<p class="as">Written by <strong>' + e(req.user.name) + "</strong></p>" : input("Your own name", "by", v, kind === "looking" ? "optional, but it helps them to know who is asking" : "only if you write this for someone else", ' data-remember="author"')) +
     '<label class="radio"><input type="checkbox" name="agree" value="1" required> <span>' + (kind === "looking" ? "I know this person, and they would not mind that I ask." : "This is about me, or they agreed to it. For a child, a parent agreed.") + "</span></label><button>" + (kind === "looking" ? "Post it" : "Check in") + "</button></form>" +
     '<p class="hint">Do not write here that someone is hurt or has died. Tell their family in person.</p>';
@@ -190,7 +190,7 @@ outpost.page("/entry", { title: "Check-in" }, function (req) {
   var see = SEES.filter(function (s) { return s[0] === old.see; })[0][1], may = own.possible(req, old);
   var html = "<h1>" + (old.kind === "looking" ? "Looking for someone" : "Check-in") + "</h1>" + alarm(error) + '<ul class="list">' + show(old, req, true) + "</ul>";
   if (!may) return { status: error ? 403 : 200, html: html + own.only(old) };
-  html += '<p class="meta">Seen by: ' + e(see === SEES[2][1] ? "only someone who types the full name" : see.toLowerCase()) + ". Erased on " + when(old.ends) + ".</p>" + sought(old, req);
+  html += '<p class="meta">Seen by: ' + e(see === SEES[2][1] ? "only someone who types the full name" : T(see).toLowerCase()) + ". Erased on " + when(old.ends) + ".</p>" + sought(old, req);
   if (old.kind === "looking") {
     var hits = listed().concat(far()).filter(function (x) { return x.kind !== "looking" && within(old.name, x.name); }).sort(byTime);
     html += group("This may be them", hits, req, true);
@@ -202,19 +202,19 @@ outpost.page("/entry", { title: "Check-in" }, function (req) {
 // For other devices and apps: /x/checkin/list
 outpost.page("/list", {}, function () { return { json: { entries: listed().map(open) } }; });
 function open(x) {
-  return { id: x.id, kind: x.kind, title: x.name + ": " + KINDS[x.kind].toLowerCase(), name: x.name, by: own.label(x, x.by), place: x.place, contact: x.contact, details: x.note, changed: x.changed, ends: x.ends };
+  return { id: x.id, kind: x.kind, title: x.name + ": " + T(KINDS[x.kind]).toLowerCase(), name: x.name, by: own.label(x, x.by), place: x.place, contact: x.contact, details: x.note, changed: x.changed, ends: x.ends };
 }
 
 outpost.share.provide(function () {
   return all().filter(function (x) { return x.see === "all"; }).map(function (x) {
-    var d = open(x); delete d.id; d.title = (x.kind === "looking" ? "Looking for " : "") + x.name + (x.kind === "looking" ? "" : ": " + KINDS[x.kind].toLowerCase());
+    var d = open(x); delete d.id; d.title = (x.kind === "looking" ? "Looking for " : "") + x.name + (x.kind === "looking" ? "" : ": " + T(KINDS[x.kind]).toLowerCase());
     return { id: x.id, time: x.changed, until: x.ends, data: d };
   });
 });
-own.list(function (id) { return all().filter(function (x) { return x.owner === id; }).map(function (x) { return { title: x.name, path: "/entry?id=" + x.id, snippet: KINDS[x.kind] }; }); });
+own.list(function (id) { return all().filter(function (x) { return x.owner === id; }).map(function (x) { return { title: x.name, path: "/entry?id=" + x.id, snippet: T(KINDS[x.kind]) }; }); });
 outpost.search.provide(function (q) {
   return listed().concat(far()).filter(function (x) { return within(q, x.name); }).sort(byTime).slice(0, 10).map(function (x) {
-    return { title: x.name, path: "/#" + x.id, snippet: KINDS[x.kind] + ", " + when(x.changed) };
+    return { title: x.name, path: "/#" + x.id, snippet: T(KINDS[x.kind]) + ", " + when(x.changed) };
   });
 });
 // Only what someone could act on. A list of who is safe would be too much, and

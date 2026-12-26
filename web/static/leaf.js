@@ -2,22 +2,24 @@
    people who do not have the app. It has no scripts and loads nothing. */
 (function () {
   "use strict";
+  // Dates as the device likes them, or in the language of the page.
+  var LOC = document.documentElement.lang === "en" ? undefined : document.documentElement.lang;
   var DAY = 86400000;
   var LOOK = "body{margin:0 auto;padding:1.2rem 1.1rem 3rem;max-width:42rem;font:1.06rem/1.55 Georgia,'Noto Serif',serif;color:#14231e;background:#fbfcfa;overflow-wrap:anywhere}h1,h2,h3,h4,.meta,.kind,nav,footer{font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;line-height:1.25}h1{font-size:1.75rem;margin:.4rem 0}h2{font-size:1.4rem;margin:2.4rem 0 .6rem;padding-bottom:.3rem;border-bottom:3px solid #17342b}h3{font-size:1.12rem;margin:0 0 .2rem}h4{font-size:1rem;margin:1rem 0 .3rem}article{padding:1rem 0;border-bottom:1px solid #c6d0c8}.bulletin{padding:.8rem 1rem;margin:.8rem 0;border:1px solid #c6d0c8;border-left:.5rem solid #f3bd2e}.urgent{border-left-color:#a3262b}.reply{margin:.8rem 0 0 .6rem;padding-left:.9rem;border-left:3px solid #c6d0c8}.meta,footer{color:#4b5b54;font-size:.9rem;margin:.1rem 0 .5rem}.kind{font-size:.8rem;font-weight:700;margin:0 0 .15rem}p{margin:.5rem 0}ul,ol{padding-left:1.4rem}img{display:block;max-width:100%;height:auto;margin:.6rem 0 .2rem}.face{display:inline-block;width:1.7rem;height:1.7rem;margin:0 .5rem 0 0;border-radius:50%;object-fit:cover;vertical-align:middle}figure{margin:0}figcaption{font-size:.9rem;color:#4b5b54}pre{white-space:pre-wrap}a{color:#1a4f8b}nav ul{list-style:none;padding:0}nav li{margin:.5rem 0}.note{padding:.7rem 1rem;background:#e9eee9}@media print{body{max-width:none;padding:0;background:#fff;font-size:11pt}nav{display:none}article,figure{break-inside:avoid}h2,h3{break-after:avoid}}";
 
-  function day(t) { return new Date(t).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", year: "numeric" }); }
+  function day(t) { return new Date(t).toLocaleDateString(LOC, { weekday: "short", day: "numeric", month: "short", year: "numeric" }); }
   function big(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
   function many(n, a, b) { return n + " " + (n === 1 ? a : b); }
 
   // --- Events and listings ----------------------------------------------------
   // Dates of events have no time zone. They are read as days of the calendar here.
   function date(s) { var m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(String(s || "")); return m ? new Date(+m[1], m[2] - 1, +m[3]) : null; }
-  function weekday(n) { return new Date(2023, 0, 1 + n).toLocaleDateString(undefined, { weekday: "long" }); }
+  function weekday(n) { return new Date(2023, 0, 1 + n).toLocaleDateString(LOC, { weekday: "long" }); }
   function event(v) {
     var d = date(v.date), end = date(v.endDate), last = date(v.last), now = new Date(), today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     if (v.type !== "event" || !d || (v.repeat ? last && last < today : (end && end > d ? end : d) < today)) return null;
     var n = Math.floor((d.getDate() - 1) / 7), wd = weekday(d.getDay()), on = (v.days && v.days.length ? v.days : [d.getDay()]).map(weekday).join(", ");
-    var often = { day: "Every day", week: "Every week: " + on, "2week": "Every 2 weeks: " + on, month: "Every month on day " + d.getDate(), nth: "Every month on the " + ["first", "second", "third", "fourth", "fifth"][n] + " " + wd, last: "Every month on the last " + wd, year: "Every year on " + d.toLocaleDateString(undefined, { day: "numeric", month: "long" }) }[v.repeat];
+    var often = { day: "Every day", week: "Every week: " + on, "2week": "Every 2 weeks: " + on, month: "Every month on day " + d.getDate(), nth: "Every month on the " + ["first", "second", "third", "fourth", "fifth"][n] + " " + wd, last: "Every month on the last " + wd, year: "Every year on " + d.toLocaleDateString(LOC, { day: "numeric", month: "long" }) }[v.repeat];
     var when = often ? often + (d > today || v.repeat === "2week" ? ", starting " + day(d) : "") + (last ? ", until " + day(last) : "") : day(d) + (end && end > d ? " to " + day(end) : "");
     var not = Object.keys(v.skip || {}).sort().map(date).filter(function (x) { return x && x >= today; }).slice(0, 12);
     return { group: "Events", at: often ? Math.max(d, today) : +d, title: (v.off ? "Cancelled: " : "") + v.title, lead: when + (v.start ? ", " + v.start + (v.end ? " to " + v.end : "") : ""), body: v.details,

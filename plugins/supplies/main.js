@@ -11,7 +11,7 @@ var CATS = ["Water", "Food", "Medical", "Warmth and shelter", "Power and light",
 var HOLDERS = ["Household", "Business", "Clinic", "School", "Town store", "Team", "Outpost", "Other"];
 var TERMS = [["ask", "Ask first"], ["free", "Free to anyone"], ["trade", "For trade"], ["emergency", "Emergencies only"]];
 var URGENT = [["now", "Needed today"], ["soon", "Needed this week"], ["whenever", "Whenever possible"]];
-var e = outpost.escape, own = outpost.owner;
+var e = outpost.escape, own = outpost.owner, T = outpost.t; // T is for the lists above
 
 // --- Data -----------------------------------------------------------------
 function get(k) { return outpost.storage.get(k, []); }
@@ -21,7 +21,8 @@ function tidy(s, n) { return String(s || "").replace(/[ \t\r]+/g, " ").trim().sl
 function number(s) { var n = parseFloat(String(s === undefined ? "" : s).replace(",", ".")); return isFinite(n) ? Math.max(0, Math.min(1e6, Math.round(n * 100) / 100)) : 0; }
 function same(a, b) { return String(a || "").toLowerCase() === String(b || "").toLowerCase(); }
 function pick(list, v, other) { return list.indexOf(v) >= 0 ? v : other; }
-function named(list, v) { return (list.filter(function (x) { return x[0] === v; })[0] || list[0])[1]; }
+function named(list, v) { return (list.filter(function (x) { return x[0] === v; })[0] || list[0]).slice(1).map(T)[0]; }
+function told(list) { return list.map(function (x) { return [x[0], T(x[1])]; }); }
 function day(t) { return new Date(t).toISOString().slice(0, 10); }
 function items() { // version 0.1 stored only a name, count and unit
   return get("items").map(function (i) { if (!i.id) i.id = "i" + outpost.hash(i.name.toLowerCase()).slice(0, 10); if (!i.cat) i.cat = "Other"; return i; });
@@ -59,7 +60,7 @@ function input(label, name, v, o) {
 }
 function select(label, name, list, now) {
   return "<label>" + label + '<select name="' + name + '">' + list.map(function (x) {
-    var v = typeof x === "string" ? [x, x] : x;
+    var v = typeof x === "string" ? [x, T(x)] : x;
     return '<option value="' + e(v[0]) + '"' + (v[0] === now ? " selected" : "") + ">" + e(v[1]) + "</option>";
   }).join("") + "</select></label>";
 }
@@ -72,7 +73,7 @@ function names() {
 function hidden(n, v) { return '<input type="hidden" name="' + n + '" value="' + e(v) + '">'; }
 function tag(text, cls) { return ' <span class="tag ' + (cls || "community") + '">' + e(text) + "</span>"; }
 function via(o) { return '<p class="meta">From ' + e(o.from) + (o.trusted ? "" : ", not confirmed by the operator") + ", as of " + day(o.time) + "</p>"; }
-function gone(what) { return { status: 404, html: "<h1>Not here</h1><p>That " + what + " has been removed.</p><p>" + link("/", "Back to supplies") + "</p>" }; }
+function gone(what) { return { status: 404, html: "<h1>Not here</h1><p>" + what + "</p><p>" + link("/", "Back to supplies") + "</p>" }; }
 
 function stockRow(i, holders, plain, req) {
   var h = by(holders, i.holder);
@@ -112,7 +113,7 @@ function readItem(form, old) {
 }
 function itemFields(i) {
   return names() + input("Item", "name", i.name, { must: true, max: 60, list: "names" }) + '<div class="pair">' + input("Amount", "count", i.count === undefined ? 1 : i.count, { type: "number" }) +
-    input("Unit", "unit", i.unit, { hint: "such as litres", max: 20 }) + "</div>" + select("Kind", "cat", CATS, i.cat || "Other") + (i.id ? "" : select("Held by", "holder", holderList(), i.holder || "")) + select("Who may have it", "terms", TERMS, i.terms || "ask") +
+    input("Unit", "unit", i.unit, { hint: "such as litres", max: 20 }) + "</div>" + select("Kind", "cat", CATS, i.cat || "Other") + (i.id ? "" : select("Held by", "holder", holderList(), i.holder || "")) + select("Who may have it", "terms", told(TERMS), i.terms || "ask") +
     '<div class="pair">' + input("Warn when down to", "low", i.low || "", { type: "number", hint: "optional" }) + input("Use by", "expires", i.expires ? day(i.expires) : "", { type: "date", hint: "optional" }) + "</div>" +
     input("Note", "note", i.note, { hint: "optional, such as where it is kept", max: 300 });
 }
@@ -155,7 +156,7 @@ outpost.page("/", { title: "Supplies", nav: true, offline: true }, function (req
   if (!shown.length) html += "<p>" + (list.length ? "Nothing matches that." : "Nothing listed yet.") + "</p>";
   CATS.forEach(function (c) {
     var some = shown.filter(function (i) { return i.cat === c; });
-    if (some.length) html += "<h2>" + c + "</h2>" + stockTable(some, holders, req.download, req);
+    if (some.length) html += "<h2>" + T(c) + "</h2>" + stockTable(some, holders, req.download, req);
   });
   var far = outpost.share.others().filter(function (o) { return o.data.type === "item" && (!q || o.data.name.toLowerCase().indexOf(q.toLowerCase()) >= 0) && (!cat || o.data.cat === cat) && !who; });
   if (far.length) html += "<h2>At other outposts</h2><ul class=\"list\">" + far.slice(0, 200).map(function (o) {
@@ -167,7 +168,7 @@ outpost.page("/", { title: "Supplies", nav: true, offline: true }, function (req
 
 outpost.page("/item", { title: "Supplies" }, function (req) {
   var list = items(), holders = get("holders"), i = by(list, req.query.id || ""), error = "";
-  if (!i) return gone("item");
+  if (!i) return gone("That item has been removed.");
   var h = by(holders, i.holder), key = h || i;
   if (req.method === "POST") {
     var f = req.form, was = amount(i.count, i.unit);
@@ -217,7 +218,7 @@ outpost.page("/holders", { title: "Who holds it" }, function (req) {
   }
   return "<h1>Who holds it</h1>" + tabs("/holders") + (l.length ? '<ul class="list">' + l.map(function (h) {
     var n = stock.filter(function (i) { return i.holder === h.id; }).length;
-    return '<li class="item"><strong>' + link("/holder", h.name, { id: h.id }) + "</strong>" + (h.open ? tag("Anyone may update amounts") : "") + '<p class="meta">' + [e(h.kind), e(h.place), n + (n === 1 ? " item" : " items")].filter(Boolean).join(", ") + "</p></li>";
+    return '<li class="item"><strong>' + link("/holder", h.name, { id: h.id }) + "</strong>" + (h.open ? tag("Anyone may update amounts") : "") + '<p class="meta">' + [e(T(h.kind)), e(h.place), n + (n === 1 ? " item" : " items")].filter(Boolean).join(", ") + "</p></li>";
   }).join("") + "</ul>" : "<p>Add the households, businesses and stores that keep supplies, so people know whom to ask.</p>") +
     "<h2>Add a holder</h2>" + alarm(error) + '<form method="post" class="form">' + holderFields(f) + '<p class="hint">Everyone on this network can see it. Leave out what should stay private.</p><button>Add</button></form>';
 });
@@ -227,7 +228,7 @@ function holderFields(h) {
 }
 outpost.page("/holder", { title: "Who holds it" }, function (req) {
   var l = get("holders"), h = by(l, req.query.id || ""), error = "", stock = items();
-  if (!h) return gone("holder");
+  if (!h) return gone("That holder has been removed.");
   if (req.method === "POST") {
     var f = req.form;
     if (f.action === "owner") { error = own.save(req, h); if (!error) { put("holders", l); return { redirect: "/holder?id=" + h.id }; } }
@@ -240,7 +241,7 @@ outpost.page("/holder", { title: "Who holds it" }, function (req) {
     else { h.name = tidy(f.name, 80); h.kind = pick(HOLDERS, f.kind, "Other"); h.place = tidy(f.place, 120); h.contact = tidy(f.contact, 300); h.open = !!f.open; delete h.locked; put("holders", l); return { redirect: "/holder?id=" + h.id }; }
   }
   var stock_ = stock.filter(function (i) { return i.holder === h.id; });
-  return "<p>" + link("/holders", "Who holds it") + "</p><h1>" + e(h.name) + "</h1><p>" + [e(h.kind), e(h.place), h.contact ? "Contact: <strong>" + e(h.contact) + "</strong>" : ""].filter(Boolean).join(", ") + "</p>" +
+  return "<p>" + link("/holders", "Who holds it") + "</p><h1>" + e(h.name) + "</h1><p>" + [e(T(h.kind)), e(h.place), h.contact ? "Contact: <strong>" + e(h.contact) + "</strong>" : ""].filter(Boolean).join(", ") + "</p>" +
     (stock_.length ? stockTable(stock_, l, false, req) : "<p>Nothing listed yet.</p>") + "<p>" + link("/", "Add an item", { holder: h.id }, "button") + "</p>" + alarm(error) +
     (!own.possible(req, h) ? own.only(h, "the people looking after " + e(h.name)) : '<details><summary>Change these details</summary><form method="post" class="form">' + holderFields(h) + own.field(req, h) + '<button>Save</button><button name="action" value="remove" class="quiet">Remove</button></form></details>' + own.settings(req, h));
 });
@@ -282,7 +283,7 @@ outpost.page("/kits", { title: "Kits", offline: true }, function (req) {
 });
 outpost.page("/kit", { title: "Kits" }, function (req) {
   var l = get("kits"), k = by(l, req.query.id || ""), stock = items(), error = "";
-  if (!k) return gone("kit");
+  if (!k) return gone("That kit has been removed.");
   if (req.method === "POST") {
     var f = req.form, n = Math.max(1, Math.floor(number(f.n) || 1));
     if (f.action === "owner") error = own.save(req, k);
@@ -324,7 +325,7 @@ outpost.page("/kit", { title: "Kits" }, function (req) {
 
 // --- Requests ---------------------------------------------------------------
 function requestFields(r) {
-  return names() + input("What is needed", "item", r.item, { must: true, list: "names", max: 60 }) + '<div class="pair">' + input("Amount", "count", r.count || 1, { type: "number" }) + input("Unit", "unit", r.unit, { max: 20, hint: "optional" }) + "</div>" + select("When", "when", URGENT, r.when || "soon") +
+  return names() + input("What is needed", "item", r.item, { must: true, list: "names", max: 60 }) + '<div class="pair">' + input("Amount", "count", r.count || 1, { type: "number" }) + input("Unit", "unit", r.unit, { max: 20, hint: "optional" }) + "</div>" + select("When", "when", told(URGENT), r.when || "soon") +
     input("Who needs it", "who", r.who, { must: true }) + input("Where", "place", r.place, { hint: "optional", max: 120 }) + input("How to reach you", "contact", r.contact, { must: true, max: 300 }) + input("Why", "why", r.why, { hint: "optional", max: 200 });
 }
 function readRequest(f, r) {
@@ -355,7 +356,7 @@ outpost.page("/requests", { title: "Supply requests", offline: true }, function 
 function promised(req, p) { return !!(p && p.by && req.user && p.by === req.user.id); }
 outpost.page("/request", { title: "Supply request" }, function (req) {
   var l = get("requests"), r = by(l, req.query.id || ""), error = "";
-  if (!r) return gone("request");
+  if (!r) return gone("That request has been removed.");
   if (req.method === "POST") {
     var f = req.form;
     if (f.action === "promise") {

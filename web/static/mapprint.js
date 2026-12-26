@@ -2,6 +2,8 @@
    itself is drawn by map.js. Sizes here are in CSS pixels, 96 to the inch. */
 (function () {
   "use strict";
+  // Dates as the device likes them, or in the language of the page.
+  var LOC = document.documentElement.lang === "en" ? undefined : document.documentElement.lang;
   var M = window.outpostMap, doc = document, form = doc.querySelector("[data-map-print]"), open = doc.querySelector("[data-map-print-open]");
   if (!M || !form || !open || !HTMLCanvasElement.prototype.toBlob || !M.now) return;
   function $(s) { return form.querySelector(s); }
@@ -219,7 +221,7 @@
     if (id) for (var i = 0; i < p.rows; i++) for (var j = 0; j < p.cols; j++) { var q = Math.min(8, 34 / p.cols, 28 / p.rows); g.strokeStyle = "#000"; g.lineWidth = .6; g.fillStyle = i === r && j === c ? "#000" : "#fff"; g.fillRect(nx - q * p.cols / 2 + j * q, y0 + 44 + i * q, q, q); g.strokeRect(nx - q * p.cols / 2 + j * q, y0 + 44 + i * q, q, q); }
     var map = M.now().map, foot = l.h - EDGE - 4;
     text(g, info + (info ? " " : "") + "WGS 84. Up is true north, so allow for the difference to magnetic north.", X, foot - 12, "8.5px");
-    text(g, "© OpenStreetMap contributors" + (map.date ? ", map downloaded " + map.date : "") + ". Printed " + new Date().toLocaleDateString() + " by " + doc.querySelector(".brand").textContent.trim() + ". Trails may have closed or moved since.", X, foot, "8.5px");
+    text(g, "© OpenStreetMap contributors" + (map.date ? ", map downloaded " + map.date : "") + ". Printed " + new Date().toLocaleDateString(LOC) + " by " + doc.querySelector(".brand").textContent.trim() + ". Trails may have closed or moved since.", X, foot, "8.5px");
     return cv;
   }
   function eachTile(s, tz, fn) {

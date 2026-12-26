@@ -3,6 +3,8 @@
    e-ink screens. Written in old-style JavaScript for old devices. */
 (function () {
   "use strict";
+  // Dates as the device likes them, or in the language of the page.
+  var LOC = document.documentElement.lang === "en" ? undefined : document.documentElement.lang;
   var doc = document;
   function $(s) { return doc.querySelector(s); }
   function each(s, f) { Array.prototype.forEach.call(doc.querySelectorAll(s), f); }
@@ -50,7 +52,7 @@
     ask: function (u, o) {
       o = o || {}; o.headers = o.headers || {};
       if (me) o.headers["X-Outpost"] = me;
-      if (hide && o.credentials === "omit") o.headers["X-Hide"] = hide;
+      if (o.credentials === "omit") { o.headers["X-Lang"] = doc.documentElement.lang; if (hide) o.headers["X-Hide"] = hide; }
       return fetch(u, o).then(ours);
     }
   };
@@ -76,7 +78,7 @@
   }
   function version(old) {
     var line = $("[data-app-version]"), at = load("appAt", 0);
-    line.textContent = old ? "The app on this device is out of date." : (at ? "The app is up to date, as of " + new Date(at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "The app has not checked for a new version yet") + ". It checks by itself in range.";
+    line.textContent = old ? "The app on this device is out of date." : (at ? "The app is up to date, as of " + new Date(at).toLocaleString(LOC, { dateStyle: "medium", timeStyle: "short" }) : "The app has not checked for a new version yet") + ". It checks by itself in range.";
   }
   function refreshApp() {
     var again = function () { location.reload(); };
@@ -615,7 +617,7 @@
       return;
     }
     if (location.pathname === "/offline") { note("The outpost is out of range. You can still open everything listed here."); return; }
-    note("Out of range. This page is from " + new Date(live ? live.asOf() : Number(doc.body.getAttribute("data-rendered")) * 1000).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) + ". " + (can ? "Greyed-out links are not on this device. " : ""));
+    note("Out of range. This page is from " + new Date(live ? live.asOf() : Number(doc.body.getAttribute("data-rendered")) * 1000).toLocaleString(LOC, { dateStyle: "medium", timeStyle: "short" }) + ". " + (can ? "Greyed-out links are not on this device. " : ""));
     if (can) { var all = doc.createElement("a"); all.href = "/offline"; all.textContent = "See what is saved"; line.appendChild(all); }
   }
   // live.js calls this with every answer, or when there is none.
@@ -900,6 +902,8 @@
       .then(function () { keep("stale", load("stale", []).filter(function (x) { return x !== u; })); renew(); }).catch(function () {});
   }
   function autoSync() {
+    // Everything saved is fetched again in another language.
+    if (load("lang", "en") !== doc.documentElement.lang) { ["menued", "basics", "synced"].forEach(function (k) { keep(k, 0); }); keep("lang", doc.documentElement.lang); }
     getPeople();
     shelve().catch(function () {});
     if (can) worker.then(renew).catch(function () {});
@@ -978,7 +982,7 @@
       var n = Object.keys(load("saved", {}, id)).length, w = unsent(id), li = doc.createElement("li"), t = doc.createElement("strong"), p = doc.createElement("p"), row = doc.createElement("p");
       function add(label, go) { var b = doc.createElement("button"); b.type = "button"; b.textContent = label; b.onclick = go; row.appendChild(b); row.appendChild(doc.createTextNode(" ")); }
       li.className = "item"; t.textContent = l[id].name; p.className = "meta";
-      p.textContent = "Last visited " + new Date(l[id].seen).toLocaleDateString() + ". " + (n ? n + (n === 1 ? " page" : " pages") + " saved" : "No pages saved") + (w ? ", " + w + " waiting to be sent there" : "") + ".";
+      p.textContent = "Last visited " + new Date(l[id].seen).toLocaleDateString(LOC) + ". " + (n ? n + (n === 1 ? " page" : " pages") + " saved" : "No pages saved") + (w ? ", " + w + " waiting to be sent there" : "") + ".";
       if (root.getAttribute("data-range") === "out") add("Open what I saved there", function () { tellWorker(id).then(function () { location.href = "/offline"; }); });
       add("Delete it from this device", function () {
         if (!window.confirm("Delete everything this device kept from " + l[id].name + "?" + (w ? " What is waiting to be sent there is lost." : "") + " Your account there stays.")) return;
@@ -1054,7 +1058,7 @@
         // What was picked by hand is easily lost among what was synced.
         if (mine.length && mine.length < urls.length) put("you", "Saved by you", mine);
         Object.keys(groups).sort(function (a, b) { return groups[a].rank - groups[b].rank || groups[a].name.localeCompare(groups[b].name); }).forEach(function (g) { put(g, groups[g].name, groups[g].urls); });
-        status("[data-saved-total]", urls.length ? urls.length + (urls.length === 1 ? " page, " : " pages, ") + size(sum) + (when ? ". Last synced " + new Date(when).toLocaleString() + "." : ".") : "Nothing saved yet. Press “Save for offline” at the bottom of a page, or choose collections to keep below.");
+        status("[data-saved-total]", urls.length ? urls.length + (urls.length === 1 ? " page, " : " pages, ") + size(sum) + (when ? ". Last synced " + new Date(when).toLocaleString(LOC) + "." : ".") : "Nothing saved yet. Press “Save for offline” at the bottom of a page, or choose collections to keep below.");
         $("[data-find]").hidden = $("[data-edit]").hidden = !urls.length;
       });
     };

@@ -1,9 +1,9 @@
 {{define "content"}}{{$d := .Data}}<div class="wrap read"><h1>Carry updates</h1>
 <p>Outposts with no connection to each other stay in step when someone walks between them. Pick up the news here, hand it over at the next outpost, and bring theirs back.</p>
-{{if $d.Error}}<p class="error" role="alert">{{$d.Error}}.</p>{{end}}{{with $d.Receipt}}{{template "receipt" .}}{{end}}{{with $d.Home}}{{if .Key}}<p><a class="button main" href="/carry/parcel?pictures=1&amp;for={{.Key}}" download>Take a parcel back to {{.Name}}</a></p>{{end}}{{end}}
+{{if $d.Error}}<p class="error" role="alert">{{t $d.Error}}.</p>{{end}}{{with $d.Receipt}}{{template "receipt" .}}{{end}}{{with $d.Home}}{{if .Key}}<p><a class="button main" href="/carry/parcel?pictures=1&amp;for={{.Key}}" download>Take a parcel back to {{.Name}}</a></p>{{end}}{{end}}
 <section id="ways"><h2>Ways to carry</h2><ul class="list">
 <li class="item"><a href="#pick-up"><strong>As a file</strong></a><p>Everything, with pictures and files if you like. Works at every outpost, with a phone, a laptop or a USB stick.</p></li>
-{{range $d.Ways}}<li class="item"><a href="{{.URL}}"><strong>{{.Name}}</strong></a>{{if .Linked}} {{if .Ready}}<span class="tag signed">Ready at {{$.Site}}</span>{{else}}<span class="tag">Not set up at {{$.Site}}</span>{{end}}{{end}}<p>{{.About}}</p>{{if and .Linked (not .Ready) $.Operator}}<p><a href="/operator/links">Set it up under Links</a></p>{{end}}</li>
+{{range $d.Ways}}<li class="item"><a href="{{.URL}}"><strong>{{t .Name}}</strong></a>{{if .Linked}} {{if .Ready}}<span class="tag signed">Ready at {{$.Site}}</span>{{else}}<span class="tag">Not set up at {{$.Site}}</span>{{end}}{{end}}<p>{{t .About}}</p>{{if and .Linked (not .Ready) $.Operator}}<p><a href="/operator/links">Set it up under Links</a></p>{{end}}</li>
 {{end}}</ul><p><a class="button" href="/carry/read">Read what you carry</a></p></section>
 {{if not .Demo}}<section id="auto" data-runner hidden><h2>Let the app do it</h2><p>Do you often go from one outpost to another? Then this app can carry for you. Whenever it is open and in range of an outpost, it hands over what you have from others and picks up what is new.</p>
 <form class="form"><label class="radio"><input type="checkbox" name="on"> <span>Carry news by itself<span class="hint">Only on this device. Off unless you turn it on.</span></span></label>
@@ -20,7 +20,7 @@
 <p class="hint">For a named outpost, the parcel leaves out what is known to have arrived there.</p>
 <p>Always inside: bulletins, posts, pages, places on the map, and listings from the market, supplies and other plugins.</p>
 <label class="radio"><input type="checkbox" name="pictures" value="1" checked> Pictures{{if $d.Pictures}}, up to {{size $d.Pictures}}{{end}}</label>
-{{if $d.Files}}<details><summary>Library files, maps and apps</summary>{{$g := ""}}{{range $d.Files}}{{if ne .Group $g}}{{$g = .Group}}<h3>{{.Group}}</h3>{{end}}<label class="pick"><input type="checkbox" name="file" value="{{.Path}}"> <span>{{.Title}} <span class="size">{{size .Size}}</span></span></label>{{end}}</details>{{end}}
+{{if $d.Files}}<details><summary>Library files, maps and apps</summary>{{$g := ""}}{{range $d.Files}}{{if ne .Group $g}}{{$g = .Group}}<h3>{{t .Group}}</h3>{{end}}<label class="pick"><input type="checkbox" name="file" value="{{.Path}}"> <span>{{.Title}} <span class="size">{{size .Size}}</span></span></label>{{end}}</details>{{end}}
 {{if $d.Program}}<label class="radio"><input type="checkbox" name="program" value="1"> OpenOutpost itself, version {{$d.Version}}, {{size $d.Program}}</label>{{end}}
 {{if $d.Tools}}<label class="radio"><input type="checkbox" name="tools" value="1"> OpenOutpost and the dev kit, for changing it, {{size $d.Tools}} more</label>{{end}}
 <label>Your name <span class="hint">optional, for the delivery log</span><input name="runner" maxlength="60" data-remember="author"></label>

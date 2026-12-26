@@ -113,7 +113,7 @@ func (s *Server) offline(w http.ResponseWriter, r *http.Request) {
 	if h, _, err := net.SplitHostPort(host); err == nil {
 		host = h
 	}
-	d := map[string]any{"Packs": s.packs(s.hides(r)), "Archives": s.lib.Archives(), "What": r.URL.Query().Get("what"), "Categories": Categories}
+	d := map[string]any{"Packs": s.packs(s.hides(r), tongueOf(r)), "Archives": s.lib.Archives(), "What": r.URL.Query().Get("what"), "Categories": Categories}
 	if s.opt.HTTPSPort != "" {
 		d["Own"] = s.ownURL()
 		d["Secure"] = "https://" + net.JoinHostPort(strings.Trim(host, "[]"), s.opt.HTTPSPort) + "/offline"
@@ -174,7 +174,7 @@ func (s *Server) collect(what string, all bool, when span, h hiding) (string, []
 	var out []part
 	switch kind {
 	case "all":
-		for _, p := range s.packs(h) {
+		for _, p := range s.packs(h, nil) {
 			_, more := s.collect(p.ID, all, when, h)
 			out = append(out, more...)
 		}

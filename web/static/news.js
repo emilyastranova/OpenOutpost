@@ -3,6 +3,8 @@
    cannot be opened out of range. Everything here is an extra. */
 (function () {
   "use strict";
+  // Dates as the device likes them, or in the language of the page.
+  var LOC = document.documentElement.lang === "en" ? undefined : document.documentElement.lang;
   var doc = document, root = doc.documentElement;
   if (!window.fetch || !window.Promise || !window.localStorage || !window.outpost) return;
   function $(s) { return doc.querySelector(s); }
@@ -112,7 +114,7 @@
     function version(r) { return r.getAttribute("data-version"); }
     function kind(r) { return r.getAttribute("data-kind"); }
     function unread(r) { return read[key(r)] !== version(r); }
-    function origin(r) { var h = r.parentNode.querySelector("h2 .hint"); return h ? h.textContent.replace(/^brought from /, "").replace(/, which.*/, "") : ""; }
+    function origin(r) { return r.parentNode.getAttribute("data-from") || ""; }
     function seen(r) { return only[kind(r)] || !Object.keys(only).length; }
     function setRead(r, on) { if (on) read[key(r)] = version(r); else delete read[key(r)]; saveRead(); draw(); mark(); }
     claim(rows.map(function (r) { return { key: key(r), version: version(r), url: r.getAttribute("data-url"), mine: r.hasAttribute("data-mine") }; }));
@@ -144,7 +146,7 @@
       openAll.hidden = !rows.some(function (r) { return !r.hidden && unread(r); }); readAll.hidden = !left.length; undo.hidden = !before;
       toggle.textContent = everything ? "Show only what is new" : "Show earlier things too"; toggle.hidden = !start.length;
       var t = load("newsAt", 0);
-      done.hidden = !!left.length || !t; done.textContent = t ? "Last checked " + new Date(t).toLocaleString() + "." : "";
+      done.hidden = !!left.length || !t; done.textContent = t ? "Last checked " + new Date(t).toLocaleString(LOC) + "." : "";
     };
     function bind(r) {
       r.addEventListener("toggle", function () { if (r.open && read && unread(r) && !r.hasAttribute("data-kept")) setRead(r, true); r.removeAttribute("data-kept"); });
@@ -208,7 +210,7 @@
     l.forEach(function (r) {
       if (r.told || now < r.at - r.lead * 60000) return;
       r.told = true; changed = true;
-      var t = new Date(r.at), text = r.title + (r.at > now ? " starts " : " started ") + (iso(t) === iso(new Date()) ? "today" : t.toLocaleDateString()) + " at " + two(t.getHours()) + ":" + two(t.getMinutes()) + (r.place ? ", " + r.place : "") + "." + (version(r.key) && r.version && version(r.key) !== r.version ? " It has changed since you set this reminder." : "");
+      var t = new Date(r.at), text = r.title + (r.at > now ? " starts " : " started ") + (iso(t) === iso(new Date()) ? "today" : t.toLocaleDateString(LOC)) + " at " + two(t.getHours()) + ":" + two(t.getMinutes()) + (r.place ? ", " + r.place : "") + "." + (version(r.key) && r.version && version(r.key) !== r.version ? " It has changed since you set this reminder." : "");
       tell(text, r.url); shout(r.title, text, r.url, r.url);
     });
     if (changed || l.length !== reminders().length) saveReminders(l);
@@ -220,7 +222,7 @@
     l.sort(function (a, b) { return a.at - b.at; }).forEach(function (r) {
       var li = el("li", "", "item"), a = el("a", r.title), b = el("button", "Forget it", "plain"); a.href = r.url; b.type = "button"; b.setAttribute("aria-label", "Forget the reminder for " + r.title);
       b.onclick = function () { saveReminders(reminders().filter(function (x) { return x.url !== r.url; })); };
-      li.appendChild(a); li.appendChild(el("p", new Date(r.at).toLocaleString([], { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }), "meta")); li.appendChild(b); ul.appendChild(li);
+      li.appendChild(a); li.appendChild(el("p", new Date(r.at).toLocaleString(LOC, { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }), "meta")); li.appendChild(b); ul.appendChild(li);
     });
   }
   all("[data-remind]").forEach(function (e) {

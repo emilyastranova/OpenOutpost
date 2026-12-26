@@ -10,7 +10,7 @@ var DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "S
 var MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 var ANSWERS = [["yes", "Going"], ["maybe", "Maybe"], ["no", "Can't come"]];
 var DAY = 86400000, MOST = 1000, MOST_ANSWERS = 500;
-var e = outpost.escape, own = outpost.owner;
+var e = outpost.escape, own = outpost.owner, T = outpost.t; // T is for the lists above
 
 // --- Days and times ----------------------------------------------------------
 function two(n) { return (n < 10 ? "0" : "") + n; }
@@ -23,7 +23,7 @@ function parse(s) { // a day such as 2026-12-25, or null
 function iso(t) { return new Date(t).toISOString().slice(0, 10); }
 function clock(s) { var m = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(String(s || "").trim()); return m ? two(+m[1]) + ":" + m[2] : ""; }
 function minutes(s) { return s ? +s.slice(0, 2) * 60 + +s.slice(3) : 0; }
-function long(t, year) { var d = new Date(t); return DAYS[d.getUTCDay()] + " " + d.getUTCDate() + " " + MONTHS[d.getUTCMonth()] + (year ? " " + d.getUTCFullYear() : ""); }
+function long(t, year) { var d = new Date(t); return T(DAYS[d.getUTCDay()]) + " " + d.getUTCDate() + " " + T(MONTHS[d.getUTCMonth()]) + (year ? " " + d.getUTCFullYear() : ""); }
 function dayTag(t, year) { return '<span data-day="' + iso(t) + '">' + long(t, year) + "</span>"; }
 function weekStart(t) { return t - ((new Date(t).getUTCDay() + 6) % 7) * DAY; }
 
@@ -74,10 +74,10 @@ function off(v, t) { return !!v.off || skipped(v, t); }
 
 function repeatText(v) {
   if (!v.repeat) return "";
-  var t = parse(v.date), d = new Date(t), nth = ["first", "second", "third", "fourth", "fifth"][Math.floor((d.getUTCDate() - 1) / 7)];
-  var on = (v.days && v.days.length ? v.days.slice().sort(function (a, b) { return (a + 6) % 7 - (b + 6) % 7; }) : [d.getUTCDay()]).map(function (x) { return DAYS[x]; });
+  var t = parse(v.date), d = new Date(t), nth = [T("first"), T("second"), T("third"), T("fourth"), T("fifth")][Math.floor((d.getUTCDate() - 1) / 7)];
+  var on = (v.days && v.days.length ? v.days.slice().sort(function (a, b) { return (a + 6) % 7 - (b + 6) % 7; }) : [d.getUTCDay()]).map(function (x) { return T(DAYS[x]); });
   var list = on.length > 1 ? on.slice(0, -1).join(", ") + " and " + on[on.length - 1] : on[0];
-  var s = { day: "Every day", week: "Every " + list, "2week": "Every 2 weeks on " + list, month: "Every month on day " + d.getUTCDate(), nth: "The " + nth + " " + DAYS[d.getUTCDay()] + " of every month", last: "The last " + DAYS[d.getUTCDay()] + " of every month", year: "Every year" }[v.repeat];
+  var s = { day: "Every day", week: "Every " + list, "2week": "Every 2 weeks on " + list, month: "Every month on day " + d.getUTCDate(), nth: "The " + nth + " " + T(DAYS[d.getUTCDay()]) + " of every month", last: "The last " + T(DAYS[d.getUTCDay()]) + " of every month", year: "Every year" }[v.repeat];
   return s + (v.last ? ", until " + long(parse(v.last), true) : "");
 }
 function times(v) { return !v.start ? (span(v) ? "" : "All day") : v.start + (v.end && !span(v) ? " to " + v.end : ""); }
@@ -140,7 +140,7 @@ function from(v) { return v.far ? "From " + e(v.far.from) + (v.far.trusted ? "" 
 function row(v, t, plain) {
   var g = going(v, t), no = off(v, t);
   return '<li class="item event' + (no ? " off" : "") + '"><p class="time">' + e(v.start || "All day") + '</p><div><a href="' + e(link(v, t)) + '"><strong>' + e(v.title) + "</strong></a>" + (no ? tag("Cancelled", "bad") : "") +
-    '<p class="meta">' + [e(v.cat), v.place && e(v.place), v.host && "with " + e(v.host), v.repeat && e(repeatText(v).replace(/^[ET]/, function (c) { return c.toLowerCase(); })), span(v) && "until " + long(parse(v.endDate) - parse(v.date) + t), g && g + " going", from(v)].filter(Boolean).join(", ") + "</p>" + (plain ? outpost.markdown(v.details, v.far ? v.far.code : "") : "") + "</div></li>";
+    '<p class="meta">' + [e(T(v.cat)), v.place && e(v.place), v.host && "with " + e(v.host), v.repeat && e(repeatText(v).replace(/^[A-Z]/, function (c) { return c.toLowerCase(); })), span(v) && "until " + long(parse(v.endDate) - parse(v.date) + t), g && g + " going", from(v)].filter(Boolean).join(", ") + "</p>" + (plain ? outpost.markdown(v.details, v.far ? v.far.code : "") : "") + "</div></li>";
 }
 function matches(v, q) { var t = [v.title, v.details, v.place, v.host, v.cat].join(" ").toLowerCase(); return q.toLowerCase().split(/\s+/).every(function (w) { return t.indexOf(w) >= 0; }); }
 function gather(list, a, b, each) {
@@ -186,10 +186,10 @@ outpost.page("/", { title: "Calendar", nav: true, offline: true, also: function 
   function to(o) { var x = {}; [keep, o].forEach(function (s) { Object.keys(s).forEach(function (k) { if (s[k]) x[k] = s[k]; }); }); return e(outpost.url("/", x)); }
   var d = new Date(today()), y = m ? +m[1] : d.getUTCFullYear(), mo = m ? Math.min(11, Math.max(0, m[2] - 1)) : d.getUTCMonth();
   html += '<p class="cal-bar"><a class="button main" href="' + e(outpost.url("/add")) + '">Add an event</a> <span class="switch"><a href="' + to({}) + '"' + (m ? "" : ' class="on" aria-current="true"') + '>List</a><a href="' + to({ month: iso(today()).slice(0, 7) }) + '"' + (m ? ' class="on" aria-current="true"' : "") + ">Month</a></span></p>" +
-    '<details class="cal-find"' + (q || cat ? " open" : "") + '><summary>Search and filter</summary><form class="form filters">' + (m ? '<input type="hidden" name="month" value="' + m[0] + '">' : "") + '<label>Find<input type="search" name="q" value="' + e(q) + '"></label><label>Kind<select name="cat">' + option("", "All", cat) + CATS.map(function (c) { return option(c, c, cat); }).join("") + "</select></label><button>Show</button></form></details>";
+    '<details class="cal-find"' + (q || cat ? " open" : "") + '><summary>Search and filter</summary><form class="form filters">' + (m ? '<input type="hidden" name="month" value="' + m[0] + '">' : "") + '<label>Find<input type="search" name="q" value="' + e(q) + '"></label><label>Kind<select name="cat">' + option("", "All", cat) + CATS.map(function (c) { return option(c, T(c), cat); }).join("") + "</select></label><button>Show</button></form></details>";
   if (m) {
     var first = Date.UTC(y, mo, 1), before = new Date(first - DAY), after = new Date(Date.UTC(y, mo + 1, 1)), size = new Date(Date.UTC(y, mo + 1, 0)).getUTCDate();
-    html += '<div class="month-head"><a class="button" href="' + to({ month: iso(before).slice(0, 7) }) + '" aria-label="' + MONTHS[before.getUTCMonth()] + '">‹</a><h2>' + MONTHS[mo] + " " + y + '</h2><a class="button" href="' + to({ month: iso(after).slice(0, 7) }) + '" aria-label="' + MONTHS[after.getUTCMonth()] + '">›</a></div>' +
+    html += '<div class="month-head"><a class="button" href="' + to({ month: iso(before).slice(0, 7) }) + '" aria-label="' + T(MONTHS[before.getUTCMonth()]) + '">‹</a><h2>' + T(MONTHS[mo]) + " " + y + '</h2><a class="button" href="' + to({ month: iso(after).slice(0, 7) }) + '" aria-label="' + T(MONTHS[after.getUTCMonth()]) + '">›</a></div>' +
       grid(list, y, mo) + (byDay(gather(list, first, first + (size - 1) * DAY, 31)) || "<p>Nothing this month" + (q || cat ? " that matches" : "") + ".</p>");
   } else {
     // A long daily or weekly series would crowd out the rest, so only its next few times are listed.
@@ -225,7 +225,7 @@ function answerForm(req, v, t, error) {
   var counts = [n.yes + " going", n.maybe && n.maybe + " maybe", n.waits && n.waits + " waiting"].filter(Boolean).join(", ") + (v.far && !v.repeat && v.going ? " here, and " + v.going + " at " + e(v.far.from) : "");
   return '<section class="rsvp" id="answer"><h2>Are you coming?</h2><p><strong>' + counts + "</strong>" + (v.room ? ". " + (left ? "Room for " + left + " more of " + v.room + "." : "It is full. If you answer Going, you are put on the waiting list.") : ".") + "</p>" + alarm(error) +
     '<form method="post" class="form" action="' + e(link(v, t)) + '" data-later="answer" data-keep-code="' + e(spot) + '"><input type="hidden" name="action" value="answer"><fieldset class="choices"><legend class="sr">Your answer</legend>' +
-    ANSWERS.map(function (a) { return '<label><input type="radio" name="answer" value="' + a[0] + '" required' + (f.answer === a[0] ? " checked" : "") + "><span>" + a[1] + "</span></label>"; }).join("") + "</fieldset>" +
+    ANSWERS.map(function (a) { return '<label><input type="radio" name="answer" value="' + a[0] + '" required' + (f.answer === a[0] ? " checked" : "") + "><span>" + T(a[1]) + "</span></label>"; }).join("") + "</fieldset>" +
     (req.user ? "" : '<label>Your name<input name="name" maxlength="60" required data-remember="author" value="' + e(f.name || "") + '"></label>') +
     '<div class="pair"><label>How many, with you<input type="number" name="count" min="1" max="20" value="' + e(String(f.count || 1)) + '"></label><label>Note for the host <span class="hint">optional</span><input name="note" maxlength="200" value="' + e(f.note || "") + '"></label></div>' +
     (req.user ? "" : '<details data-code-box><summary>I answered before and want to change it</summary><label>Code <span class="hint">given with your first answer</span><input name="code" maxlength="40" autocomplete="off" value="' + e(error ? f.code || "" : "") + '"></label></details>') +
@@ -278,7 +278,7 @@ outpost.page("/event", { title: "Event" }, function (req) {
   }
   var no = off(v, t), over = ends(v, t) <= now(), can = !v.far && own.possible(req, v);
   var facts = [["When", when(v, t) + (v.repeat ? "<br>" + e(repeatText(v)) : "")], ["Where", v.place && placeLink(v)], ["Host", e(v.host || "")], ["Contact", e(v.contact || "")], ["Cost", e(v.cost || "")], ["Bring", e(v.bring || "")]].filter(function (f) { return f[1]; });
-  var html = '<p><a href="' + e(outpost.url("/")) + '">Calendar</a></p><div data-news="x:calendar:' + e(key(v)) + '"><h1>' + e(v.title) + "</h1><p class=\"meta\"><span>" + e(v.cat) + "</span>" + tag(v.far ? "From " + v.far.from + (v.far.trusted ? "" : ", not confirmed") : "Community") + "</p>" +
+  var html = '<p><a href="' + e(outpost.url("/")) + '">Calendar</a></p><div data-news="x:calendar:' + e(key(v)) + '"><h1>' + e(v.title) + "</h1><p class=\"meta\"><span>" + e(T(v.cat)) + "</span>" + tag(v.far ? "From " + v.far.from + (v.far.trusted ? "" : ", not confirmed") : "Community") + "</p>" +
     (no ? '<p class="error"><strong>Cancelled.</strong> ' + e(v.off ? v.why || "" : "Only this day is cancelled.") + "</p>" : over ? '<p class="notice">This is over.</p>' : v.was ? '<p class="notice"><strong>Changed.</strong> It was ' + e(v.was) + "</p>" : "") + told +
     '<dl class="facts">' + facts.map(function (f) { return "<div><dt>" + f[0] + "</dt><dd>" + f[1] + "</dd></div>"; }).join("") + "</dl>" + outpost.markdown(v.details, v.far ? v.far.code : "");
   if (!no && !over) html += '<div class="event-tools"><a class="button" href="' + e(outpost.url("/event.ics", { id: key(v) })) + '">Add to my phone\'s calendar</a> <span data-remind hidden data-title="' + e(v.title) + '" data-key="x:calendar:' + e(key(v)) + '" data-url="' + e(link(v, t)) + '" data-at="' + iso(t) + "T" + (v.start || "09:00") + '" data-place="' + e(v.place) + '"><select aria-label="How long before"><option value="60">1 hour before</option><option value="1440" selected>1 day before</option><option value="10080">1 week before</option></select> <button type="button">Remind me</button></span> <button type="button" data-save hidden>Save for offline</button> <span data-save-status role="status"></span></div>';
@@ -304,15 +304,15 @@ function check(name, label, on, hint) { return '<label class="radio"><input type
 function fields(req, v) {
   var on = v.days || [], places = outpost.places();
   return input("What is happening", "title", v, "", " required") +
-    '<div class="pair">' + input("Day", "date", v, "", ' type="date" required') + '<label>Kind<select name="cat">' + CATS.map(function (c) { return option(c, c, v.cat || "Gathering"); }).join("") + "</select></label></div>" +
+    '<div class="pair">' + input("Day", "date", v, "", ' type="date" required') + '<label>Kind<select name="cat">' + CATS.map(function (c) { return option(c, T(c), v.cat || "Gathering"); }).join("") + "</select></label></div>" +
     '<div class="pair">' + input("Starts", "start", v, "empty means all day", ' type="time"') + input("Ends", "end", v, "optional", ' type="time"') + "</div>" +
     '<details' + (v.endDate ? " open" : "") + "><summary>It lasts more than one day</summary>" + input("Last day", "endDate", v, "", ' type="date"') + "</details>" +
     input("Where", "place", v, places.length ? "pick a place from the map, or describe it" : "optional", places.length ? ' list="places"' : "") + (places.length ? '<datalist id="places">' + places.slice(0, 300).map(function (p) { return '<option value="' + e(p.name) + '">'; }).join("") + "</datalist>" : "") +
     '<label>Details<textarea name="details" data-md rows="5" maxlength="' + FIELDS.details + '">' + e(v.details || "") + "</textarea></label>" + outpost.markdownHelp +
     '<div class="pair">' + input("Who is hosting", "host", v, "a person or group") + input("How to reach them", "contact", v, "optional") + "</div>" +
     '<div class="pair">' + input("Cost", "cost", v, "optional") + input("What to bring", "bring", v, "optional") + "</div>" +
-    '<fieldset><legend>Repeats</legend><label class="sr" for="repeat">How often</label><select name="repeat" id="repeat" data-shows="repeat">' + REPEATS.map(function (r) { return option(r[0], r[1], v.repeat || ""); }).join("") + "</select>" +
-    '<div data-shown-for="week 2week"><p class="hint">On these days. If you tick none, it is the weekday of the first day.</p><p class="weekdays">' + [1, 2, 3, 4, 5, 6, 0].map(function (d) { return '<label><input type="checkbox" name="wd' + d + '" value="1"' + (on.indexOf(d) >= 0 ? " checked" : "") + "><span>" + DAYS[d].slice(0, 3) + "</span></label>"; }).join("") + "</p></div>" +
+    '<fieldset><legend>Repeats</legend><label class="sr" for="repeat">How often</label><select name="repeat" id="repeat" data-shows="repeat">' + REPEATS.map(function (r) { return option(r[0], T(r[1]), v.repeat || ""); }).join("") + "</select>" +
+    '<div data-shown-for="week 2week"><p class="hint">On these days. If you tick none, it is the weekday of the first day.</p><p class="weekdays">' + [1, 2, 3, 4, 5, 6, 0].map(function (d) { return '<label><input type="checkbox" name="wd' + d + '" value="1"' + (on.indexOf(d) >= 0 ? " checked" : "") + "><span>" + T(DAYS[d]).slice(0, 3) + "</span></label>"; }).join("") + "</p></div>" +
     '<div data-shown-for="day week 2week month nth last year">' + input("Until", "last", v, "empty means it goes on", ' type="date"') + "</div></fieldset>" +
     "<fieldset><legend>Answers</legend>" + check("rsvp", "Ask people if they are coming", v.rsvp !== false, "") + input("Room for", "room", v, "people. Empty means no limit. When it is full, others go on a waiting list.", ' type="number" min="1" max="100000"') + check("private", "Only show me who is coming", v.list === "host", "Others see how many.") + "</fieldset>";
 }
@@ -456,7 +456,7 @@ outpost.search.provide(function (q) {
   return load().concat(others()).filter(function (v) { return next(v) !== undefined && matches(v, q); }).slice(0, 10).map(function (v) { var t = next(v); return { title: v.title, path: link(v).replace(/^\/x\/calendar/, ""), snippet: [long(t), v.start, v.place].filter(Boolean).join(", ") }; });
 });
 own.list(function (id) {
-  return load().filter(function (v) { return v.owner === id; }).map(function (v) { var t = next(v); return { title: v.title, path: "/event?id=" + v.id, snippet: v.off ? "cancelled" : t === undefined ? "over" : long(t) + (v.rsvp ? ", " + going(v, t) + " going" : "") }; });
+  return load().filter(function (v) { return v.owner === id; }).map(function (v) { var t = next(v); return { title: v.title, path: "/event?id=" + v.id, snippet: v.off ? T("cancelled") : t === undefined ? T("over") : long(t) + (v.rsvp ? ", " + going(v, t) + " going" : "") }; });
 });
 outpost.share.provide(function () {
   var out = load().filter(function (v) { return !v.sample && next(v) !== undefined; }).map(function (v) { var o = open(v); o.type = "event"; o.going = going(v, next(v)); return { id: v.id, time: v.time, data: o }; });

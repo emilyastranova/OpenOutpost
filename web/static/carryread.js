@@ -1,6 +1,8 @@
 /* The page for reading parcels on a runner's own device. */
 (function () {
   "use strict";
+  // Dates as the device likes them, or in the language of the page.
+  var LOC = document.documentElement.lang === "en" ? undefined : document.documentElement.lang;
   var doc = document;
   function $(s) { return doc.querySelector(s); }
   var box = $("[data-carry]");
@@ -10,7 +12,7 @@
   function el(tag, text, cls) { var x = doc.createElement(tag); if (text) x.textContent = text; if (cls) x.className = cls; return x; }
   function say(t) { status.textContent = t; }
   function many(n, a, b) { return n + " " + (n === 1 ? a : b); }
-  function day(t) { return new Date(t * 1000).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }); }
+  function day(t) { return new Date(t * 1000).toLocaleDateString(LOC, { day: "numeric", month: "short", year: "numeric" }); }
   function amount(n) { return n < 1e6 ? Math.max(1, Math.round(n / 1000)) + " KB" : (n / 1e6).toFixed(1) + " MB"; }
 
   var prose = Shelf.prose;

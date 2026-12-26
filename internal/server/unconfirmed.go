@@ -342,7 +342,7 @@ func (s *Server) unconfirmedSave(w http.ResponseWriter, r *http.Request) {
 // newsFor adds what only some people are told: operators about parcels that
 // wait for them, and those who chose it about unconfirmed news.
 func (s *Server) newsFor(r *http.Request) []newsItem {
-	out := s.news(s.hides(r))
+	out := s.news(s.hides(r), tongueOf(r))
 	n := len(out)
 	if a := s.user(r); a != nil {
 		for i := range out {
@@ -351,11 +351,12 @@ func (s *Server) newsFor(r *http.Request) []newsItem {
 			if !n.Mine && slices.Contains(n.to, a.Username) {
 				n.You, n.Kind = true, "Mentions you"
 				if n.Who != "" {
-					n.Title = strings.TrimSuffix(n.Who, " (guest)") + " mentioned you: " + n.Title
+					n.Title = strings.TrimSuffix(n.Who, " (guest)") + " " + say(r, "mentioned you:") + " " + n.Title
 				}
 			}
 		}
 	}
+	l, told := tongueOf(r), len(out)
 	if s.mayOperate(r) {
 		out = append(out, s.reportNews()...)
 		for _, w := range s.waiting() {
@@ -373,6 +374,11 @@ func (s *Server) newsFor(r *http.Request) []newsItem {
 			x.HTML = template.HTML("<p>" + clean.Escape(x.Text) + "</p><p>Compare the code with the operator there, then take the parcel in, trust the outpost or delete it.</p>")
 			out = append(out, x)
 		}
+		for i := range out[told:] { // the program wrote all of these
+			x := &out[told+i]
+			x.Title, x.Text = l.text(x.Title), l.text(x.Text)
+			x.HTML = template.HTML(l.language().HTML(string(x.HTML)))
+		}
 	}
 	if s.seesUnconfirmed(r) {
 		since := time.Now().AddDate(0, 0, -newsDays).Unix()
@@ -388,6 +394,9 @@ func (s *Server) newsFor(r *http.Request) []newsItem {
 			}
 			out = append(out, x)
 		}
+	}
+	for i := range out {
+		out[i].Kind = l.text(out[i].Kind)
 	}
 	if len(out) > n {
 		slices.SortStableFunc(out, func(a, b newsItem) int { return int(b.Changed - a.Changed) })

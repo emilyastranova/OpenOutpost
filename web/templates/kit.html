@@ -1,12 +1,12 @@
 {{define "content"}}{{$d := .Data}}<div class="wrap read"><h1>Dev kit and guides</h1>
 <p>What it takes to start, repair or change an outpost, without the Internet.</p>
-<section id="guides"><h2>Guides</h2><ul class="list">{{range $d.Guides}}<li class="item"><a href="/docs/{{.ID}}"><strong>{{.Title}}</strong></a><p class="meta">{{.About}}</p></li>{{end}}</ul></section>
+<section id="guides"><h2>Guides</h2><ul class="list">{{range $d.Guides}}<li class="item"><a href="/docs/{{.ID}}"><strong>{{t .Title}}</strong></a><p class="meta">{{t .About}}</p></li>{{end}}</ul></section>
 {{if $d.Files}}<section id="programs"><h2>Start another outpost</h2>
 <p>OpenOutpost is one file that runs without installing anything. Download the one for your computer, then run it. <a href="/docs/MAINTAINING#start-it">Steps for each system</a></p>
-{{range $d.Groups}}{{if .Files}}<details{{if .Here}} open{{end}}><summary>{{.Name}}</summary><ul class="list">{{range .Files}}<li class="item"><a href="/kit/{{path .Name}}"><strong>{{.Label}}</strong></a><p class="meta">{{.Name}}, {{size .Size}}</p></li>{{end}}</ul></details>{{end}}{{end}}</section>
+{{range $d.Groups}}{{if .Files}}<details{{if .Here}} open{{end}}><summary>{{t .Name}}</summary><ul class="list">{{range .Files}}<li class="item"><a href="/kit/{{path .Name}}"><strong>{{t .Label}}</strong></a><p class="meta">{{.Name}}, {{size .Size}}</p></li>{{end}}</ul></details>{{end}}{{end}}</section>
 {{if $d.Dev}}<section id="dev"><h2>Change OpenOutpost</h2>
 <p>The dev kit is one download with the source code, all libraries, the Go tools and these guides. It installs nothing outside its own folder. Unpack it and open START-HERE.txt.</p>
-{{range $d.Groups}}{{if .Dev}}<h3>{{.Name}}</h3><ul class="list">{{range .Dev}}<li class="item"><a href="/kit/{{path .Name}}"><strong>{{.Label}}</strong></a><p class="meta">{{.Name}}, {{size .Size}}</p></li>{{end}}</ul>{{end}}{{end}}</section>
+{{range $d.Groups}}{{if .Dev}}<h3>{{t .Name}}</h3><ul class="list">{{range .Dev}}<li class="item"><a href="/kit/{{path .Name}}"><strong>{{t .Label}}</strong></a><p class="meta">{{.Name}}, {{size .Size}}</p></li>{{end}}</ul>{{end}}{{end}}</section>
 {{else}}<section id="dev"><h2>Change OpenOutpost</h2><p>{{if $d.Source}}The source code is here, but not the Go tools to build it.{{else}}This outpost has no source code or tools to share.{{end}} An operator can add them. See <a href="/docs/DEVELOPING#make-a-kit">Make a kit</a>.</p></section>{{end}}
 <details><summary>All files</summary><ul class="list">{{range $d.Files}}<li class="item"><a href="/kit/{{path .Name}}">{{.Name}}</a> <span class="meta">{{size .Size}}</span></li>{{end}}</ul>
 <p class="hint">SHA256SUMS lists a checksum for each file, to see if a copy was damaged on the way.</p></details>

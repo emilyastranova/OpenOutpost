@@ -1,6 +1,6 @@
 {{define "content"}}{{$a := .Data}}{{$v := .}}{{$p := $a.Page}}<article class="wrap read"><p class="crumb"><a href="/library#collections">Library</a></p>
 <h1>{{$a.Title}}</h1>
-{{if $a.Notice}}<p class="notice">{{$a.Notice}} <a href="/community/{{$a.Root}}">Read the current version</a></p>{{end}}
+{{if $a.Notice}}<p class="notice">{{t $a.Notice}} <a href="/community/{{$a.Root}}">Read the current version</a></p>{{end}}
 {{template "prov" $a.Prov}}
 <div class="prose">{{$a.HTML}}</div>
 {{if $a.Add}}<p><a class="button" href="/community/new?in={{$a.Root}}">Add a page</a></p>{{else}}<p class="hint">Only the person who started this collection and their helpers can add pages.{{template "guestlink" $a.Access}}</p>{{end}}

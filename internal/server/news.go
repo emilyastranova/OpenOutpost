@@ -57,7 +57,7 @@ func shorten(s string, n int) string {
 }
 
 // news lists what was added, changed or brought here, newest first.
-func (s *Server) news(h hiding) []newsItem {
+func (s *Server) news(h hiding, l *tongue) []newsItem {
 	var out []newsItem
 	since := time.Now().AddDate(0, 0, -newsDays).Unix()
 	kinds := map[string]string{store.Post: "Board", store.Reply: "Reply", store.Bulletin: "Bulletin", store.Page: "Page", store.Place: "Place"}
@@ -119,7 +119,7 @@ func (s *Server) news(h hiding) []newsItem {
 		out = append(out, n)
 	}
 	out = append(out, s.libraryNews(since)...)
-	for _, x := range s.plug.News(h) {
+	for _, x := range s.plug.News(h, l.language()) {
 		if x.Changed < since {
 			continue
 		}
@@ -175,6 +175,7 @@ func (s *Server) apiNews(w http.ResponseWriter, r *http.Request) {
 	}
 	// Devices ask often, and mostly nothing has changed.
 	h := sha256.New()
+	fmt.Fprintln(h, tongueOf(r).code())
 	for _, n := range l {
 		fmt.Fprintln(h, n.Key, n.Version, n.Title, n.Changed, n.Mine, n.You)
 	}
@@ -201,12 +202,12 @@ func (s *Server) newsPage(w http.ResponseWriter, r *http.Request) {
 		day := time.Unix(n.Changed, 0).Format("Monday 2 January")
 		k := day + "\x00" + n.From + fmt.Sprint(n.Trusted)
 		if at[k] == nil {
-			at[k] = &newsGroup{Day: day, From: n.From, Trusted: n.Trusted}
+			at[k] = &newsGroup{Day: inWords(tongueOf(r).language(), day), From: n.From, Trusted: n.Trusted}
 			groups = append(groups, at[k])
 		}
 		at[k].Items = append(at[k].Items, n)
 	}
-	s.render(w, r, 200, "new", "What's new", "new", map[string]any{"Groups": groups, "Soon": s.soon(12, s.hides(r))})
+	s.render(w, r, 200, "new", "What's new", "new", map[string]any{"Groups": groups, "Soon": s.soon(12, s.hides(r), tongueOf(r))})
 }
 
 type soonItem struct {
@@ -215,11 +216,11 @@ type soonItem struct {
 }
 
 // soon lists what is about to happen, by day.
-func (s *Server) soon(most int, h hiding) []soonItem {
+func (s *Server) soon(most int, h hiding, l *tongue) []soonItem {
 	var out []soonItem
-	for _, x := range s.plug.Upcoming(h) {
+	for _, x := range s.plug.Upcoming(h, l.language()) {
 		if t, err := time.Parse("2006-01-02", x.Day); err == nil {
-			out = append(out, soonItem{x, t.Format("Monday 2 January")})
+			out = append(out, soonItem{x, inWords(l.language(), t.Format("Monday 2 January"))})
 		}
 	}
 	slices.SortStableFunc(out, func(a, b soonItem) int { return strings.Compare(a.Day+a.Text, b.Day+b.Text) })
