@@ -1,0 +1,5 @@
+{{define "content"}}{{$d := .Data}}<div class="wrap read"><h1>Remove this file?</h1>
+<p>“{{$d.Title}}” will be deleted from the drive. That frees <strong>{{size $d.Doc.Size}}</strong>. This cannot be undone.</p>
+<p>Links to it in posts and collections will stop working. Copies that people saved on their own devices stay there.</p>
+<div class="moderate"><form method="post" action="/operator/files/edit"><input type="hidden" name="path" value="{{$d.Doc.Path}}"><input type="hidden" name="sure" value="1"><button name="do" value="remove">Remove it</button></form></div>
+<p><a href="/library/{{path $d.Doc.Path}}">Go back</a></p></div>{{end}}

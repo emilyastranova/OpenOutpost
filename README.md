@@ -113,7 +113,7 @@ Sign in as operator and open **Library content**. Pick a set that fits your driv
 | Everything but the videos, with Wikipedia's pictures | 172 GB | A 256 GB drive |
 | Town library and Khan Academy on video | 272 GB | A 512 GB drive |
 
-On a machine without a screen, `openoutpost get` lists the same choices and `openoutpost get small` downloads a set. You can also copy files into the library folder yourself.
+On a machine without a screen, `openoutpost get` lists the same choices and `openoutpost get small` downloads a set. You can also add files of any kind from a browser, under **Files** in the operator pages, or copy them into the library folder yourself. E-books (.epub) open chapter by chapter, and a search looks inside them.
 
 Search indexes are optional and add up to about 1.2 KB per article. Build them from the same page, or with `openoutpost index`.
 

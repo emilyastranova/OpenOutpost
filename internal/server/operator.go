@@ -293,6 +293,7 @@ func (s *Server) rescan(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.idx.refresh()
+	s.books.wake(s.lib)
 	http.Redirect(w, r, "/operator/content#archives", http.StatusSeeOther)
 }
 

@@ -92,6 +92,10 @@ func (s *Server) libraryDoc(w http.ResponseWriter, r *http.Request) {
 		s.notFound(w, r)
 		return
 	}
+	if d.Kind == "book" {
+		s.bookPage(w, r, d)
+		return
+	}
 	a := article{Title: d.Title, Prov: d.Prov, Doc: &d}
 	if d.Kind == "page" {
 		a.HTML = template.HTML(s.docContent(d).HTML)
@@ -455,6 +459,7 @@ func (s *Server) find(q string, limit int, h hiding) []hit {
 		}
 		hits = append(hits, x)
 	}
+	hits = append(hits, s.inBooks(q, min(limit, 15), until)...)
 	hits = append(hits, findBasics(q, limit)...)
 	for _, z := range s.lib.Archives() {
 		hits = append(hits, findDocuments(z, q, min(limit, 15))...)

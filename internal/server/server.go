@@ -86,6 +86,8 @@ type Server struct {
 	grown     growth
 	demoRoom  int64 // how much visitors of a public demo may add
 	idx       *indexes
+	books     *bookIndexes
+	arrivals  arrivals
 	net       *network
 	react     *reactions
 	reports   *reports
@@ -179,8 +181,10 @@ func New(opt Options) (*Server, error) {
 	}
 	s.plug.Load(s.config().Plugins)
 	s.idx = newIndexes(filepath.Join(opt.DataDir, "index"))
+	s.books = newBookIndexes(filepath.Join(opt.DataDir, "index", "books"))
 	s.down = content.NewManager(content.Kiwix(), s.lib, opt.LibraryDir, filepath.Join(opt.DataDir, "downloads.json"))
 	s.down.OnDone = s.downloaded
+	s.books.wake(s.lib)
 	if !opt.Idle {
 		s.down.Start()
 		s.startLinks()
@@ -214,6 +218,7 @@ func (s *Server) Close() error {
 		s.down.Stop()
 	}
 	s.idx.close()
+	s.books.close()
 	return s.db.Close()
 }
 
@@ -649,6 +654,12 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("POST /operator/backup", s.requireOperator(s.backupMake))
 	m.HandleFunc("POST /operator/backup/upload", s.requireOperator(s.backupUpload))
 	m.HandleFunc("POST /operator/backup/do", s.requireOperator(s.backupDo))
+	m.HandleFunc("GET /operator/files", s.requireOperator(s.filesPage))
+	m.HandleFunc("POST /operator/files/upload", s.requireOperator(s.filesUpload))
+	m.HandleFunc("GET /operator/files/edit", s.requireOperator(s.fileEdit))
+	m.HandleFunc("POST /operator/files/edit", s.requireOperator(s.fileEdit))
+	m.HandleFunc("GET /book/file/{path...}", s.bookFile)
+	m.HandleFunc("GET /book/{part}/{path...}", s.bookChapter)
 	m.HandleFunc("GET /operator/apps", s.requireOperator(s.appsOperator))
 	m.HandleFunc("POST /operator/apps", s.requireOperator(s.appsFetch))
 	m.HandleFunc("POST /operator/apps/upload", s.requireOperator(s.appsUpload))
@@ -731,7 +742,7 @@ func (s *Server) Handler() http.Handler {
 				// Photos can take a while over a weak signal.
 				http.NewResponseController(w).SetReadDeadline(time.Now().Add(10 * time.Minute))
 			}
-			if isParcel(r) || isBackup(r) {
+			if isParcel(r) || isLarge(r) {
 				r.Body = steady{r.Body, http.NewResponseController(w)}
 			} else {
 				r.Body = http.MaxBytesReader(w, r.Body, limit)

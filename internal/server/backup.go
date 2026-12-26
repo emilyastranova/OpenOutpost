@@ -11,9 +11,9 @@ import (
 	"openoutpost/internal/backup"
 )
 
-// isBackup reports whether a request brings a backup, which can be large.
-func isBackup(r *http.Request) bool {
-	return r.Method == http.MethodPost && r.URL.Path == "/operator/backup/upload"
+// isLarge reports whether an operator is sending a file of any size.
+func isLarge(r *http.Request) bool {
+	return r.Method == http.MethodPost && (r.URL.Path == "/operator/backup/upload" || r.URL.Path == "/operator/files/upload" || r.URL.Path == "/operator/apps/upload")
 }
 
 func (s *Server) backupPage(w http.ResponseWriter, r *http.Request) { s.showBackup(w, r, 200, "") }

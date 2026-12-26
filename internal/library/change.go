@@ -4,6 +4,7 @@ import (
 	"errors"
 	"io/fs"
 	"log"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -80,4 +81,38 @@ func (l *Library) unrecord(rel string) error {
 	}
 	delete(m, rel)
 	return WriteSources(l.dir, m)
+}
+
+// Describe changes what is known about where a file came from.
+func (l *Library) Describe(rel string, info SourceInfo) error {
+	l.scan.Lock()
+	m, err := ReadSources(l.dir)
+	if err == nil {
+		m[rel] = info
+		err = WriteSources(l.dir, m)
+	}
+	l.scan.Unlock()
+	if err != nil {
+		return err
+	}
+	return l.Rescan()
+}
+
+// RemoveDoc deletes a file that is not an archive.
+func (l *Library) RemoveDoc(d Doc) error {
+	if err := os.Remove(d.file); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	l.mu.Lock()
+	docs := maps.Clone(l.docs)
+	delete(docs, d.Path)
+	l.docs, l.list = docs, slices.DeleteFunc(slices.Clone(l.list), func(x *Doc) bool { return x.Path == d.Path })
+	l.mu.Unlock()
+	go func() {
+		if err := l.unrecord(d.Path); err != nil {
+			log.Print("library: ", err)
+		}
+		l.rescan()
+	}()
+	return nil
 }

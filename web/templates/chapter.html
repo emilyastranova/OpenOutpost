@@ -1,0 +1,7 @@
+{{define "content"}}{{$c := .Data}}<article class="wrap read" data-book="{{$c.Doc.Path}}" data-part="{{$c.N}}">
+<p class="crumb">In the book <a href="{{$c.Book}}">{{$c.Doc.Title}}</a></p>
+<h1>{{if $c.Title}}{{$c.Title}}{{else}}Part {{$c.N}}{{end}}</h1>
+<div class="prose">{{$c.HTML}}</div>
+<nav class="turn" aria-label="Pages">{{if $c.Prev}}<a class="button" rel="prev" href="{{$c.Prev}}">Previous</a>{{end}}<span>Part {{$c.N}} of {{$c.Of}}</span>{{if $c.Next}}<a class="button" rel="next" href="{{$c.Next}}">Next</a>{{end}}</nav>
+{{template "source" $c.Doc.Prov}}
+</article>{{end}}

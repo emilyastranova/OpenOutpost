@@ -19,6 +19,7 @@ import (
 	"sync"
 	"time"
 
+	"openoutpost/internal/epub"
 	"openoutpost/internal/store"
 	"openoutpost/internal/zim"
 )
@@ -68,16 +69,18 @@ type From struct {
 }
 
 type Doc struct {
-	Path  string     `json:"path"`
-	Title string     `json:"title"`
-	Kind  string     `json:"type"` // page, pdf, video, audio, image, map, app, file
-	Shelf string     `json:"shelf"`
-	Size  int64      `json:"size"`
-	Prov  Provenance `json:"provenance"`
-	Info  SourceInfo `json:"-"`
-	Body  string     `json:"-"`
+	Path   string     `json:"path"`
+	Title  string     `json:"title"`
+	Author string     `json:"author,omitempty"` // of a book
+	Kind   string     `json:"type"`             // page, book, pdf, video, audio, image, map, app, file
+	Shelf  string     `json:"shelf"`
+	Size   int64      `json:"size"`
+	Prov   Provenance `json:"provenance"`
+	Info   SourceInfo `json:"-"`
+	Body   string     `json:"-"`
 
 	file, lower string
+	bookTitle   string
 	mod         time.Time
 	sum         string
 }
@@ -167,6 +170,9 @@ func (l *Library) Rescan() error {
 	}
 	l.mu.RUnlock()
 
+	l.mu.RLock()
+	before := l.docs
+	l.mu.RUnlock()
 	docs, names := map[string]*Doc{}, map[string]bool{}
 	var list []*Doc
 	var zims []*Archive
@@ -234,9 +240,21 @@ func (l *Library) Rescan() error {
 			info.Retrieved = first(info.Retrieved, meta["retrieved"])
 			info.License = first(info.License, meta["license"])
 		}
+		if d.Kind == "book" {
+			// Opening each book again would slow down every scan.
+			if old := before[rel]; old != nil && old.Size == d.Size && old.mod.Equal(d.mod) {
+				d.Kind, d.Author, d.bookTitle = old.Kind, old.Author, old.bookTitle
+			} else if b, err := epub.Open(file); err != nil {
+				d.Kind = "file" // it can still be downloaded
+			} else {
+				d.Author, d.bookTitle = b.Author, b.Title
+				b.Close()
+			}
+			d.Title = first(d.bookTitle, d.Title)
+		}
 		d.Title = first(info.Title, d.Title)
 		d.Prov, d.sum, d.Info = provenance(info), info.SHA256, info
-		d.lower = strings.ToLower(d.Title + "\n" + d.Body)
+		d.lower = strings.ToLower(d.Title + "\n" + d.Author + "\n" + d.Body)
 		docs[rel] = d
 		list = append(list, d)
 		return nil
@@ -388,6 +406,9 @@ func (l *Library) Record(rel string, info SourceInfo) error {
 	m[rel] = info
 	if err := WriteSources(l.dir, m); err != nil {
 		return err
+	}
+	if info.SHA256 == "" {
+		return nil
 	}
 	return l.saveCache(map[string]checked{rel: {st.Size(), st.ModTime().UnixNano(), info.SHA256}})
 }
@@ -624,6 +645,8 @@ func kindOf(p string) string {
 	switch strings.ToLower(path.Ext(p)) {
 	case ".md", ".markdown", ".txt":
 		return "page"
+	case ".epub":
+		return "book"
 	case ".pdf":
 		return "pdf"
 	case ".mp4", ".webm", ".m4v", ".ogv":

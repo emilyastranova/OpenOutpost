@@ -1,7 +1,7 @@
 {{define "content"}}{{$d := .Data}}<div class="wrap">
 <h1>Library</h1>
 <form action="/search" class="search" role="search"><input type="search" name="q" aria-label="Search the library"><button>Search</button></form>
-<p class="start"><a class="button" href="/community/new">Write a page</a> <a class="button" href="/community/new?collection=1">Start a collection</a></p>
+<p class="start"><a class="button" href="/community/new">Write a page</a> <a class="button" href="/community/new?collection=1">Start a collection</a>{{if .Operator}} <a class="button" href="/operator/files">Add files</a>{{end}}</p>
 <dl class="legend">
 <div><dt><span class="tag source">Backup</span></dt><dd>A copy of something published elsewhere, with its source named.</dd></div>
 <div><dt><span class="tag outpost">Outpost</span></dt><dd>Added by the operator of this outpost.</dd></div>

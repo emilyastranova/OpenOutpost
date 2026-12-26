@@ -1,0 +1,16 @@
+{{define "content"}}{{$d := .Data}}<div class="wrap read"><h1>Files</h1>{{template "tabs" "files"}}
+{{if $d.Came}}<section id="came" role="status"><h2>What arrived</h2><ul class="list">{{range $d.Came}}<li class="item">{{if .Error}}<strong>{{.Name}}</strong><p class="error">Not added: {{t .Error}}.</p>{{else if .URL}}<a href="{{.URL}}"><strong>{{.Name}}</strong></a><p class="meta">In the library</p>{{else}}<strong>{{.Name}}</strong><p class="meta">It arrived. It shows up in the library once the check of another file has finished.</p>{{end}}</li>{{end}}</ul></section>{{end}}
+<section id="add"><h2>Add files</h2>
+<p>Any kind of file from the device you are holding: books, PDFs, videos, music, photos, and archives from Kiwix (.zim). What a browser cannot open can still be downloaded by everyone here.</p>
+<form method="post" action="/operator/files/upload" enctype="multipart/form-data" class="form" data-upload{{if $d.FreeKnown}} data-free="{{$d.Free}}"{{end}}>
+<label>Shelf <span class="hint">pick one or name a new one</span><input name="shelf" maxlength="60" list="shelves" value="{{$d.Shelf}}" placeholder="General"></label><datalist id="shelves">{{range $d.Shelves}}<option value="{{.}}">{{end}}</datalist>
+<label>Where it came from <span class="hint">publisher or web address. It is then marked as a backup of that.</span><input name="origin" maxlength="300"></label>
+<label>License <span class="hint">if you know it</span><input name="license" maxlength="100"></label>
+<label>Title <span class="hint">for a single file. Otherwise the file's own name is used.</span><input name="title" maxlength="200"></label>
+<label>Files<input type="file" name="file" required multiple></label>
+<button class="main">Add to the library</button><div data-upload-status hidden><p role="status"></p><progress max="100" value="0"></progress></div>
+{{if $d.FreeKnown}}<p class="hint">There is room for {{size $d.Free}}. Keep this page open until everything has arrived.</p>{{else}}<p class="hint">Keep this page open until everything has arrived.</p>{{end}}</form></section>
+<section id="all"><h2>In the library</h2>
+<form action="/operator/files#all" class="search" role="search"><input type="search" name="q" value="{{$d.Q}}" aria-label="Find a file"><button>Search</button></form>
+{{if $d.Docs}}<ul class="list">{{range $d.Docs}}<li class="item"><a href="/library/{{path .Path}}"><strong>{{.Title}}</strong></a><p class="meta">{{.Shelf}}, {{size .Size}} {{template "tag" .Prov}}</p><p><a href="/operator/files/edit?path={{.Path}}">Edit or remove<span class="sr">: {{.Title}}</span></a></p></li>{{end}}</ul>{{if $d.More}}<p>Not shown: {{$d.More}} more. Search to find them.</p>{{end}}{{else if $d.Q}}<p>Nothing matches “{{$d.Q}}”.</p>{{else}}<p>There are no files yet.</p>{{end}}
+<p class="hint">Archives are under <a href="/operator/content#archives">Library content</a>, and apps on the <a href="/operator/apps">App shelf</a>.</p></section></div>{{end}}

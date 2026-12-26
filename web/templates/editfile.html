@@ -1,0 +1,9 @@
+{{define "content"}}{{$d := .Data}}<div class="wrap read"><h1>Edit details</h1>
+<p class="meta">{{$d.Doc.Path}}, {{size $d.Doc.Size}}</p>{{if $d.Error}}<p class="error" role="alert">{{t $d.Error}}.</p>{{end}}
+<form method="post" action="/operator/files/edit" class="form"><input type="hidden" name="path" value="{{$d.Doc.Path}}">
+<label>Title<input name="title" maxlength="200" value="{{$d.Title}}"></label>
+<label>Where it came from <span class="hint">publisher or web address. It is then marked as a backup of that.</span><input name="origin" maxlength="300" value="{{$d.Info.Origin}}"></label>
+<label>Saved on <span class="hint">such as 2026-12-26</span><input name="retrieved" maxlength="10" value="{{$d.Info.Retrieved}}"></label>
+<label>License <span class="hint">if you know it</span><input name="license" maxlength="100" value="{{$d.Info.License}}"></label>
+<button class="main">Save</button></form>
+<p><a href="/operator/files/edit?do=remove&amp;path={{$d.Doc.Path}}">Remove this file</a></p><p><a href="/library/{{path $d.Doc.Path}}">Go back</a></p></div>{{end}}

@@ -5,7 +5,7 @@
 {{if or .Active (eq .State "paused")}}<progress max="100" value="{{.Percent}}">{{.Percent}}%</progress>{{end}}
 {{if .Error}}<p class="error">{{t .Error}}.</p>{{end}}
 <form method="post" action="/operator/content/job" class="moderate"><input type="hidden" name="id" value="{{.ID}}">{{if or .Active (eq .State "waiting")}}<button name="do" value="pause">Pause</button>{{else if ne .State "done"}}<button name="do" value="resume">Continue</button>{{end}}<button name="do" value="remove">{{if eq .State "done"}}Clear from this list{{else}}Cancel{{end}}</button></form></li>{{end}}</ul>{{if $d.Busy}}<p><a href="/operator/content">Check again</a></p>{{end}}{{end}}</div></section>
-<section id="archives"><h2>In the library</h2><p>{{count $d.Docs "file" "files"}} and {{count (len $d.Archives) "archive" "archives"}} in <code>{{$d.LibraryDir}}</code>. You can also copy files there yourself, then scan.</p>
+<section id="archives"><h2>In the library</h2><p>{{count $d.Docs "file" "files"}} and {{count (len $d.Archives) "archive" "archives"}} in <code>{{$d.LibraryDir}}</code>. <a href="/operator/files">Add files from this device</a>, or copy them there yourself and then scan.</p>
 <form method="post" action="/operator/rescan"><button>Scan for new files</button></form>
 {{if $d.Archives}}<h3>Archives</h3>
 <div data-live="editions">{{if $d.Checking}}<p role="status">Asking Kiwix about newer editions.</p>{{else}}<form method="post" action="/operator/content/index"><button name="do" value="check">Check for updates</button></form>{{if $d.Checked}}<p role="status">{{if $d.Newer}}Newer editions found: {{$d.Newer}}. See below.{{else if $d.Unchecked}}Not everything could be checked. See below.{{else}}No newer editions were found.{{end}}</p>{{end}}{{end}}</div>

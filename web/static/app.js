@@ -706,6 +706,46 @@
     }).then(function () { if (navigator.serviceWorker && navigator.serviceWorker.controller) navigator.serviceWorker.controller.postMessage("look again"); }).catch(function () {});
   }
 
+  // --- Adding files to the library ---------------------------------------
+  // Large files take a while, so show how far they are.
+  var up = $("form[data-upload]");
+  if (up && window.FormData && window.XMLHttpRequest) up.addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var box = up.querySelector("[data-upload-status]"), line = box.querySelector("p"), bar = box.querySelector("progress"), b = up.querySelector("button.main"), l = up.elements.file.files, sum = 0, awake = null, free = up.getAttribute("data-free");
+    Array.prototype.forEach.call(l, function (f) { sum += f.size; });
+    box.hidden = false;
+    if (free && sum > Number(free)) { line.textContent = "There is not enough space at the outpost for that."; return; }
+    var x = new XMLHttpRequest(), leave = function (e) { e.preventDefault(); e.returnValue = ""; };
+    function end(t) { window.removeEventListener("beforeunload", leave); if (awake) awake.release().catch(function () {}); if (t) { line.textContent = t; b.disabled = false; } }
+    function mb(n) { return (n / 1e6).toFixed(n < 1e7 ? 1 : 0) + " MB"; }
+    b.disabled = true; line.textContent = "Sending…"; window.addEventListener("beforeunload", leave);
+    // A phone that goes to sleep stops sending.
+    if (navigator.wakeLock) navigator.wakeLock.request("screen").then(function (w) { awake = w; }).catch(function () {});
+    x.upload.onprogress = function (e) {
+      if (!e.lengthComputable) return;
+      bar.value = 100 * e.loaded / e.total;
+      line.textContent = e.loaded < e.total ? "Sent " + mb(e.loaded) + " of " + mb(e.total) : "Everything was sent. The outpost is checking it.";
+    };
+    x.onload = function () {
+      if (/[?]done=/.test(x.responseURL || "")) { end(); location.href = x.responseURL; return; }
+      var m = new DOMParser().parseFromString(x.responseText, "text/html").querySelector("main p, h1 + p");
+      end(m ? m.textContent : "That did not work. Try again.");
+    };
+    x.onerror = function () { end("The connection was lost. Files that had arrived whole are in the library. Send the others again."); };
+    x.open("POST", up.action); x.send(new FormData(up));
+  });
+
+  // Where someone was in a book. It stays on their own device.
+  var book = $("[data-book]");
+  if (book) {
+    var places = load("reading", {}), inBook = book.getAttribute("data-book"), on = $("[data-continue]");
+    if (book.hasAttribute("data-part")) {
+      delete places[inBook]; places[inBook] = { url: location.pathname, part: Number(book.getAttribute("data-part")) };
+      var known = Object.keys(places); while (known.length > 200) delete places[known.shift()];
+      keep("reading", places);
+    } else if (on && places[inBook] && places[inBook].part > 1) { on.href = places[inBook].url; on.textContent = "Continue with part " + places[inBook].part; on.hidden = false; }
+  }
+
   // --- Saving for offline ----------------------------------------------
   var can = window.isSecureContext && "serviceWorker" in navigator && "caches" in window;
   if (!can) { each("[data-insecure]", function (e) { e.hidden = false; }); return; }
@@ -730,6 +770,8 @@
       Array.prototype.forEach.call(m.querySelectorAll("track[src]"), function (t) { add(t.getAttribute("src")); });
     });
     Array.prototype.forEach.call(d.querySelectorAll("a[data-media]"), function (a) { add(a.getAttribute("href")); });
+    // A book brings its chapters and pictures.
+    Array.prototype.forEach.call(d.querySelectorAll("[data-with]"), function (e) { e.getAttribute("data-with").split(" ").forEach(add); });
     return out;
   }
   function sizeOf(u) { return fetch(u, { method: "HEAD" }).then(function (r) { return r.ok ? Number(r.headers.get("Content-Length")) || 0 : 0; }); }
@@ -739,7 +781,8 @@
     return urls.reduce(function (p, u) {
       return p.then(function () { return cache.match(u); }).then(function (hit) {
         if (hit) return hit.blob().then(function (b) { got += b.size; });
-        return ask(u, stop ? { signal: stop.signal } : {}).then(function (r) {
+        var o = stop ? { signal: stop.signal } : {}; if (/^\/book\//.test(u)) o.credentials = "omit"; // as with other pages
+        return ask(u, o).then(function (r) {
           if (r.status !== 200) throw new Error(u);
           var c = r.body && r.clone(), put = cache.put(u, r);
           if (!c) return put.then(function () { return cache.match(u); }).then(function (x) { return x.blob(); }).then(function (b) { got += b.size; });
@@ -951,11 +994,17 @@
     });
     return out;
   }
+  // The chapters of a book, so that a search on this device looks in them too.
+  function partsOf(media) {
+    var names = {};
+    each(".contents a", function (a) { names[a.pathname] = a.textContent; });
+    return media.filter(function (u) { return /^\/book\/\d/.test(u); }).map(function (u) { return { url: u, title: names[u] || "" }; });
+  }
   var btn = $("[data-save]"), at = location.pathname + location.search;
   // Copies of pages that cannot work offline were kept by earlier versions.
   if ($("[data-no-save]") && savedList()[at]) store.cache("saved").then(function (c) { return drop(c, at); }).catch(function () {});
   if (btn) {
-    var media = mediaOf(doc), plays = !!$("video,audio"), files = linked(), total = 0, say = function (t) { status("[data-save-status]", t); };
+    var media = mediaOf(doc), plays = !!$("video,audio"), files = linked(), parts = partsOf(media), whole = $("[data-bytes]"), total = 0, say = function (t) { status("[data-save-status]", t); };
     var kept = function () { var s = savedList()[at]; return s && !s.by && media.every(function (u) { return (s.media || []).indexOf(u) >= 0; }) ? s : null; };
     var face = function () {
       var s = kept(); btn.hidden = false;
@@ -964,7 +1013,7 @@
     };
     var refresh = function (c, more, bytes) {
       return savePage(c, at).then(function (s) {
-        var l = savedList(); l[at] = { title: s.title, bytes: s.bytes + bytes, more: s.more.concat(more), media: more, mediaBytes: bytes, plays: plays, by: "" };
+        var l = savedList(); l[at] = { title: s.title, bytes: s.bytes + bytes, more: s.more.concat(more), media: more, mediaBytes: bytes, plays: plays, by: "" }; if (parts.length) l[at].parts = parts;
         if (!keep("saved", l)) throw 0;
       });
     };
@@ -977,7 +1026,8 @@
         // In range, bring the copy up to date.
         var s = kept(); worker.then(function () { return store.cache("saved"); }).then(function (c) { if (kept()) return refresh(c, s.media || [], s.mediaBytes || 0); }).catch(function () {});
       });
-    } else if (media.length) Promise.all(media.map(sizeOf)).then(function (n) { total = n.reduce(function (a, b) { return a + b; }, 0); face(); }).catch(function () {});
+    } else if (whole) { total = Number(whole.getAttribute("data-bytes")) || 0; face(); }
+    else if (media.length) Promise.all(media.map(sizeOf)).then(function (n) { total = n.reduce(function (a, b) { return a + b; }, 0); face(); }).catch(function () {});
     btn.onclick = function () {
       btn.disabled = true;
       var work;
@@ -1177,7 +1227,10 @@
         var urls = Object.keys(idx), rest = [];
         function add(u, snippet) { n++; hits.appendChild(row(u, idx[u], groupOf(u, names, idx[u]).name + (idx[u].parcel ? ", you carry this" : ""), snippet)); }
         function told(done) { status("[data-found-status]", (n ? n + (n === 1 ? " page" : " pages") + " found" : done ? "Nothing on this device matches" : "Looking") + (done ? "." : "…")); }
-        urls.forEach(function (u) { if (all(idx[u].title)) add(u); else rest.push(u); });
+        urls.forEach(function (u) {
+          if (all(idx[u].title)) add(u); else rest.push(u);
+          (idx[u].parts || []).forEach(function (p) { rest.push(p.url); idx[p.url] = { title: (p.title ? p.title + " – " : "") + idx[u].title, by: "", group: "" }; });
+        });
         told(false);
         function next() {
           var u = rest.shift();
