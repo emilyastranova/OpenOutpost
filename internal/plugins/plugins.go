@@ -85,6 +85,8 @@ type Host interface {
 type Page struct {
 	Path, Title string
 	Nav         bool
+	Carry       string        // name of a way to carry news, listed under Carry updates
+	About       string        // what is good about it
 	Offline     bool          // offered for saving and downloading
 	also        goja.Callable // lists further pages to save with it
 }
@@ -222,6 +224,23 @@ func (m *Manager) OfflinePages(hide map[string]bool) []OfflinePage {
 		}
 	}
 	return out
+}
+
+// Way is a way for runners to carry news, besides a file.
+type Way struct{ Plugin, Name, About, URL string }
+
+func (m *Manager) Ways() (out []Way) {
+	for _, p := range m.List() {
+		if p.run == nil {
+			continue
+		}
+		for _, pg := range p.run.pages {
+			if pg.Carry != "" {
+				out = append(out, Way{p.ID, pg.Carry, pg.About, p.link(pg.Path)})
+			}
+		}
+	}
+	return
 }
 
 // NavLink is a plugin page shown in the site menu.
@@ -693,6 +712,7 @@ func (m *Manager) start(p *Plugin) (*instance, error) {
 			}
 			pg.Nav, _ = o["nav"].(bool)
 			pg.Offline, _ = o["offline"].(bool)
+			pg.Carry, pg.About = str(o["carry"]), str(o["about"])
 			if a := c.Argument(1).ToObject(vm).Get("also"); a != nil && !goja.IsUndefined(a) {
 				pg.also = fnArg(a)
 			}

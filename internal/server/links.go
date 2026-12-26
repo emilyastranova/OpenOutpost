@@ -55,13 +55,19 @@ func (s *Server) carrierKind(id string) *link.Kind {
 
 var errNoKind = errors.New("this kind of link comes from a plugin that is turned off or was removed")
 
+// ofPlugin reports whether a plugin provides a kind of link.
+func ofPlugin(kind, plugin string) bool {
+	id := plugins.LinkKindID(plugin)
+	return kind == id || strings.HasPrefix(kind, id+"/")
+}
+
 // withPluginLinks makes a change to a plugin while the links that need it are
 // disconnected.
 func (s *Server) withPluginLinks(plugin string, change func()) {
 	var which []*linkState
 	s.links.mu.Lock()
 	for _, l := range s.links.List {
-		if id := plugins.LinkKindID(plugin); plugin != "" && (l.Kind == id || strings.HasPrefix(l.Kind, id+"/")) {
+		if plugin != "" && ofPlugin(l.Kind, plugin) {
 			which = append(which, l)
 		}
 	}

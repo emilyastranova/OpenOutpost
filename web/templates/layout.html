@@ -13,7 +13,7 @@
 <script src="/static/app.js?v={{.V}}" defer></script>
 <script src="/static/news.js?v={{.V}}" defer></script>
 {{block "scripts" .}}{{end}}</head>
-<body data-rendered="{{.Rendered}}" data-outpost="{{.Outpost}}" data-name="{{.Site}}"{{if .Hide}} data-hide="{{.Hide}}"{{end}}>
+<body data-rendered="{{.Rendered}}" data-outpost="{{.Outpost}}" data-name="{{.Site}}"{{if .Hide}} data-hide="{{.Hide}}"{{end}}{{if .Ways}} data-keep="{{range $i, $w := .Ways}}{{if $i}} {{end}}{{$w.URL}}{{end}}"{{end}}>
 <a class="skip" href="#main">Skip to content</a>
 <header class="top{{if .Operator}} operating{{end}}"><div class="wrap">
 <a class="brand" href="/">{{if .Brand.Logo}}<img class="seal" src="/branding/{{.Brand.Logo}}" alt="" height="44">{{else}}<span class="mark" aria-hidden="true"></span>{{end}}{{.Site}}</a>

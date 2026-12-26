@@ -215,3 +215,17 @@ func TestPluginLink(t *testing.T) {
 		t.Error("the link did not come back")
 	}
 }
+
+// Ways to carry news belong on the page for that, and not in the menu.
+func TestCarryWays(t *testing.T) {
+	x := start(t)
+	hasNot(t, x.get("/carry"), "By sound", "data-keep")
+	x.login()
+	x.form("/operator/plugin", "id", "sound", "do", "on")
+	page := x.get("/carry")
+	has(t, page, "As a file", "By sound", "Not set up at", "Set it up under Links", `href="/x/sound/"`, `data-keep="/x/sound/"`)
+	has(t, x.get("/carry/read"), "By sound")
+	hasNot(t, x.get("/"), `href="/x/sound/"`)
+	x.s.links.List = append(x.s.links.List, &linkState{ID: "a", Kind: "x/sound", On: true})
+	has(t, x.get("/carry"), "Ready at")
+}

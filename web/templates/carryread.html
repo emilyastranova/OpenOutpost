@@ -1,6 +1,6 @@
 {{define "scripts"}}<script src="/static/carry.js?v={{.V}}" defer></script>
 <script src="/static/carryread.js?v={{.V}}" defer></script>{{end}}
-{{define "content"}}{{$d := .Data}}<div class="wrap read"><h1>Read what you carry</h1>
+{{define "content"}}<div class="wrap read"><h1>Read what you carry</h1>
 <p>Open a parcel here to read it on this device. It stays on this device, works out of range, and shows which outpost each thing is from.</p>
 <div data-carry hidden><form class="form" data-carry-open><label>Parcel <span class="hint">a file ending in .parcel, on a phone usually in your downloads</span><input type="file" data-carry-file></label></form>
 <p data-in-range><button type="button" data-carry-here>Load the news from {{.Site}}</button></p>
@@ -10,4 +10,4 @@
 <ul class="list" data-carry-list></ul><p><button type="button" class="quiet" data-carry-more hidden>Show more</button></p>
 <details><summary>Delete it from this device</summary><p>This removes all that you loaded here. Parcel files in your downloads stay.</p><button type="button" data-carry-clear>Delete it</button></details></div></div>
 <p data-carry-none>This needs scripts and a browser from 2020 or later. You can still <a href="/carry">hand over the parcel</a> and read the news there.</p>
-<h2>Pass it on</h2><p>At the next outpost, <a href="/carry">hand over the parcel file</a>.{{with $d.Sound}} If it has a sound link, you can also <a href="{{.}}">send recent news by sound</a>, without a file or a network.{{end}}</p></div>{{end}}
+<h2>Pass it on</h2><p>At the next outpost, <a href="/carry">hand over the parcel file</a>.{{if .Ways}} Recent news can also go another way, if that outpost is set up for it:</p><ul>{{range .Ways}}<li><a href="{{.URL}}">{{.Name}}</a></li>{{end}}</ul>{{else}}</p>{{end}}</div>{{end}}

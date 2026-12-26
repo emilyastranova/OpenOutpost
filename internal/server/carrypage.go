@@ -16,6 +16,7 @@ import (
 
 	"openoutpost/internal/carry"
 	"openoutpost/internal/library"
+	"openoutpost/internal/plugins"
 	"openoutpost/internal/store"
 )
 
@@ -84,7 +85,7 @@ func (s *Server) showCarry(w http.ResponseWriter, r *http.Request, status int, r
 	}
 	s.render(w, r, status, "carry", "Carry updates", "carry", map[string]any{
 		"Code": s.ownCode(), "Outposts": others, "Files": s.carryFiles(), "Program": size, "Tools": tools, "Version": s.opt.Version,
-		"Receipt": rc, "Home": home, "Error": problem, "Pictures": s.imageUse(),
+		"Receipt": rc, "Home": home, "Error": problem, "Pictures": s.imageUse(), "Ways": s.carryWays(),
 	})
 }
 
@@ -384,9 +385,28 @@ func (s *Server) bulletinSave(w http.ResponseWriter, r *http.Request) {
 
 // carryRead is a page that works by itself, on the device of a runner.
 func (s *Server) carryRead(w http.ResponseWriter, r *http.Request) {
-	sound := ""
-	if p := s.plug.Get("sound"); p != nil {
-		sound = p.Front()
+	s.render(w, r, 200, "carryread", "Read what you carry", "carry", nil)
+}
+
+// carryWay is a way to carry news that a plugin adds. It needs a link at the
+// outpost, unlike a file.
+type carryWay struct {
+	plugins.Way
+	Linked, Ready bool // the plugin adds links, and one of them is on
+}
+
+func (s *Server) carryWays() (out []carryWay) {
+	for _, x := range s.plug.Ways() {
+		v := carryWay{Way: x}
+		if p := s.plug.Get(x.Plugin); p != nil {
+			v.Linked = len(p.LinkKinds()) > 0
+		}
+		s.links.mu.Lock()
+		for _, l := range s.links.List {
+			v.Ready = v.Ready || l.On && l.problem == "" && ofPlugin(l.Kind, x.Plugin)
+		}
+		s.links.mu.Unlock()
+		out = append(out, v)
 	}
-	s.render(w, r, 200, "carryread", "Read what you carry", "carry", map[string]any{"Sound": sound})
+	return
 }

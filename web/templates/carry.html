@@ -1,7 +1,11 @@
 {{define "content"}}{{$d := .Data}}<div class="wrap read"><h1>Carry updates</h1>
-<p>Outposts with no connection to each other stay in step when someone walks between them. A parcel is a file. Download it here, upload it at the next outpost, and bring one back. A phone, a laptop or a USB stick can carry it.</p>
+<p>Outposts with no connection to each other stay in step when someone walks between them. Pick up the news here, hand it over at the next outpost, and bring theirs back.</p>
 {{if $d.Error}}<p class="error" role="alert">{{$d.Error}}.</p>{{end}}{{with $d.Receipt}}{{template "receipt" .}}{{end}}{{with $d.Home}}{{if .Key}}<p><a class="button main" href="/carry/parcel?pictures=1&amp;for={{.Key}}" download>Take a parcel back to {{.Name}}</a></p>{{end}}{{end}}
-<section id="pick-up"><h2>1. Pick up</h2>
+<section id="ways"><h2>Ways to carry</h2><ul class="list">
+<li class="item"><a href="#pick-up"><strong>As a file</strong></a><p>Everything, with pictures and files if you like. Works at every outpost, with a phone, a laptop or a USB stick.</p></li>
+{{range $d.Ways}}<li class="item"><a href="{{.URL}}"><strong>{{.Name}}</strong></a>{{if .Linked}} {{if .Ready}}<span class="tag signed">Ready at {{$.Site}}</span>{{else}}<span class="tag">Not set up at {{$.Site}}</span>{{end}}{{end}}<p>{{.About}}</p>{{if and .Linked (not .Ready) $.Operator}}<p><a href="/operator/links">Set it up under Links</a></p>{{end}}</li>
+{{end}}</ul><p><a class="button" href="/carry/read">Read what you carry</a></p></section>
+<section id="pick-up"><h2>Pick up a file</h2><p>The file is called a parcel. Download it here, then upload it at the next outpost.</p>
 <form action="/carry/parcel" class="form">
 <label>Where are you taking it?<select name="for"><option value="">Any outpost</option>{{range $d.Outposts}}{{if .Key}}<option value="{{.Key}}">{{.Name}}{{if ne .Trust "trusted"}} (not confirmed){{end}}</option>{{end}}{{end}}</select></label>
 <p class="hint">For a named outpost, the parcel leaves out what is known to have arrived there.</p>
@@ -13,7 +17,7 @@
 <label>Your name <span class="hint">optional, for the delivery log</span><input name="runner" maxlength="60" data-remember="author"></label>
 <button>Download the parcel</button></form>
 <p class="hint">On a phone it goes to your downloads. At the next outpost, join its Wi-Fi and open <strong>Carry updates</strong> there. You can also <a href="/carry/read">read what is in it</a> on the way.</p></section>
-<section id="drop"><h2>2. Drop off</h2><p>Did you bring a parcel from another outpost? Hand it over to {{.Site}} here.</p>
+<section id="drop"><h2>Drop off a file</h2><p>Did you bring a parcel from another outpost? Hand it over to {{.Site}} here.</p>
 <form method="post" action="/carry" enctype="multipart/form-data" class="form"><label>Your name <span class="hint">optional</span><input name="runner" maxlength="60" data-remember="author"></label>
 <label>Parcel <span class="hint">a file ending in .parcel, on a phone usually in your downloads</span><input type="file" name="parcel" required></label><button>Hand it over</button></form>
 <p class="hint">Anyone can do this. Everything inside is signed by the outpost it came from, so a parcel that was changed on the way is refused.</p></section>

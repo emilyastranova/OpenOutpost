@@ -4,6 +4,8 @@ When there is no network between outposts, people walk the news from one to the 
 
 ## For runners
 
+The **Carry updates** page lists the ways to carry news. A file works at every outpost, and is described here. Plugins can add others, such as [by sound](SOUND.md).
+
 1. **Pick up.** Open **Carry updates** at the first outpost, at the foot of every page. Say where you are going if it is in the list, since the parcel is then smaller. Press **Download the parcel**. On a phone, the file goes to your downloads. You can also put it on a USB stick.
 2. **Drop off.** At the next outpost, join its Wi-Fi and open its own **Carry updates** page. Under **Drop off**, choose the file and press **Hand it over**.
 3. **Bring one back.** The page then offers a parcel for the outpost you came from. Take it along and drop it off there in the same way.

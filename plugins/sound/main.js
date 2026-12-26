@@ -38,8 +38,8 @@ outpost.link.provide({
   }
 });
 
-outpost.page("/", { title: "Sound link", nav: true, offline: true }, function () {
-  return '<link rel="stylesheet" href="' + e(outpost.url("/assets/sound.css")) + '"><h1>Sound link</h1>' +
+outpost.page("/", { title: "Carry by sound", offline: true, carry: "By sound", about: "Your phone and the outpost talk by speaker and microphone. For recent news, without a file, Wi-Fi or a cable." }, function () {
+  return '<link rel="stylesheet" href="' + e(outpost.url("/assets/sound.css")) + '"><p><a href="/carry">Carry updates</a></p><h1>Carry by sound</h1>' +
     "<p>Take news from one outpost to the next with nothing but sound. Your phone listens to the outpost and answers it, so you need neither its Wi-Fi nor a cable. This page also works at other outposts that have a sound link, once you have opened it here.</p>" +
     '<div id="sound"><p>This needs scripts. Without them, <a href="/carry">carry a parcel</a> instead.</p></div>' +
     '<script src="' + e(outpost.url("/assets/modem.js")) + '" defer></script><script src="' + e(outpost.static("carry.js")) + '" defer></script><script src="' + e(outpost.url("/assets/sound.js")) + '" defer></script>';

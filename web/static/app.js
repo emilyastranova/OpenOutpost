@@ -461,13 +461,13 @@
           var u = new URL(i.getAttribute("src") || i.getAttribute("href"), location.origin);
           if (u.origin === location.origin && (u.pathname.indexOf("/static/") || i.hasAttribute("data-brand"))) more.push(u.pathname + u.search);
         });
-        return cache.put(url, r).then(function () {
-          return Promise.all(more.map(function (u) {
-            // Pictures never change under the same address, so one copy will do.
-            return cache.match(u).then(function (hit) { return hit && u.indexOf("/images/") === 0 ? hit : cache.add(u).then(function () { return cache.match(u); }); })
-              .then(function (x) { return x ? x.clone().blob() : null; }).then(function (b) { return b ? b.size : 0; }).catch(function () { return 0; });
-          }));
-        }).then(function (sizes) {
+        // The page itself comes last. If someone leaves in between, there is
+        // no page without its scripts.
+        return Promise.all(more.map(function (u) {
+          // Pictures never change under the same address, so one copy will do.
+          return cache.match(u).then(function (hit) { return hit && u.indexOf("/images/") === 0 ? hit : cache.add(u).then(function () { return cache.match(u); }); })
+            .then(function (x) { return x ? x.clone().blob() : null; }).then(function (b) { return b ? b.size : 0; }).catch(function () { return 0; });
+        })).then(function (sizes) { return cache.put(url, r).then(function () { return sizes; }); }).then(function (sizes) {
           return { title: h ? h.textContent : url, bytes: sizes.reduce(function (a, b) { return a + b; }, html.length), more: more };
         });
       });
@@ -556,9 +556,9 @@
   // basics keeps every page of the menu, so that out of range the way to a
   // saved page is the same as ever. "menu" lists them, with their pictures.
   function basics(cache) {
-    var l = ["/", "/new", "/offline"];
+    var l = ["/", "/new", "/offline"], whole = false;
     if (Date.now() - load("menued", 0) > 10 * 60 * 1000) {
-      keep("menued", Date.now()); l.push("/library", "/carry", "/carry/read");
+      whole = true; l = l.concat("/library", "/carry", "/carry/read", (doc.body.getAttribute("data-keep") || "").split(" ").filter(Boolean));
       each(".top nav a,footer nav a", function (a) { var u = a.pathname + a.search; if (a.origin === location.origin && !/^\/(operator|account|kit)/.test(u) && l.indexOf(u) < 0) l.push(u); });
     }
     return l.reduce(function (p, u) {
@@ -567,7 +567,7 @@
         [menu, idx].forEach(function (o) { Object.keys(o).forEach(function (k) { (o === menu ? o[k] : o[k].more || []).forEach(function (m) { used[m] = 1; }); }); });
         return Promise.all(old.filter(function (m) { return !used[m]; }).map(function (m) { return cache["delete"](m); }));
       }).catch(function () {});
-    }, Promise.resolve());
+    }, Promise.resolve()).then(function () { if (whole) keep("menued", Date.now()); }); // or else again in a while
   }
   function renew() {
     var u = load("stale", [])[0];

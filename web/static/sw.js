@@ -18,6 +18,7 @@ function kept(r) {
     return hit || caches.open(SHELL).then(function (c) { return c.match(r, { ignoreVary: true }); });
   });
 }
+var hung = 0; // when the network last kept someone waiting
 // A page says which outpost it is from.
 function note(r) {
   var id = r.headers.get("X-Outpost");
@@ -71,10 +72,12 @@ self.addEventListener("fetch", function (e) {
         return r.mode === "navigate" ? kept("/offline").then(function (x) { return x || Response.error(); }) : Response.error();
       });
     }
-    // At the edge of range requests hang, so do not wait long for a page we have.
+    // At the edge of range requests hang, so do not wait long for a page we
+    // have. Its pictures and scripts then need not wait all over again.
+    var wait = r.mode !== "navigate" && Date.now() - hung < 20000 ? 0 : 4000, came = false;
     return Promise.race([
-      net.catch(function () { return hit; }),
-      new Promise(function (ok) { setTimeout(function () { ok(hit); }, 4000); })
+      net.then(function (x) { came = true; if (r.mode === "navigate") hung = 0; return x; }, function () { came = true; return hit; }),
+      new Promise(function (ok) { setTimeout(function () { if (!came && wait) hung = Date.now(); ok(hit); }, wait); })
     ]);
   }));
 });

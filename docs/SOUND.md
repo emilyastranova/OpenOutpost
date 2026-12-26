@@ -28,7 +28,7 @@ Think of two devices talking out loud. The outpost plays a rushing noise, and th
 ### 2. Pick up the news
 
 1. On the phone, join the outpost's Wi-Fi and open its secure address, which starts with `https://`. Browsers block the microphone anywhere else. For a first try, you can continue past a warning about the certificate.
-2. Open **Sound link** in the menu.
+2. Open **Carry updates**, at the foot of every page, and choose **By sound**.
 3. Turn the volume up, and hold the phone within a step or two of the outpost.
 4. Press **Start listening** and allow the microphone. The two take turns making noise.
 5. When the number after "Received" goes up, press **Read what you carry** to see the post.
@@ -43,7 +43,7 @@ To walk out of range between parts 2 and 3, install the first outpost's certific
 
 ## For runners
 
-1. While you are in range of your own outpost, open **Sound link** in the app from its secure address. The app keeps the page for later.
+1. While you are in range of your own outpost, open **Carry updates**, **By sound**, in the app from its secure address. The app keeps the page for later.
 2. At the outpost, turn your volume up, hold the phone a step or two away and press **Start listening**. Allow the microphone.
 3. Wait until it says **Done**. A short post takes about 5 to 10 seconds, so 20 posts take a few minutes.
 4. At the next outpost, do the same. It takes what you carry, and gives you its own news.
