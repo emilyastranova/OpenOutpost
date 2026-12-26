@@ -39,7 +39,7 @@
 {{if .Eink}}<a href="/account"{{if eq .Section "account"}} class="on"{{end}}>{{if .User}}My account{{else}}Sign in{{end}}</a>{{end}}
 </nav>
 </div></header>
-<p class="saved-copy" data-elsewhere role="status" hidden></p><p class="saved-copy" data-saved-copy hidden></p>
+<p class="saved-copy" data-update role="status" hidden></p><p class="saved-copy" data-elsewhere role="status" hidden></p><p class="saved-copy" data-saved-copy hidden></p>
 <main id="main">
 {{if .Fresh}}<div class="wrap"><div class="receipt" role="status"><p>Write down this code. You need it to change or take down what you added, and it is shown only once.</p><p class="code">{{.Fresh}}</p><p class="hint"><a href="/code">Use the code</a> when you want to change something. With an <a href="/account?new=1">account</a> you do not need codes.</p></div></div>{{end}}
 {{template "content" .}}

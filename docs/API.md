@@ -16,7 +16,7 @@ To leave out what came from certain outposts, send their codes in an `X-Hide` he
 
 | Address | Returns |
 | --- | --- |
-| `GET status` | `name`, `about` (what it is for), `outpost` (a short ID), `address` (one that no other outpost has, or empty), `version`, `api`, `time`, `cursor` |
+| `GET status` | `name`, `about` (what it is for), `outpost` (a short ID), `address` (one that no other outpost has, or empty), `version`, `api`, `app` (changes when pages and scripts do), `time`, `cursor` |
 | `GET library` | `documents` and `archives` |
 | `GET docs/PATH` | A library page, or details of a file |
 | `GET articles/ARCHIVE/NS/PATH` | An archive article |
@@ -26,7 +26,8 @@ To leave out what came from certain outposts, send their codes in an `X-Hide` he
 | `GET pages` | Community pages |
 | `GET keys` | PGP public keys, and whether the operator has confirmed them |
 | `GET changes?since=CURSOR` | What is new. See below. |
-| `GET news` | What the What's new page lists, newest first: `key`, `version`, `kind`, `title`, `url`, `changed` (when it was added or arrived here) and `from`, if it came from another outpost. `mine` is there if the person asking is signed in and wrote it. Anything else is unread if you have not seen that `key` with that `version`. Send `If-None-Match` to ask again cheaply. With an operator's cookie it also lists parcels that wait, and for people who chose to see unconfirmed news, that too. |
+| `GET people` | People to mention, latest writers first, up to 300: `handle` (what to type after the `@`), `name`, `url` and `picture`. Whoever has an account but wrote nothing is not listed. `?q=ann` finds the one person here with exactly that username. |
+| `GET news` | What the What's new page lists, newest first: `key`, `version`, `kind`, `title`, `url`, `changed` (when it was added or arrived here) and `from`, if it came from another outpost. `mine` is there if the person asking is signed in and wrote it, and `you` if it mentions them. Anything else is unread if you have not seen that `key` with that `version`. Send `If-None-Match` to ask again cheaply. With an operator's cookie it also lists parcels that wait, and for people who chose to see unconfirmed news, that too. |
 | `GET packs` | Sets of page addresses for offline copies. In `pages`, each address has a `version` that changes with the page, and `time`, `category` and `keep` for deciding what to store. |
 | `GET bulletins` | Official notices, from here and from trusted outposts |
 | `GET places` | Places on the map, as GeoJSON |
@@ -121,5 +122,5 @@ Maps are `.pmtiles` files in the library, and can be fetched whole from `/files/
 
 An app can carry news between outposts. [CARRYING.md](CARRYING.md) describes the format.
 
-- `GET parcel` packs one. Add `for=KEY` for an outpost listed in `outposts`, to leave out what it already has, and `pictures=1` for pictures.
-- `POST parcels?runner=NAME` delivers one, with the file as the body. The answer counts what was `added`, `updated`, `withdrawn`, `known`, `refused` and `waiting`. `trust` says whether the operator trusts the sender, and `held` is true if the parcel waits for the operator. `posted` lists what people wrote out of range: each with `ref`, `title`, and `url`, `known` or `error`.
+- `GET parcel` packs one. Add `for=KEY` for an outpost listed in `outposts`, to leave out what it already has, and `pictures=1` for pictures. `since=NUMBER` leaves out posts and pages that had not changed after that `cursor`.
+- `POST parcels?runner=NAME` delivers one, with the file as the body. A page from another address may do this too, and then cookies do not count. The answer counts what was `added`, `updated`, `withdrawn`, `known`, `refused` and `waiting`. `trust` says whether the operator trusts the sender, and `held` is true if the parcel waits for the operator. `posted` lists what people wrote out of range: each with `ref`, `title`, and `url`, `known` or `error`.

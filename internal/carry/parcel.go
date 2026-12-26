@@ -120,6 +120,7 @@ type Manifest struct {
 	Outpost string `json:"outpost"`
 	About   string `json:"about,omitempty"` // what the outpost is for
 	Version string `json:"version"`
+	Address string `json:"address,omitempty"` // where the app can reach it nearby
 	Made    int64  `json:"made"`
 	For     string `json:"for,omitempty"` // key of the outpost it was packed for
 	// Contributions changed after Since, up to and including Through, in the

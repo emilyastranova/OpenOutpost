@@ -21,6 +21,16 @@ The **Carry updates** page lists the ways to carry news. A file works at every o
 
 A phone keeps the app of each outpost apart, so the app of the next outpost cannot see what you loaded into this one. Hand over a file there, or use the app of your own outpost to send recent news by sound.
 
+### Letting the app do it
+
+If you often go between outposts, turn on **Carry news by itself** under **Carry updates**. Whenever the app is open and in range of an outpost, it hands over what you have from others and picks up what is new. This is off unless you turn it on, and only counts for that device.
+
+- Each address is an app of its own to a phone. Use the same app on the whole round. It also looks for outposts at other addresses: those the operator trusts are found by themselves if they have told their address, and you can add more.
+- A phone only talks to an outpost whose certificate it has accepted. Open each one once in the browser.
+- Phones stop apps that are not open, so open it when you arrive.
+- Library files and maps are not included. Take those along in a parcel file.
+- Operators see these deliveries in their log like any other, and unconfirmed outposts still have to wait.
+
 ### Bringing news to people
 
 A runner can also go from door to door, for those who cannot come to an outpost.
@@ -152,6 +162,7 @@ A parcel that a runner made in the app has an empty `key` and `sig` in its manif
 | --- | --- |
 | `format` | 1 |
 | `id`, `outpost`, `version`, `made` | A random ID, the packing outpost's name and version, and the time in seconds |
+| `address` | The secure address that only the packing outpost has, if it told, so that a runner's app can find it nearby |
 | `about` | What the packing outpost is for, in one line, if it says |
 | `for` | The key of the outpost it was packed for, if any |
 | `since`, `through` | Which of the packing outpost's changes are inside |

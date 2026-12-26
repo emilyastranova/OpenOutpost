@@ -414,7 +414,11 @@
         a.clear(); c.clear(); d.clear();
         var q = b.getAllKeys(); q.onsuccess = function () { q.result.forEach(function (k) { if (!used[k]) b["delete"](k); }); };
       });
-    }).then(changed);
+    }).then(function () {
+      // Otherwise it would all come back by itself.
+      try { var r = JSON.parse(localStorage.getItem("runner")); if (r) { r.on = false; localStorage.setItem("runner", JSON.stringify(r)); } localStorage.removeItem("runner-seen"); } catch (e) {}
+      changed();
+    });
   }
   // forget lets go of single things, by the names they are stored under.
   function forget(ids) { return work(["items", "files"], "readwrite", function (a, b) { ids.forEach(function (i) { a["delete"](i); b["delete"](i); }); }).then(changed); }
@@ -487,7 +491,7 @@
   // makeParcel packs everything carried here into one file, whichever way it
   // came. The device has no key that outposts know, so the parcel as a whole is
   // not signed, only each item in it. o chooses: news false leaves out what has
-  // come from outposts, notes lists the references of those to take, or is
+  // come from outposts, pick chooses among it, notes lists the references of those to take, or is
   // false for none.
   function makeParcel(o) {
     o = o || {};
@@ -497,7 +501,7 @@
       mine.forEach(function (n) { n.pictures.forEach(function (p) { if (had["pictures/" + p.id + ".jpg"] && drawn.indexOf(p.id) < 0) drawn.push(p.id); }); });
       var used = {}, lines = x[0].filter(function (i) {
         var v = JSON.parse(i.data), r = v.record;
-        if (i.ok === false || r && r.expires && r.expires * 1000 < Date.now()) return false;
+        if (i.ok === false || o.pick && !o.pick(i) || r && r.expires && r.expires * 1000 < Date.now()) return false;
         if (r) (r.images || []).forEach(function (im) { used["pictures/" + im.id] = 1; });
         if (v.person && v.person.picture) used["faces/" + v.person.picture] = 1;
         return true;

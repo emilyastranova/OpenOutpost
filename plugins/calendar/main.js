@@ -140,7 +140,7 @@ function from(v) { return v.far ? "From " + e(v.far.from) + (v.far.trusted ? "" 
 function row(v, t, plain) {
   var g = going(v, t), no = off(v, t);
   return '<li class="item event' + (no ? " off" : "") + '"><p class="time">' + e(v.start || "All day") + '</p><div><a href="' + e(link(v, t)) + '"><strong>' + e(v.title) + "</strong></a>" + (no ? tag("Cancelled", "bad") : "") +
-    '<p class="meta">' + [e(v.cat), v.place && e(v.place), v.host && "with " + e(v.host), v.repeat && e(repeatText(v).replace(/^[ET]/, function (c) { return c.toLowerCase(); })), span(v) && "until " + long(parse(v.endDate) - parse(v.date) + t), g && g + " going", from(v)].filter(Boolean).join(", ") + "</p>" + (plain ? outpost.markdown(v.details) : "") + "</div></li>";
+    '<p class="meta">' + [e(v.cat), v.place && e(v.place), v.host && "with " + e(v.host), v.repeat && e(repeatText(v).replace(/^[ET]/, function (c) { return c.toLowerCase(); })), span(v) && "until " + long(parse(v.endDate) - parse(v.date) + t), g && g + " going", from(v)].filter(Boolean).join(", ") + "</p>" + (plain ? outpost.markdown(v.details, v.far ? v.far.code : "") : "") + "</div></li>";
 }
 function matches(v, q) { var t = [v.title, v.details, v.place, v.host, v.cat].join(" ").toLowerCase(); return q.toLowerCase().split(/\s+/).every(function (w) { return t.indexOf(w) >= 0; }); }
 function gather(list, a, b, each) {
@@ -280,7 +280,7 @@ outpost.page("/event", { title: "Event" }, function (req) {
   var facts = [["When", when(v, t) + (v.repeat ? "<br>" + e(repeatText(v)) : "")], ["Where", v.place && placeLink(v)], ["Host", e(v.host || "")], ["Contact", e(v.contact || "")], ["Cost", e(v.cost || "")], ["Bring", e(v.bring || "")]].filter(function (f) { return f[1]; });
   var html = '<p><a href="' + e(outpost.url("/")) + '">Calendar</a></p><div data-news="x:calendar:' + e(key(v)) + '"><h1>' + e(v.title) + "</h1><p class=\"meta\"><span>" + e(v.cat) + "</span>" + tag(v.far ? "From " + v.far.from + (v.far.trusted ? "" : ", not confirmed") : "Community") + "</p>" +
     (no ? '<p class="error"><strong>Cancelled.</strong> ' + e(v.off ? v.why || "" : "Only this day is cancelled.") + "</p>" : over ? '<p class="notice">This is over.</p>' : v.was ? '<p class="notice"><strong>Changed.</strong> It was ' + e(v.was) + "</p>" : "") + told +
-    '<dl class="facts">' + facts.map(function (f) { return "<div><dt>" + f[0] + "</dt><dd>" + f[1] + "</dd></div>"; }).join("") + "</dl>" + outpost.markdown(v.details);
+    '<dl class="facts">' + facts.map(function (f) { return "<div><dt>" + f[0] + "</dt><dd>" + f[1] + "</dd></div>"; }).join("") + "</dl>" + outpost.markdown(v.details, v.far ? v.far.code : "");
   if (!no && !over) html += '<div class="event-tools"><a class="button" href="' + e(outpost.url("/event.ics", { id: key(v) })) + '">Add to my phone\'s calendar</a> <span data-remind hidden data-title="' + e(v.title) + '" data-key="x:calendar:' + e(key(v)) + '" data-url="' + e(link(v, t)) + '" data-at="' + iso(t) + "T" + (v.start || "09:00") + '" data-place="' + e(v.place) + '"><select aria-label="How long before"><option value="60">1 hour before</option><option value="1440" selected>1 day before</option><option value="10080">1 week before</option></select> <button type="button">Remind me</button></span> <button type="button" data-save hidden>Save for offline</button> <span data-save-status role="status"></span></div>';
   if (v.rsvp && !no && !over) html += answerForm(req, v, t, req.form.action === "answer" ? error : "");
   if (v.repeat) {
@@ -474,7 +474,7 @@ outpost.news.provide(function () {
   return load().concat(others()).filter(function (v) { return next(v) !== undefined; }).map(function (v) {
     var t = next(v), facts = [when(v, t).replace(/<[^>]+>/g, ""), repeatText(v), v.place, v.host && "with " + v.host].filter(Boolean).join(", ");
     return { id: key(v), kind: "Event", title: (v.off ? "Cancelled: " : v.was ? "Changed: " : "") + v.title, path: link(v).replace(/^\/x\/calendar/, ""), changed: v.changed || v.time, by: v.far ? "" : v.owner, from: v.far ? v.far.from : "", trusted: v.far ? v.far.trusted : true,
-      text: [v.repeat ? repeatText(v) : long(t), v.start, v.place].filter(Boolean).join(", "), html: "<p><strong>" + e(v.repeat ? [repeatText(v), v.start, v.place, v.host && "with " + v.host].filter(Boolean).join(", ") : facts) + "</strong></p>" + outpost.markdown(v.details) + (v.contact ? "<p>Contact: " + e(v.contact) + "</p>" : "") };
+      text: [v.repeat ? repeatText(v) : long(t), v.start, v.place].filter(Boolean).join(", "), html: "<p><strong>" + e(v.repeat ? [repeatText(v), v.start, v.place, v.host && "with " + v.host].filter(Boolean).join(", ") : facts) + "</strong></p>" + outpost.markdown(v.details, v.far ? v.far.code : "") + (v.contact ? "<p>Contact: " + e(v.contact) + "</p>" : "") };
   });
 });
 outpost.upcoming.provide(function () {

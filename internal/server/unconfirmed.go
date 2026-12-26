@@ -213,7 +213,7 @@ func (s *Server) unconfirmed() []heldItem {
 			if r.Geo != nil {
 				h.Coords = fmt.Sprintf("%.5f, %.5f", r.Geo.Lat, r.Geo.Lon)
 			}
-			c := clean.HTML(library.Posted(r.Body), nil)
+			c := clean.HTML(library.PostedBy(r.Body, s.mentions(l.key, r.Time)), nil)
 			h.Text, h.HTML = shorten(c.Text, 140), template.HTML(c.HTML)
 			root := l.key + rootOf(r)
 			if at, ok := latest[root]; ok {
@@ -350,7 +350,14 @@ func (s *Server) newsFor(r *http.Request) []newsItem {
 	n := len(out)
 	if a := s.user(r); a != nil {
 		for i := range out {
-			out[i].Mine = out[i].by == a.ID
+			n := &out[i]
+			n.Mine = n.by == a.ID
+			if !n.Mine && slices.Contains(n.to, a.Username) {
+				n.You, n.Kind = true, "Mentions you"
+				if n.Who != "" {
+					n.Title = strings.TrimSuffix(n.Who, " (guest)") + " mentioned you: " + n.Title
+				}
+			}
 		}
 	}
 	if s.mayOperate(r) {

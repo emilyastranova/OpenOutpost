@@ -127,7 +127,7 @@
     here.disabled = true; say("Loading. This can take a while if there are many pictures.");
     fetch("/carry/parcel?pictures=1", { credentials: "omit", cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error("the outpost did not answer"); return r.blob(); }).then(load, function () { say("The outpost is out of range."); }).then(function () { here.disabled = false; });
   };
-  $("[data-carry-clear]").onclick = function () { if (window.confirm("Delete everything you loaded here from this device?")) Carry.clear().then(function () { say("Deleted from this device."); shelve(); return gather(); }); };
+  $("[data-carry-clear]").onclick = function () { if (window.confirm("Delete everything you loaded here from this device?" + (/"on":true/.test(localStorage.getItem("runner")) ? " This also stops the app from carrying by itself." : ""))) Carry.clear().then(function () { say("Deleted from this device."); shelve(); return gather(); }); };
   if (window.launchQueue) window.launchQueue.setConsumer(function (l) { if (l.files && l.files[0]) l.files[0].getFile().then(load); });
   gather().catch(function () { say("This browser does not let the page keep anything. In a private window that is normal."); });
 })();

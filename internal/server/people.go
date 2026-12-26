@@ -636,7 +636,9 @@ func (s *Server) saveProfile(w http.ResponseWriter, r *http.Request, u *accounts
 	http.Redirect(w, r, to, http.StatusSeeOther)
 }
 
-func bio(s string) template.HTML { return template.HTML(clean.HTML(library.Posted(s), nil).HTML) }
+func bio(s string, find library.Finder) template.HTML {
+	return template.HTML(clean.HTML(library.PostedBy(s, find), nil).HTML)
+}
 
 // way is how to reach someone. A number is only a phone number if they say
 // so, because it can also be a radio frequency.
@@ -664,7 +666,7 @@ func (s *Server) person(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	u := s.user(r)
-	d := map[string]any{"Name": a.Shown(), "Username": a.Username, "Pronouns": a.Pronouns, "Bio": bio(a.Bio), "Face": faceURL(a), "Self": u != nil && u.ID == a.ID, "Has": len(a.Contacts) > 0, "Operator": a.Operator}
+	d := map[string]any{"Name": a.Shown(), "Username": a.Username, "Pronouns": a.Pronouns, "Bio": bio(a.Bio, s.mentions("", 0)), "Face": faceURL(a), "Self": u != nil && u.ID == a.ID, "Has": len(a.Contacts) > 0, "Operator": a.Operator}
 	if !a.Members || u != nil || s.isOperator(r) {
 		var l []way
 		for _, c := range a.Contacts {
@@ -845,6 +847,18 @@ func (s *Server) accountsSave(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) PluginAccounts(names string) ([]string, error) { return s.acc.Helpers(names) }
 func (s *Server) PluginUsernames(ids []string) string           { return s.acc.Usernames(ids) }
+
+// PluginMentions finds people as an entry from an outpost means them. Its code
+// is empty for entries from here.
+func (s *Server) PluginMentions(code string) library.Finder {
+	if code == "" || code == s.ownCode() {
+		return s.mentions("", 0)
+	}
+	if n := s.net.byCode(code); n != nil && n.Key != "" {
+		return s.mentions(n.Key, 0)
+	}
+	return nil
+}
 
 func (s *Server) PluginPerson(id string) *plugins.User {
 	if a := s.acc.Get(id); a != nil {

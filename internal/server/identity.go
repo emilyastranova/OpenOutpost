@@ -4,6 +4,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 
@@ -115,6 +116,15 @@ func (s *Server) ownURL() string {
 	return "https://" + a + ":" + s.opt.HTTPSPort
 }
 
+// ownAddress accepts what another outpost says is its address.
+func ownAddress(a string) string {
+	u, err := url.Parse(a)
+	if err != nil || len(a) > 200 || u.Scheme != "https" || u.Host == "" || a != "https://"+u.Host {
+		return ""
+	}
+	return a
+}
+
 // sharedAddress reports whether another outpost may have the address a visitor
 // used.
 func (s *Server) sharedAddress(r *http.Request) bool {
@@ -128,12 +138,16 @@ func (s *Server) sharedAddress(r *http.Request) bool {
 	return s.auth == nil || !slices.Contains(s.auth.Extra(), h)
 }
 
-const outpostHeader = "X-Outpost"
+const (
+	outpostHeader = "X-Outpost"
+	appHeader     = "X-App" // the version of the pages and scripts, so that open ones know if they are old
+)
 
 // rightOutpost answers for this outpost only. A page kept from another one
 // says which it is from, so what was written there never ends up here.
 func (s *Server) rightOutpost(w http.ResponseWriter, r *http.Request) bool {
 	w.Header().Set(outpostHeader, s.sid())
+	w.Header().Set(appHeader, s.assetHash)
 	if to := r.Header.Get(outpostHeader); to == "" || to == s.sid() {
 		return true
 	}

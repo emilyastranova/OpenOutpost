@@ -43,8 +43,9 @@ type order struct {
 	Pictures bool
 	Files    []string // library paths
 	Program  bool
-	Tools    bool // the dev kit too
-	All      bool // even what the receiver is known to have
+	Tools    bool  // the dev kit too
+	All      bool  // even what the receiver is known to have
+	Since    int64 // only what changed after this point
 }
 
 type packing struct {
@@ -135,7 +136,7 @@ func (s *Server) pack(o order) (*packing, error) {
 	to := s.net.get(o.For)
 	since := to.Acked
 	if o.For == "" || o.All {
-		since = 0
+		since = max(o.Since, 0)
 	}
 	own := s.ownEntries()
 	lines, images, cursor, err := s.lines(since)
@@ -165,7 +166,7 @@ func (s *Server) pack(o order) (*packing, error) {
 	if len(p.items) > carry.MaxItems {
 		return nil, errors.New("there is too much for one parcel")
 	}
-	p.Manifest = carry.Manifest{ID: randomHex(10), Outpost: s.config().Name, About: s.config().Branding.Tagline, Version: s.opt.Version, Made: time.Now().Unix(), For: o.For,
+	p.Manifest = carry.Manifest{ID: randomHex(10), Outpost: s.config().Name, About: s.config().Branding.Tagline, Version: s.opt.Version, Address: s.ownURL(), Made: time.Now().Unix(), For: o.For,
 		Since: since, Through: cursor, Got: got, Have: s.lib.Sums(), Count: count}
 	p.Files = []carry.File{{Path: "items.jsonl", Kind: carry.Items, Size: int64(len(p.items)), SHA256: sumOf(p.items)}}
 	if o.Pictures {
@@ -459,7 +460,7 @@ func (s *Server) receive(in io.Reader, runner string, approved bool, then ...fun
 		}
 		n := s.net.meet(p.Key, rc.Outpost)
 		if p.Made >= n.Seen {
-			n.About = clip(p.About, 140)
+			n.About, n.Address = clip(p.About, 140), ownAddress(p.Address)
 		}
 		if rc.Waiting == 0 && p.Since <= n.Got {
 			n.Got = max(n.Got, p.Through)

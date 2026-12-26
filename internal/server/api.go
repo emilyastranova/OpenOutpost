@@ -34,6 +34,7 @@ func (s *Server) apiRoutes(m *http.ServeMux) {
 	get("posts/{id}", s.apiPost)
 	get("pages", s.apiPages)
 	get("keys", s.apiKeys)
+	get("people", s.apiPeople)
 	get("changes", s.apiChanges)
 	get("news", s.apiNews)
 	get("packs", s.apiPacks)
@@ -70,7 +71,7 @@ func apiError(w http.ResponseWriter, r *http.Request, status int, msg string) {
 
 func (s *Server) apiStatus(w http.ResponseWriter, r *http.Request) {
 	_, cursor := s.db.Changes(1 << 62)
-	reply(w, r, 200, map[string]any{"name": s.config().Name, "software": "openoutpost", "version": s.opt.Version, "api": 1, "guests": !s.config().AccountsOnly, "about": s.config().Branding.Tagline, "outpost": s.sid(), "address": s.ownURL(), "key": s.net.id.Key, "code": s.ownCode(), "time": time.Now().Unix(), "cursor": cursor})
+	reply(w, r, 200, map[string]any{"name": s.config().Name, "software": "openoutpost", "version": s.opt.Version, "api": 1, "app": s.assetHash, "guests": !s.config().AccountsOnly, "about": s.config().Branding.Tagline, "outpost": s.sid(), "address": s.ownURL(), "key": s.net.id.Key, "code": s.ownCode(), "time": time.Now().Unix(), "cursor": cursor})
 }
 
 func (s *Server) apiLibrary(w http.ResponseWriter, r *http.Request) {
@@ -517,7 +518,7 @@ func (s *Server) apiPreview(w http.ResponseWriter, r *http.Request) {
 		apiError(w, r, 400, "send a JSON object")
 		return
 	}
-	reply(w, r, 200, map[string]any{"html": clean.HTML(library.Posted(in.Body), nil).HTML})
+	reply(w, r, 200, map[string]any{"html": clean.HTML(library.PostedBy(in.Body, s.mentions("", 0)), nil).HTML})
 }
 
 func (s *Server) apiAddKey(w http.ResponseWriter, r *http.Request) {

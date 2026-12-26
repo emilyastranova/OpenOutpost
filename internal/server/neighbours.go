@@ -31,7 +31,8 @@ type neighbour struct {
 	Key      string   `json:"key,omitempty"` // empty until its first parcel arrives
 	Code     string   `json:"code"`
 	Name     string   `json:"name"`
-	About    string   `json:"about,omitempty"` // what it is for, in its own words
+	About    string   `json:"about,omitempty"`   // what it is for, in its own words
+	Address  string   `json:"address,omitempty"` // the secure one that only it has
 	Trust    string   `json:"trust,omitempty"`
 	Software bool     `json:"software,omitempty"` // may offer new versions of OpenOutpost
 	Seen     int64    `json:"seen,omitempty"`     // when its last parcel was packed

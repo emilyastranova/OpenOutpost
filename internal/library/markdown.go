@@ -20,7 +20,7 @@ var (
 	md = goldmark.New(goldmark.WithExtensions(extension.GFM))
 	// posted is for what people type into a box here.
 	posted = goldmark.New(goldmark.WithExtensions(extension.GFM), goldmark.WithRendererOptions(html.WithHardWraps()),
-		goldmark.WithParserOptions(parser.WithASTTransformers(util.Prioritized(fitIn{}, 900))))
+		goldmark.WithParserOptions(parser.WithInlineParsers(util.Prioritized(mentions{}, 500)), parser.WithASTTransformers(util.Prioritized(fitIn{}, 900))))
 	manual = goldmark.New(goldmark.WithExtensions(extension.GFM), goldmark.WithParserOptions(parser.WithAutoHeadingID()))
 	// Forms are cleaned away, so the boxes of a checklist become characters.
 	boxes = strings.NewReplacer(`<input checked="" disabled="" type="checkbox"> `, "☑ ", `<input disabled="" type="checkbox"> `, "☐ ")
@@ -34,12 +34,19 @@ func Markdown(s string) string { return convert(md, s) }
 // since they would not load here.
 func Posted(s string) string { return convert(posted, s) }
 
+// PostedBy also links the people who are mentioned.
+func PostedBy(s string, find Finder) string {
+	c := parser.NewContext()
+	c.Set(finderKey, find)
+	return convert(posted, s, parser.WithContext(c))
+}
+
 // Manual converts the documentation, with headings that links can point to.
 func Manual(s string) string { return convert(manual, s) }
 
-func convert(m goldmark.Markdown, s string) string {
+func convert(m goldmark.Markdown, s string, o ...parser.ParseOption) string {
 	var b bytes.Buffer
-	if err := m.Convert([]byte(s), &b); err != nil {
+	if err := m.Convert([]byte(s), &b, o...); err != nil {
 		return ""
 	}
 	return boxes.Replace(b.String())
@@ -49,11 +56,14 @@ type fitIn struct{}
 
 func (fitIn) Transform(doc *ast.Document, _ text.Reader, _ parser.Context) {
 	var away []*ast.Image
+	var people []*mention
 	ast.Walk(doc, func(n ast.Node, in bool) (ast.WalkStatus, error) {
 		if in {
 			switch n := n.(type) {
 			case *ast.Heading:
 				n.Level = min(n.Level+1, 6)
+			case *mention:
+				people = append(people, n)
 			case *ast.Image:
 				if d := string(n.Destination); !strings.HasPrefix(d, "/images/") && !strings.HasPrefix(d, "/files/") {
 					away = append(away, n)
@@ -62,6 +72,17 @@ func (fitIn) Transform(doc *ast.Document, _ text.Reader, _ parser.Context) {
 		}
 		return ast.WalkContinue, nil
 	})
+	for _, n := range people {
+		p, name := n.Parent(), n.FirstChild()
+		if within(n, ast.KindLink) {
+			p.ReplaceChild(p, n, name)
+			continue
+		}
+		l := ast.NewLink()
+		l.Destination = []byte(n.to)
+		l.AppendChild(l, name)
+		p.ReplaceChild(p, n, l)
+	}
 	for _, n := range away {
 		var with ast.Node = ast.NewTextBlock() // no link inside a link
 		if !within(n, ast.KindLink) {
@@ -103,6 +124,6 @@ var MarkdownHelp = sync.OnceValue(func() string {
 		"[link text](/board)", "> what someone said", "~~crossed out~~", "`exactly as typed`", "| Day | Open |\n| --- | --- |\n| Mon | 9 to 5 |"} {
 		b.WriteString("<tr><td><pre>" + clean.Escape(s) + "</pre></td><td>" + clean.HTML(Posted(s), nil).HTML + "</td></tr>")
 	}
-	b.WriteString(`</table><p class="hint">This is Markdown. Leave an empty line between paragraphs.</p></details>`)
+	b.WriteString(`</table><p class="hint">This is Markdown. Leave an empty line between paragraphs. To mention someone, type @ and their username.</p></details>`)
 	return b.String()
 })

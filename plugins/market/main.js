@@ -36,7 +36,7 @@ function facts(x) {
 }
 function show(x, plain, from) {
   return '<li class="item"' + (from ? "" : ' id="' + e(x.id) + '"') + "><strong>" + (plain || from ? e(x.title) : '<a href="' + e(outpost.url("/listing", { id: x.id })) + '">' + e(x.title) + "</a>") + '</strong> <span class="tag community">' + named(KINDS, x.kind) + "</span>" +
-    (x.state === "held" ? ' <span class="tag bad">Set aside</span>' : "") + (plain || from ? outpost.markdown(x.details || "") : "") + "<p>" + facts(x) + "</p>" +
+    (x.state === "held" ? ' <span class="tag bad">Set aside</span>' : "") + (plain || from ? outpost.markdown(x.details || "", from ? from.code : "") : "") + "<p>" + facts(x) + "</p>" +
     '<p class="meta">' + (from ? e(x.name || "Anonymous") : own.person(x, x.name, plain)) + ", " + e(x.cat) + ", until " + day(x.ends) + (from ? ". From " + e(from.from) + (from.trusted ? "" : ", not confirmed by the operator") : "") + "</p></li>";
 }
 function option(v, t, now) { return '<option value="' + e(v) + '"' + (v === now ? " selected" : "") + ">" + e(t) + "</option>"; }
@@ -122,7 +122,7 @@ outpost.search.provide(function (q) {
 outpost.share.provide(function () { return load().filter(function (x) { return live(x) && !x.sample; }).map(function (x) { return { id: x.id, time: x.time, data: open(x) }; }); });
 outpost.news.provide(function () {
   function one(x, o) {
-    return { id: o ? o.code + "~" + o.id : x.id, kind: "Market", title: x.title, path: o ? "/" : "/listing?id=" + x.id, changed: o ? o.received : x.time, by: o ? "" : x.owner, from: o ? o.from : "", trusted: !o || o.trusted, text: [named(KINDS, x.kind), x.price, x.place].filter(Boolean).join(", "), html: "<p>" + named(KINDS, x.kind) + "</p>" + outpost.markdown(x.details || "") + "<p>" + facts(x) + "</p>" };
+    return { id: o ? o.code + "~" + o.id : x.id, kind: "Market", title: x.title, path: o ? "/" : "/listing?id=" + x.id, changed: o ? o.received : x.time, by: o ? "" : x.owner, from: o ? o.from : "", trusted: !o || o.trusted, text: [named(KINDS, x.kind), x.price, x.place].filter(Boolean).join(", "), html: "<p>" + named(KINDS, x.kind) + "</p>" + outpost.markdown(x.details || "", o ? o.code : "") + "<p>" + facts(x) + "</p>" };
   }
   return load().filter(live).map(function (x) { return one(x); }).concat(outpost.share.others().filter(function (o) { return live(o.data); }).map(function (o) { return one(o.data, o); }));
 });

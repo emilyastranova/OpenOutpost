@@ -22,6 +22,7 @@
     b.onclick = function () { box.parentNode.removeChild(box); if (closed) closed(); };
     p.appendChild(doc.createTextNode(" ")); p.appendChild(b); box.appendChild(p); main.insertBefore(box, main.firstChild);
   }
+  outpost.tell = tell;
   try { var said = sessionStorage.getItem("told"); if (said) { sessionStorage.removeItem("told"); tell(said); } } catch (e) {}
 
   // --- Days --------------------------------------------------------------
@@ -170,7 +171,9 @@
       var first = !read, more = a.items.filter(function (n) { return had[n.key] !== n.version; });
       learn(a.items); keep("newsAt", Date.now()); more = more.filter(isNew);
       visit(); mark(); draw();
-      if (!first && doc.hidden && more.length) shout(many(more.length, "new thing", "new things") + " at " + $(".brand").textContent.trim(), more.slice(0, 3).map(function (n) { return n.title; }).join("\n"), "/new", "news");
+      var you = more.filter(function (n) { return n.you; })[0];
+      if (!first && doc.hidden && you) shout(you.title, more.length > 1 ? "And " + many(more.length - 1, "other new thing", "other new things") : "", more.length > 1 ? "/new" : you.url, "news");
+      else if (!first && doc.hidden && more.length) shout(many(more.length, "new thing", "new things") + " at " + $(".brand").textContent.trim(), more.slice(0, 3).map(function (n) { return n.title; }).join("\n"), "/new", "news");
       // This page was made before the newest things arrived.
       if (page && !first && more.length && rendered < a.items[0].changed) tell("More has arrived since this page was made.", "/new");
     });
@@ -413,6 +416,8 @@
       root.setAttribute("data-range", is); range();
     });
   }
+  // Coming back to an app that was open all along is like opening it.
+  doc.addEventListener("visibilitychange", function () { if (!doc.hidden) look(); });
   window.addEventListener("online", look); window.addEventListener("offline", look);
   setInterval(function () { if (root.getAttribute("data-range") === "out" && !doc.hidden) look(); due(); }, 30000);
   setInterval(function () { if (root.getAttribute("data-range") === "in") check().catch(look); }, 5 * 60000);

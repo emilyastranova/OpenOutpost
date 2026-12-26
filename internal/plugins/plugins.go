@@ -79,6 +79,7 @@ type Host interface {
 	PluginUsernames(ids []string) string
 	PluginPerson(id string) *User
 	PluginPlaces() []map[string]any
+	PluginMentions(code string) library.Finder
 	PluginNameFree(name string, user, operator bool) error
 }
 
@@ -662,7 +663,9 @@ func (m *Manager) start(p *Plugin) (*instance, error) {
 	api.Set("version", APIVersion)
 	api.Set("log", func(s string) { log.Printf("plugin %s: %s", p.ID, s) })
 	api.Set("escape", clean.Escape)
-	api.Set("markdown", func(s string) string { return clean.HTML(library.Posted(s), nil).HTML })
+	api.Set("markdown", func(s, from string) string {
+		return clean.HTML(library.PostedBy(s, m.host.PluginMentions(from)), nil).HTML
+	})
 	api.Set("markdownHelp", library.MarkdownHelp())
 	api.Set("url", func(path string, q map[string]string) string {
 		v := url.Values{}

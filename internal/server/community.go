@@ -49,10 +49,11 @@ type post struct {
 	Acts    []Act          // the same as buttons
 	away    []string       // pictures that have not arrived here yet
 	slim    bool           // without links to full-size pictures
+	find    library.Finder // who is mentioned
 }
 
 func (p post) content() clean.Result {
-	c := clean.HTML(library.Posted(p.Body), nil)
+	c := clean.HTML(library.PostedBy(p.Body, p.find), nil)
 	c.HTML += gallery(p.Images, !p.slim, p.away)
 	for _, im := range p.Images {
 		c.Text = strings.TrimSpace(c.Text + "\n\n[Picture] " + im.Caption)
@@ -68,13 +69,16 @@ func (p post) Text() string        { return p.content().Text }
 
 func (s *Server) present(it store.Item) post {
 	p := post{Item: it, URL: "/board/" + it.ID, Label: categoryName(it.Category)}
+	key := ""
 	if it.From != nil {
+		key = it.From.Key
 		for _, im := range it.Images {
 			if _, err := os.Stat(s.imageFile(im.ID, ".jpg")); err != nil {
 				p.away = append(p.away, im.ID)
 			}
 		}
 	}
+	p.find = s.mentions(key, max(it.Time, it.Edited))
 	switch {
 	case it.Kind == store.Page:
 		p.URL = "/community/" + rootOf(it.Record)

@@ -12,7 +12,7 @@
   // site. So everything kept here is filed under the outpost it belongs to.
   // Only what is about the person or the device is shared.
   var me = doc.body.getAttribute("data-outpost") || "", hide = doc.body.getAttribute("data-hide") || "";
-  var SHARED = /^(mapstyle|field\.author|outposts|here|moved|first)$/;
+  var SHARED = /^(mapstyle|runner|field\.author|outposts|here|moved|first)$/;
   function named(k, id) { return SHARED.test(k) || !me ? k : (id || me) + ":" + k; }
   function load(k, d, id) { try { var v = JSON.parse(localStorage.getItem(named(k, id))); return v === null ? d : v; } catch (e) { return d; } }
   // An earlier version carried parcels in the app. The worker drops their files.
@@ -41,7 +41,7 @@
     } catch (e) {}
   });
   function shelfOf(kind, id) { return !me || load("first", "-") === (id || me) ? kind : kind + "-" + (id || me); }
-  function ours(r) { var at = r.headers.get("X-Outpost"); if (me && at && at !== me) { var e = new Error("this is another outpost"); e.other = true; throw e; } return r; }
+  function ours(r) { var at = r.headers.get("X-Outpost"); if (me && at && at !== me) { var e = new Error("this is another outpost"); e.other = true; throw e; } appIs(r.headers.get("X-App")); return r; }
   window.outpost = {
     id: me, load: load, keep: keep,
     cache: function (kind) { return caches.open(shelfOf(kind)); },
@@ -61,6 +61,36 @@
   if (css && /(^|; )view=/.test(doc.cookie) && eink !== /eink\.css/.test(css.href)) {
     css.href = "/static/" + (eink ? "eink" : "style") + ".css?v=" + css.getAttribute("data-v");
   }
+  // --- Is the app up to date? ---------------------------------------------
+  // Each answer says which version the outpost has. A page that stays open, as
+  // an installed app does, would otherwise go on with the old one for days.
+  function appIs(v) {
+    var l = $("link[data-v]"), bar = $("[data-update]"), line = $("[data-app-version]"), old = l && v && v !== l.getAttribute("data-v");
+    if (!l || !v) return;
+    keep("appAt", Date.now()); if (line) version(old);
+    if (!bar || bar.hidden !== !!old) return;
+    bar.hidden = !old; bar.textContent = "";
+    if (!old) return;
+    var b = doc.createElement("button"); b.type = "button"; b.textContent = "Refresh"; b.onclick = function () { b.disabled = true; b.textContent = "Refreshing\u2026"; refreshApp(); };
+    bar.textContent = "This app is out of date. " + doc.body.getAttribute("data-name") + " has a newer version."; bar.appendChild(b);
+  }
+  function version(old) {
+    var line = $("[data-app-version]"), at = load("appAt", 0);
+    line.textContent = old ? "The app on this device is out of date." : (at ? "The app is up to date, as of " + new Date(at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "The app has not checked for a new version yet") + ". It checks by itself in range.";
+  }
+  function refreshApp() {
+    var again = function () { location.reload(); };
+    if (!("serviceWorker" in navigator)) { again(); return; }
+    // The new worker brings all new files, also for out of range.
+    var ready = navigator.serviceWorker.getRegistration().then(function (g) {
+      return g && g.update().then(function () {
+        var w = g.installing || g.waiting;
+        return w && new Promise(function (ok) { w.addEventListener("statechange", function () { if (w.state === "activated" || w.state === "redundant") ok(); }); });
+      });
+    });
+    Promise.race([ready, new Promise(function (ok) { setTimeout(ok, 10000); })]).then(again, again);
+  }
+  if ($("[data-app-version]")) version();
   // Light or dark, without reloading the page. This also works out of range.
   var root = doc.documentElement, picked = /(?:^|; )theme=(light|dark)/.exec(doc.cookie), themer = $("[data-theme-form]");
   if (picked) root.setAttribute("data-theme", picked[1]);
@@ -161,6 +191,29 @@
       label("small", ""); label("full", files.length ? "(" + mb(files) + ")" : "");
       if (files.length) all(files, shrink).then(function (l) { if (files === pick.files) label("small", "(about " + mb(l) + ")"); }).catch(function () {});
     }
+    // Where the browser lets a script put files together, they can come one by
+    // one, and be pasted, dropped and taken out again.
+    var many = false; try { many = !!new DataTransfer().items.add; } catch (e) {}
+    if (many && !eink) (function () {
+      var strip = doc.createElement("div"), said = doc.createElement("p"), have = [];
+      strip.className = "thumbs"; said.className = "hint"; said.setAttribute("role", "status"); box.insertBefore(strip, more); box.insertBefore(said, more);
+      function set(l) {
+        var d = new DataTransfer(); l.slice(0, 6).forEach(function (f) { d.items.add(f); });
+        pick.files = d.files; have = l.slice(0, 6); said.textContent = l.length > 6 ? "Only the first 6 pictures were added." : ""; show(); change();
+      }
+      function show() {
+        strip.textContent = "";
+        have.forEach(function (f, i) {
+          var s = doc.createElement("span"), im = doc.createElement("img"), b = doc.createElement("button"), u = URL.createObjectURL(f);
+          im.onload = function () { URL.revokeObjectURL(u); }; im.src = u; im.alt = f.name; b.type = "button"; b.className = "quiet"; b.textContent = "\u00d7"; b.title = "Take out"; b.setAttribute("aria-label", "Take out " + f.name);
+          b.onclick = function () { set(have.filter(function (x, n) { return n !== i; })); };
+          s.appendChild(im); s.appendChild(b); strip.appendChild(s);
+        });
+      }
+      box.add = function (l) { set(have.concat(l)); };
+      pick.addEventListener("change", function () { var l = Array.prototype.slice.call(pick.files); if (l.length) set(have.concat(l)); else { have = []; show(); } });
+      if (pick.form) pick.form.addEventListener("reset", function () { have = []; said.textContent = ""; show(); more.hidden = true; });
+    })();
     pick.addEventListener("change", change); change();
   });
 
@@ -337,7 +390,13 @@
 
   // --- Formatting --------------------------------------------------------
   // Buttons type the Markdown, so what is sent is the same without them.
-  var MARKS = [["B", "Bold", "**", "b"], ["I", "Italic", "*", "i"], ["Heading", "", "# "], ["List", "", "- "], ["1. 2. 3.", "Numbered list", "1. "], ["Checklist", "", "- [ ] "], ["Quote", "", "> "], ["Link", "", "[", "k"]];
+  // Each has its label on e-ink, its name, what it types, a key, and an icon.
+  var MARKS = [["B", "Bold", "**", "b", "M7 5h6a3.5 3.5 0 010 7H7zM7 12h7a3.5 3.5 0 010 7H7z"], ["I", "Italic", "*", "i", "M10 5h7M7 19h7M14 5l-4 14"], ["Heading", "Heading", "# ", "", "M6 5v14M18 5v14M6 12h12"], ["List", "List", "- ", "", "M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"], ["1. 2. 3.", "Numbered list", "1. ", "", "M10 6h10M10 12h10M10 18h10M4 4l1-.5V9M3.5 14.5q2.5-1.5 2.5.5L3.5 19H6.5"], ["Checklist", "Checklist", "- [ ] ", "", "M4 5h14v14H4zM8 12l3 3 9-10"], ["Quote", "Quote", "> ", "", "M5 5v14M10 7h10M10 12h10M10 17h6"], ["Link", "Link", "[", "k", "M10 14a4 4 0 006 0l3-3a4 4 0 00-6-6l-1 1M14 10a4 4 0 00-6 0l-3 3a4 4 0 006 6l1-1"]];
+  var AT = "M12 8a4 4 0 100 8 4 4 0 000-8zM16 8v5a2.5 2.5 0 005 0v-1a9 9 0 10-4 7.5", PHOTO = "M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15 9h.01";
+  function icon(path) {
+    var ns = "http://www.w3.org/2000/svg", s = doc.createElementNS(ns, "svg"), p = doc.createElementNS(ns, "path");
+    s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true"); p.setAttribute("d", path); s.appendChild(p); return s;
+  }
   var LINE = /^(#{1,6} |- \[[ xX]\] |[-*] |\d+\. |> )/;
   function type(t, from, to, text, a, b) {
     t.focus(); t.setSelectionRange(from, to);
@@ -369,34 +428,51 @@
     }
   }
   each("textarea[data-md]", function (t, i) {
-    var label = t.parentNode, box = doc.createElement("div"), bar = doc.createElement("div"), look = doc.createElement("div"), see;
-    function button(text, name, f) {
-      var b = doc.createElement("button"); b.type = "button"; b.className = "quiet"; b.textContent = text;
-      if (name) { b.title = name; b.setAttribute("aria-label", name); }
-      b.onclick = f; bar.appendChild(b); return b;
+    var label = t.parentNode, div = function (c) { var d = doc.createElement("div"); d.className = c; return d; }, box = div("md"), top = div("md-top"), card = div("md-card"), bar = div("md-bar"), look = div("md-look prose"), see, people = mentions(t, card);
+    function button(m, f) {
+      var b = doc.createElement("button"); b.type = "button"; b.className = "quiet";
+      if (eink || !m[4]) b.textContent = m[0]; else b.appendChild(icon(m[4]));
+      if (m[1] !== m[0] || !eink) { b.title = m[1] + (m[3] ? " (" + (/Mac|iP/.test(navigator.platform) ? "\u2318" : "Ctrl+") + m[3].toUpperCase() + ")" : ""); b.setAttribute("aria-label", m[1]); }
+      if (eink && m[0].length === 1) b.className += " md-" + m[3];
+      // The keyboard of a phone stays up, and what is selected stays selected.
+      b.onmousedown = function (e) { e.preventDefault(); };
+      b.onclick = f; return b;
     }
-    function write() { look.hidden = true; t.hidden = false; see.textContent = "Preview"; Array.prototype.forEach.call(bar.children, function (b) { if (b !== see) b.disabled = false; }); }
-    box.className = "md"; bar.className = "md-bar"; look.className = "md-look prose"; look.hidden = true;
-    bar.setAttribute("role", "group"); bar.setAttribute("aria-label", "Formatting"); look.setAttribute("aria-live", "polite");
+    function write() { look.hidden = true; t.hidden = bar.hidden = false; see.textContent = "Preview"; }
+    // The box grows with the text, where the style sheet cannot do it.
+    var rows = Number(t.getAttribute("rows")) || 4, grows = window.CSS && CSS.supports && CSS.supports("field-sizing", "content");
+    t.style.minHeight = rows * 1.5 + 1.4 + "em";
+    function fit() { if (eink || grows || t.hidden || !t.offsetParent) return; var y = window.pageYOffset; t.style.height = "auto"; t.style.height = t.scrollHeight + 2 + "px"; if (window.pageYOffset !== y) window.scrollTo(0, y); }
+    t.addEventListener("input", fit); t.addEventListener("focus", fit);
+    look.hidden = true; bar.setAttribute("role", "toolbar"); bar.setAttribute("aria-label", "Formatting"); look.setAttribute("aria-live", "polite");
     t.id = t.id || "md-" + i; label.htmlFor = t.id;
     label.parentNode.insertBefore(box, label);
-    [label, bar, t, look].forEach(function (e) { box.appendChild(e); });
-    MARKS.forEach(function (m) { var b = button(m[0], m[1], function () { mark(t, m[2]); }); if (m[0].length === 1) b.className += " md-" + m[3]; });
-    see = button("Preview", "", function () {
+    MARKS.forEach(function (m) { bar.appendChild(button(m, function () { mark(t, m[2]); })); });
+    bar.appendChild(button(["@", "Mention someone", "", "", AT], function () {
+      var at = t.selectionEnd, gap = /[^\s(]$/.test(t.value.slice(0, at)) ? " @" : "@";
+      type(t, at, at, gap, at + gap.length, at + gap.length);
+    }));
+    var pick = t.form && t.form.querySelector("[data-pictures]");
+    if (pick && pick.add) {
+      var file = pick.querySelector("[type=file]"); file.parentNode.hidden = true;
+      bar.appendChild(button(["Picture", "Add pictures", "", "", PHOTO], function () { file.click(); }));
+    }
+    see = button(["Preview", "Preview"], function () {
       if (!look.hidden) { write(); t.focus(); return; }
       see.disabled = true;
       ask("/api/v1/preview", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ body: t.value }) })
         .then(function (r) { if (!r.ok) throw r; return r.json(); }).then(function (a) { look.innerHTML = a.html || "<p>Nothing written yet.</p>"; })
         .catch(function () { look.textContent = "The preview needs the outpost, and it is out of range. Your text is still here."; })
-        .then(function () {
-          Array.prototype.forEach.call(bar.children, function (b) { b.disabled = b !== see; });
-          see.textContent = "Keep writing"; look.hidden = false; t.hidden = true;
-        });
+        .then(function () { see.disabled = false; see.textContent = "Keep writing"; look.style.minHeight = card.offsetHeight + "px"; look.hidden = false; t.hidden = bar.hidden = true; });
     });
-    see.className += " md-see";
+    see.removeAttribute("aria-label"); see.removeAttribute("title"); see.className += " md-see";
+    [label, see].forEach(function (e) { top.appendChild(e); });
+    [t, look, bar].forEach(function (e) { card.appendChild(e); });
+    box.appendChild(top); box.appendChild(card);
     t.addEventListener("keydown", function (e) {
-      if (e.isComposing) return;
+      if (e.isComposing || people(e)) return;
       if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey) {
+        if (e.key === "Enter" && t.form) { var go = t.form.querySelector("button:not([type=button]):not(.quiet)"); if (go) { e.preventDefault(); go.click(); } }
         MARKS.forEach(function (m) { if (m[3] && m[3] === e.key.toLowerCase()) { e.preventDefault(); mark(t, m[2]); } });
       } else if (e.key === "Enter" && !e.shiftKey && t.selectionStart === t.selectionEnd) {
         var at = t.selectionStart, from = t.value.lastIndexOf("\n", at - 1) + 1, line = t.value.slice(from, at), l = /^(\s*)(- \[[ xX]\] |[-*] |(\d+)\. |> )/.exec(line);
@@ -407,9 +483,91 @@
         type(t, at, at, next, at + next.length, at + next.length);
       }
     });
-    if (t.form) t.form.addEventListener("reset", write);
+    if (pick && pick.add) {
+      var take = function (e, from) {
+        var l = Array.prototype.filter.call(from && from.files || [], function (f) { return FORMATS.test(f.type); });
+        if (l.length) { e.preventDefault(); pick.add(l); }
+      };
+      t.addEventListener("paste", function (e) { take(e, e.clipboardData); });
+      t.addEventListener("drop", function (e) { take(e, e.dataTransfer); });
+    }
+    if (t.form) t.form.addEventListener("reset", function () { write(); t.style.height = ""; });
     if (t.form) t.form.addEventListener("invalid", write, true);
   });
+
+  // --- Mentions -----------------------------------------------------------
+  // After an @ comes a list of people to choose from. It is kept on the device,
+  // so it also works out of range.
+  function getPeople() {
+    if (Date.now() - load("peopleAt", 0) < 10 * 60000 || root.getAttribute("data-range") === "out") return;
+    keep("peopleAt", Date.now());
+    ask("/api/v1/people").then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (a) { keep("people", a.people); }).catch(function () { keep("peopleAt", 0); });
+  }
+  function mentions(t, card) {
+    var list = doc.createElement("ul"), found = [], on = 0, from = 0, asked = {}, extra = [];
+    list.className = "at-list"; list.id = "at-" + Math.random().toString(36).slice(2); list.hidden = true; list.setAttribute("role", "listbox"); list.setAttribute("aria-label", "People"); card.appendChild(list);
+    t.setAttribute("aria-autocomplete", "list"); t.setAttribute("aria-controls", list.id);
+    function close() { list.hidden = true; t.removeAttribute("aria-activedescendant"); }
+    function choose(p) { var end = t.selectionEnd, next = t.value.charAt(end) === " " ? "" : " ", at = from + p.handle.length + 1; type(t, from, end, "@" + p.handle + next, at, at); close(); t.setSelectionRange(at + 1, at + 1); }
+    function light(n) {
+      on = n; Array.prototype.forEach.call(list.children, function (li, i) { li.setAttribute("aria-selected", i === n ? "true" : "false"); });
+      t.setAttribute("aria-activedescendant", list.id + "-" + n);
+    }
+    // place puts the list below the line that is being written. A copy of the
+    // text up to there tells how far down that is.
+    function place() {
+      var c = window.getComputedStyle(t), m = doc.createElement("div"), s = doc.createElement("span");
+      ["fontFamily", "fontSize", "fontWeight", "letterSpacing", "lineHeight", "paddingTop", "paddingLeft", "paddingRight", "borderTopWidth", "borderLeftWidth", "boxSizing", "tabSize"].forEach(function (k) { m.style[k] = c[k]; });
+      m.style.position = "absolute"; m.style.visibility = "hidden"; m.style.whiteSpace = "pre-wrap"; m.style.overflowWrap = "break-word"; m.style.width = t.clientWidth + "px";
+      m.textContent = t.value.slice(0, from); s.textContent = "@"; m.appendChild(s); card.appendChild(m);
+      list.style.top = Math.min(t.offsetTop + s.offsetTop + s.offsetHeight - t.scrollTop + 4, t.offsetTop + t.offsetHeight) + "px";
+      list.style.left = Math.max(4, Math.min(s.offsetLeft, card.clientWidth - list.offsetWidth - 4)) + "px";
+      card.removeChild(m);
+    }
+    function look() {
+      var m = t.selectionStart === t.selectionEnd && /(^|[^\w@\/.+-])@([\w.-]*(?:@[\w-]*)?)$/.exec(t.value.slice(0, t.selectionStart));
+      if (!m) { close(); return; }
+      var q = m[2].toLowerCase(), here = [], seen = {};
+      from = t.selectionStart - m[2].length - 1;
+      each(".byline .by a[href^='/people/']", function (a) { // whoever is in this conversation comes first
+        var to = a.getAttribute("href"), box = a.parentNode.parentNode.parentNode.parentNode, h = box.querySelector(".handle"), im = box.querySelector(".face");
+        here.push({ handle: h ? h.textContent.replace(/^@/, "") : to.slice(8), name: a.textContent, url: to, picture: im ? im.getAttribute("src") : "", near: true });
+      });
+      found = here.concat(load("people", []), extra).map(function (p, i) {
+        var name = p.name.toLowerCase(), rank = p.handle.indexOf(q) === 0 || name.indexOf(q) === 0 ? 0 : (" " + name).indexOf(" " + q) >= 0 ? 1 : q.length > 1 && (p.handle.indexOf(q) >= 0 || name.indexOf(q) >= 0) ? 2 : 9;
+        return { p: p, r: rank * 10000 + (p.near ? 0 : 1000) + i };
+      }).filter(function (x) { return x.r < 90000 && !seen[x.p.handle] && (seen[x.p.handle] = 1); }).sort(function (a, b) { return a.r - b.r; }).slice(0, 6).map(function (x) { return x.p; });
+      // People who wrote nothing yet are not in the list, but have a username.
+      if (/^[a-z0-9][\w.-]*[a-z0-9]$/.test(q) && !asked[q] && !found.some(function (p) { return p.handle === q; }) && root.getAttribute("data-range") !== "out") {
+        asked[q] = 1;
+        ask("/api/v1/people?q=" + encodeURIComponent(q)).then(function (r) { return r.json(); }).then(function (a) { if (a.people.length) { extra = extra.concat(a.people); if (doc.activeElement === t) look(); } }).catch(function () { delete asked[q]; });
+      }
+      if (!found.length || found.length === 1 && found[0].handle === q) { close(); return; }
+      list.textContent = "";
+      found.forEach(function (p, i) {
+        var li = doc.createElement("li"), who = doc.createElement("span"), name = doc.createElement("strong"), handle = doc.createElement("span"), f = doc.createElement(p.picture ? "img" : "span");
+        li.id = list.id + "-" + i; li.setAttribute("role", "option"); f.className = "face" + (p.picture ? "" : " none");
+        if (p.picture) { f.alt = ""; f.width = f.height = 32; f.onerror = function () { f.style.visibility = "hidden"; }; f.src = p.picture; }
+        name.textContent = p.name; handle.textContent = "@" + p.handle; handle.className = "handle";
+        who.appendChild(name); who.appendChild(doc.createTextNode(" ")); who.appendChild(handle); li.appendChild(f); li.appendChild(who);
+        li.onmousedown = function (e) { e.preventDefault(); }; li.onclick = function () { choose(p); };
+        list.appendChild(li);
+      });
+      list.hidden = false; light(0); place();
+    }
+    t.addEventListener("input", look); t.addEventListener("click", look); t.addEventListener("focus", getPeople);
+    t.addEventListener("blur", function () { setTimeout(function () { if (doc.activeElement !== t) close(); }, 150); });
+    // Says whether a key was meant for the list.
+    return function (e) {
+      if (list.hidden) return false;
+      var k = e.key;
+      if (k === "Escape") close();
+      else if (k === "ArrowDown" || k === "ArrowUp") light((on + (k === "ArrowDown" ? 1 : found.length - 1)) % found.length);
+      else if ((k === "Enter" || k === "Tab") && !e.ctrlKey && !e.metaKey && !e.shiftKey) choose(found[on]);
+      else return false;
+      e.preventDefault(); e.stopPropagation(); return true;
+    };
+  }
 
   // --- Pages that are still working -------------------------------------
   // Only the changing parts are replaced, so nothing being filled in is lost.
@@ -453,6 +611,7 @@
   fetch("/api/v1/status", { cache: "no-store" }).then(function (r) {
     if (!r.ok) throw 0;
     var at = r.headers.get("X-Outpost");
+    if (at === me) appIs(r.headers.get("X-App"));
     if (me && at && at !== me) return r.json().then(function (a) { clearTimeout(slow); range("out"); visiting(a.name); });
     clearTimeout(slow); range("in"); arrive();
     flush().catch(function () {});
@@ -468,6 +627,31 @@
     note("Out of range. This copy is from " + t.toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) + ". Greyed-out links are not on this device. ");
     if (can) { var all = doc.createElement("a"); all.href = "/offline"; all.textContent = "See what is saved"; $("[data-saved-copy]").appendChild(all); }
   });
+
+  // --- Carrying by itself -------------------------------------------------
+  // The work is done by runner.js, in a frame of its own.
+  var frame = null, waits = null;
+  function round(now) {
+    if (!(load("runner", null) || {}).on || !window.indexedDB) return;
+    if (frame && !waits) { frame.contentWindow.postMessage({ go: true, now: now }, location.origin); return; }
+    waits = { go: true, now: now || waits && waits.now };
+    if (frame) return;
+    var l = $("link[data-v]");
+    frame = doc.createElement("iframe"); frame.hidden = true; frame.title = "Carrying"; frame.tabIndex = -1; frame.src = "/static/round.html?v=" + (l ? l.getAttribute("data-v") : ""); doc.body.appendChild(frame);
+  }
+  window.addEventListener("message", function (e) {
+    var m = e.data && e.data.round, more;
+    if (!frame || e.source !== frame.contentWindow || e.origin !== location.origin || !m) return;
+    if (m.ready) { var w = waits; waits = null; if (w) frame.contentWindow.postMessage(w, location.origin); return; }
+    if (m.moved.length) {
+      if (m.moved.some(function (o) { return o.got; })) { shelve(true).catch(function () {}); arrived(); }
+      if (store.tell && root.getAttribute("data-range") && !$("[data-runner]")) store.tell("Carried for you: " + m.moved.map(function (o) { return [o.gave ? o.gave + (o.gave === 1 ? " thing" : " things") + " to " + o.name : "", o.got ? o.got + (o.got === 1 ? " thing" : " things") + " from " + o.name : ""].filter(Boolean).join(" and "); }).join(", ") + ".", "/carry#auto");
+    }
+    more = doc.createEvent("CustomEvent"); more.initCustomEvent("outpost-round", false, false, m); window.dispatchEvent(more);
+  });
+  store.round = round;
+  setTimeout(function () { round(); }, 2000); setInterval(function () { if (!doc.hidden) round(); }, 120000);
+  doc.addEventListener("visibilitychange", function () { if (!doc.hidden) round(); });
 
   // --- Other outposts at this address ------------------------------------
   function remember() {
@@ -705,6 +889,7 @@
       .then(function () { keep("stale", load("stale", []).filter(function (x) { return x !== u; })); renew(); }).catch(function () {});
   }
   function autoSync() {
+    getPeople();
     shelve().catch(function () {});
     if (can) worker.then(renew).catch(function () {});
     // What's new is kept even if nothing else was chosen.

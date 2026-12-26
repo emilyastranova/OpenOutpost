@@ -44,7 +44,7 @@ outpost.page("/", { title: "Jobs", nav: true, offline: true }, function (req) {
   return html;
 });
 function away(j, o) {
-  return '<li class="item"><strong>' + e(j.title) + "</strong>, " + (j.kind === "work" ? "looking for work" : "help wanted") + outpost.markdown(j.details || "") + "<p>" + [j.pay, j.place, j.contact].filter(Boolean).map(e).join("<br>") + "</p>" +
+  return '<li class="item"><strong>' + e(j.title) + "</strong>, " + (j.kind === "work" ? "looking for work" : "help wanted") + outpost.markdown(j.details || "", o.code) + "<p>" + [j.pay, j.place, j.contact].filter(Boolean).map(e).join("<br>") + "</p>" +
     '<p class="meta">From ' + e(o.from) + (o.trusted ? "" : ", not confirmed by the operator") + ", until " + day(j.ends) + "</p></li>";
 }
 function plain(j) { var o = own.open(j); if (j.owner) o.name = own.label(j, j.name); o.guest = own.guest(j); return o; }
@@ -129,7 +129,7 @@ outpost.search.provide(function (q) {
 });
 outpost.news.provide(function () {
   function one(j, o) {
-    var html = outpost.markdown(j.details || "") + "<p>" + [j.pay, j.place, j.contact].filter(Boolean).map(e).join("<br>") + "</p>";
+    var html = outpost.markdown(j.details || "", o ? o.code : "") + "<p>" + [j.pay, j.place, j.contact].filter(Boolean).map(e).join("<br>") + "</p>";
     return { id: o ? o.code + "~" + o.id : j.id, kind: j.kind === "work" ? "Looking for work" : "Job", title: j.title, path: o ? "/" : "/#" + j.id, changed: o ? o.received : j.time, by: o ? "" : j.owner, from: o ? o.from : "", trusted: !o || o.trusted, text: [j.pay, j.place].filter(Boolean).join(", "), html: html };
   }
   return load().filter(open).map(function (j) { return one(j); }).concat(outpost.share.others().filter(function (o) { return o.data.ends > Date.now(); }).map(function (o) { return one(o.data, o); }));

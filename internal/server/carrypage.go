@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -90,7 +91,8 @@ func (s *Server) showCarry(w http.ResponseWriter, r *http.Request, status int, r
 }
 
 func orderFrom(q url.Values) order {
-	return order{For: q.Get("for"), Pictures: q.Get("pictures") != "", Files: q["file"], Program: q.Get("program") != "" || q.Get("tools") != "", Tools: q.Get("tools") != "", All: q.Get("all") != ""}
+	since, _ := strconv.ParseInt(q.Get("since"), 10, 64)
+	return order{For: q.Get("for"), Pictures: q.Get("pictures") != "", Files: q["file"], Program: q.Get("program") != "" || q.Get("tools") != "", Tools: q.Get("tools") != "", All: q.Get("all") != "", Since: since}
 }
 
 func (s *Server) carryParcel(w http.ResponseWriter, r *http.Request) {
@@ -131,6 +133,9 @@ func (s *Server) carryParcel(w http.ResponseWriter, r *http.Request) {
 	if err := carry.Pack(w, s.net.id, p.Manifest, p.open); err != nil {
 		log.Print("parcel: ", err)
 		panic(http.ErrAbortHandler)
+	}
+	if o.Since > 0 { // an app that keeps itself up to date asks often
+		return
 	}
 	s.net.change(func() {
 		s.net.Log = append(s.net.Log, delivery{Time: time.Now().Unix(), Out: true, Outpost: to, Runner: clip(r.URL.Query().Get("runner"), 60), Size: size, Note: fmt.Sprintf("%d items, %d files", p.Count, len(p.Files)-1)})
@@ -178,6 +183,7 @@ func sentence(err error) string {
 }
 
 func (s *Server) apiParcelDrop(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Access-Control-Allow-Origin", "*")
 	if !s.limit.allow("drop "+clientIP(r), 15, 10) {
 		w.Header().Set("Retry-After", "30")
 		apiError(w, r, 429, "too many parcels, try again shortly")
@@ -195,7 +201,7 @@ func (s *Server) apiOutposts(w http.ResponseWriter, r *http.Request) {
 	out := []map[string]any{}
 	for _, n := range s.net.list() {
 		if n.Trust != blocked {
-			out = append(out, map[string]any{"name": n.Name, "code": n.Code, "key": n.Key, "about": n.About, "trusted": n.Trust == trusted, "last_parcel": n.Seen})
+			out = append(out, map[string]any{"name": n.Name, "code": n.Code, "key": n.Key, "about": n.About, "address": n.Address, "trusted": n.Trust == trusted, "last_parcel": n.Seen})
 		}
 	}
 	reply(w, r, 200, map[string]any{"name": s.config().Name, "about": s.config().Branding.Tagline, "address": s.ownURL(), "code": s.ownCode(), "key": s.net.id.Key, "outposts": out})

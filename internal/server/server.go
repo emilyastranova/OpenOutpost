@@ -262,12 +262,12 @@ func (s *Server) loadAssets() error {
 		return err
 	}
 	s.assetHash = hex.EncodeToString(h.Sum(nil)[:5])
-	types := map[string]string{".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".webmanifest": "application/manifest+json", ".png": "image/png"}
+	types := map[string]string{".js": "text/javascript; charset=utf-8", ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".webmanifest": "application/manifest+json", ".png": "image/png"}
 	for name, a := range s.assets {
 		if t := types[path.Ext(name)]; t != "" {
 			a.ctype = t // the system's own MIME table may be missing or odd
 		}
-		if name == "sw.js" {
+		if name == "sw.js" || name == "round.html" {
 			a.raw = bytes.ReplaceAll(a.raw, []byte("__VERSION__"), []byte(s.assetHash))
 		}
 		if path.Ext(name) != ".png" {
@@ -412,6 +412,9 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, page
 	send(w, r, status, buf.Bytes())
 }
 
+// roundCSP is for the empty page that carries news to other addresses.
+const roundCSP = "default-src 'none'; script-src 'self'; connect-src 'self' http: https:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"
+
 const pageCSP = "default-src 'self'; img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 
 // send writes a text response, compressed when the browser allows it.
@@ -505,6 +508,9 @@ func (s *Server) asset(w http.ResponseWriter, r *http.Request, name, cache strin
 	h.Set("Content-Type", a.ctype)
 	h.Set("Cache-Control", cache)
 	h.Set("Vary", "Accept-Encoding")
+	if name == "round.html" {
+		h.Set("Content-Security-Policy", roundCSP)
+	}
 	b := a.raw
 	if a.gz != nil && strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {
 		h.Set("Content-Encoding", "gzip")
@@ -641,7 +647,18 @@ func (s *Server) Handler() http.Handler {
 	cross.SetDenyHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "This form was sent from another site, so it was refused.", http.StatusForbidden)
 	}))
-	inner := cross.Handler(m)
+	// A runner's app may hand over a parcel from the address of another outpost.
+	// Anyone can deliver one, but it must not count as sent by whoever is signed
+	// in here.
+	other := http.NewCrossOriginProtection()
+	cross.AddInsecureBypassPattern("POST /api/v1/parcels")
+	checked := cross.Handler(m)
+	inner := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/v1/parcels" && other.Check(r) != nil {
+			r.Header.Del("Cookie")
+		}
+		checked.ServeHTTP(w, r)
+	})
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Referrer-Policy", "same-origin")

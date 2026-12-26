@@ -166,7 +166,7 @@ func (s *Server) logo(w http.ResponseWriter, r *http.Request) {
 func (s *Server) contacts(w http.ResponseWriter, r *http.Request) {
 	b := s.config().Branding
 	s.render(w, r, 200, "contacts", "Official contacts", "contacts", map[string]any{
-		"About": template.HTML(clean.HTML(library.Posted(b.About), nil).HTML), "Contacts": b.Contacts,
+		"About": template.HTML(clean.HTML(library.PostedBy(b.About, s.mentions("", 0)), nil).HTML), "Contacts": b.Contacts,
 	})
 }
 
@@ -176,7 +176,7 @@ func (s *Server) contactPart() (part, bool) {
 	if len(b.Contacts) == 0 && b.About == "" {
 		return part{}, false
 	}
-	h := library.Posted(b.About)
+	h := library.PostedBy(b.About, s.mentions("", 0))
 	if len(b.Contacts) > 0 {
 		h += "<table><thead><tr><th>Who</th><th>How</th><th>Notes</th></tr></thead><tbody>"
 		for _, c := range b.Contacts {

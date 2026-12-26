@@ -1,7 +1,7 @@
 /* Serves saved pages when the outpost is out of range. Pages are only stored
    when someone asks for them, so nothing private is kept by accident. */
 var SHELL = "shell-__VERSION__", V = "?v=__VERSION__";
-var FILES = ["/static/style.css" + V, "/static/eink.css" + V, "/static/app.js" + V, "/static/news.js" + V, "/static/carry.js" + V, "/static/shelf.js" + V, "/static/carryread.js" + V, "/static/leaf.js" + V, "/static/write.js" + V, "/static/map.js" + V, "/static/mapprint.js" + V, "/static/icon.svg", "/static/icon-192.png"];
+var FILES = ["/static/style.css" + V, "/static/eink.css" + V, "/static/app.js" + V, "/static/news.js" + V, "/static/carry.js" + V, "/static/shelf.js" + V, "/static/carryread.js" + V, "/static/runner.js" + V, "/static/round.html" + V, "/static/leaf.js" + V, "/static/write.js" + V, "/static/map.js" + V, "/static/mapprint.js" + V, "/static/icon.svg", "/static/icon-192.png"];
 
 // Several outposts can have this address. What is saved from each is kept
 // apart, and "here" is the one that answered last, or that someone chose.
@@ -134,9 +134,11 @@ function lookForNews() {
       if (s.state.hide) h["X-Hide"] = s.state.hide;
       if (!fresh.length) return;
       fresh.forEach(function (n) { s.told[n.key] = n.version; });
+      var you = fresh.filter(function (n) { return n.you; })[0], rest = fresh.length - 1;
       return Promise.all([
         fetch("/new", { credentials: "omit", headers: h }).then(function (r) { if (r.ok) return shelf("saved").then(function (a) { return a.put("/new", r); }); }),
-        self.registration.showNotification(fresh.length + (fresh.length === 1 ? " new thing" : " new things"), { body: fresh.slice(0, 3).map(function (n) { return n.title; }).join("\n"), tag: "news", icon: "/static/icon-192.png", data: { url: "/new" } }),
+        you ? self.registration.showNotification(you.title, { body: rest ? "And " + rest + (rest === 1 ? " other new thing" : " other new things") : "", tag: "news", icon: "/static/icon-192.png", data: { url: rest ? "/new" : you.url } }) :
+          self.registration.showNotification(fresh.length + (fresh.length === 1 ? " new thing" : " new things"), { body: fresh.slice(0, 3).map(function (n) { return n.title; }).join("\n"), tag: "news", icon: "/static/icon-192.png", data: { url: "/new" } }),
         c.put("/local/told", new Response(JSON.stringify(s.told)))
       ]);
     });
