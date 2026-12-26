@@ -17,12 +17,12 @@ To leave out what came from certain outposts, send their codes in an `X-Hide` he
 | Address | Returns |
 | --- | --- |
 | `GET status` | `name`, `about` (what it is for), `outpost` (a short ID), `address` (one that no other outpost has, or empty), `version`, `api`, `app` (changes when pages and scripts do), `time`, `cursor`, `pulse` (differs when anything that pages show may have changed, so ask for this often and for the rest only then) |
-| `GET library` | `documents` and `archives` |
+| `GET library` | `documents` and `archives`. `collection` is the ID of the collection a document is in, if any |
 | `GET docs/PATH` | A library page, or details of a file |
 | `GET articles/ARCHIVE/NS/PATH` | An archive article |
 | `GET search?q=WORDS&limit=20` | `results`. Each has an `api` address that fetches it. Add `&deep=1` for a [deep search](#deep-search). |
 | `GET posts?limit=50` | Board posts, newest first |
-| `GET posts/ID` | A post with `replies`, a community page, or a collection with the IDs of its `pages`. `reactions` says how many there are of each kind, such as `{"like": 3}` |
+| `GET posts/ID` | A post with `replies`, a community page, or a collection with the IDs of its `pages` and the paths of its `files`. `reactions` says how many there are of each kind, such as `{"like": 3}` |
 | `GET pages` | Community pages |
 | `GET keys` | PGP public keys, and whether the operator has confirmed them |
 | `GET changes?since=CURSOR` | What is new. See below. |

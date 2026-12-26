@@ -3,9 +3,11 @@ package server
 import (
 	"archive/zip"
 	"bytes"
+	"io"
 	"mime/multipart"
 	"net/url"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -51,34 +53,66 @@ func (x *site) send(path string, fields url.Values, files ...string) (int, strin
 	return r.StatusCode, page
 }
 
+// startCollection starts a collection and gives its ID.
+func (x *site) startCollection(name string) string {
+	x.t.Helper()
+	x.form("/community", "collection", "1", "title", name)
+	return x.page(name)
+}
+
 func TestAddFiles(t *testing.T) {
 	x := start(t)
 	if code, _ := x.send("/operator/files/upload", nil, "a.txt", "hello"); code != 403 {
 		t.Error("a visitor could add files", code)
 	}
+	in := x.startCollection("Old films")
+	hasNot(t, x.get("/community/"+in), "Add files")
 	x.login()
+	has(t, x.get("/community/"+in), "Nothing in it yet", `href="/operator/files?in=`+in+`"`)
+	has(t, x.get("/operator/files?in="+in), `value="`+in+`" selected`)
 	big := strings.Repeat("0123456789", 100_000) // more than an ordinary form may hold
-	_, page := x.send("/operator/files/upload", url.Values{"shelf": {"Old films"}, "origin": {"A studio"}, "license": {"Public domain"}},
-		"../../talk one.mkv", big, "notes: 1?.dwg", "plan", "CON.txt", "words")
-	has(t, page, `href="/library/Old%20films/talk%20one.mkv"`, "Talk one", `href="/library/Old%20films/notes-%201-.dwg"`, `href="/library/Old%20films/_CON.txt"`)
+	_, page := x.send("/operator/files/upload", url.Values{"in": {in}, "origin": {"A studio"}, "license": {"Public domain"}},
+		"../../talk 10.mkv", big, "talk 2.mkv", "two", "notes: 1?.dwg", "plan", "CON.txt", "words")
+	has(t, page, `href="/library/Old%20films/talk%2010.mkv"`, `href="/library/Old%20films/notes-%201-.dwg"`, `href="/library/Old%20films/_CON.txt"`)
 	hasNot(t, page, "Not added")
-	d, ok := x.s.lib.Doc("Old films/talk one.mkv")
+	d, ok := x.s.lib.Doc("Old films/talk 10.mkv")
 	if !ok || d.Size != 1_000_000 || d.Info.SHA256 == "" || d.Prov.Kind != library.Source || d.Prov.License != "Public domain" {
 		t.Fatalf("%+v", d)
 	}
-	has(t, x.get("/library"), "Old films", "Talk one")
-	_, page = x.send("/operator/files/upload", url.Values{"shelf": {"old films"}}, "talk one.mkv", big)
-	has(t, page, "the same file is on this shelf already")
-	_, page = x.send("/operator/files/upload", url.Values{"shelf": {"old films"}, "title": {"Second cut"}}, "talk one.mkv", "other")
-	has(t, page, "/library/Old%20films/talk%20one%202.mkv", "Second cut")
+	page = x.get("/community/" + in)
+	has(t, page, "4 files", "Talk 10")
+	hasNot(t, page, "Nothing in it yet", "0 pages")
+	if strings.Index(page, "Talk 2<") > strings.Index(page, "Talk 10<") {
+		t.Error("10 came before 2")
+	}
+	page = x.get("/library") // listed once, as a collection
+	has(t, page, "Old films", "4 files, started by")
+	hasNot(t, page, "Talk 10", `id="Old films"`)
+	has(t, x.get("/library/Old%20films/talk%2010.mkv"), "In the collection", `href="/community/`+in+`"`)
+	has(t, x.get("/api/v1/posts/"+in), `Old films/talk 2.mkv`)
+	has(t, x.get("/new"), `/community/`+in)
+	_, page = x.send("/operator/files/upload", url.Values{"in": {in}}, "talk 10.mkv", big)
+	has(t, page, "the same file is here already")
+	_, page = x.send("/operator/files/upload", url.Values{"in": {in}, "title": {"Second cut"}}, "talk 10.mkv", "other")
+	has(t, page, "/library/Old%20films/talk%2010%202.mkv", "Second cut")
 
-	// Its details can be changed, and it can be removed.
-	p := "Old films/talk one 2.mkv"
+	// Its details can be changed, and it can move or be removed.
+	p := "Old films/talk 10 2.mkv"
 	if code, page := x.form("/operator/files/edit", "path", p, "title", "Third cut", "retrieved", "yesterday"); code != 400 || !strings.Contains(page, "year, month and day") {
 		t.Error("took a bad date", code)
 	}
 	x.form("/operator/files/edit", "path", p, "title", "Third cut", "origin", "https://example.org/", "retrieved", "2020-05")
-	has(t, x.get("/library/Old%20films/talk%20one%202.mkv"), "Third cut", "Backup copy", "2020-05", "Edit details or remove")
+	page = x.get("/library/Old%20films/talk%2010%202.mkv")
+	has(t, page, "Third cut", "Backup copy", "2020-05", "Edit details or remove", "In the collection")
+	other := x.startCollection("Apps")
+	x.form("/operator/files/edit", "path", p, "title", "Third cut", "in", other)
+	has(t, x.get("/community/"+other), "Third cut")
+	hasNot(t, x.get("/community/"+in), "Third cut")
+	x.form("/operator/files/edit", "path", p, "title", "Third cut", "in", "")
+	has(t, x.get("/library"), `id="Old films"`, "Third cut") // on the shelf of its folder
+	if x.s.folderFor(other) != "Apps files" || x.s.folderFor("nothing") != "General" {
+		t.Error("wrong folder", x.s.folderFor(other))
+	}
 	if _, page := x.form("/operator/files/edit", "path", p, "do", "remove"); !strings.Contains(page, "Remove this file?") {
 		t.Error("did not ask first")
 	}
@@ -88,12 +122,52 @@ func TestAddFiles(t *testing.T) {
 	}
 	for i := 0; ; i++ {
 		b, _ := os.ReadFile(filepath.Join(x.dir, "library", "sources.json"))
-		if !bytes.Contains(b, []byte("talk one 2")) {
+		if !bytes.Contains(b, []byte("talk 10 2")) {
 			break
 		} else if i > 200 {
 			t.Fatal("still in sources.json")
 		}
 		time.Sleep(10 * time.Millisecond)
+	}
+
+	// Without its collection, the files are on a shelf again.
+	x.form("/operator/moderate", "target", in, "action", "hide")
+	has(t, x.get("/library"), `id="Old films"`, "Talk 10")
+}
+
+func TestGather(t *testing.T) {
+	x := start(t)
+	dir := filepath.Join(x.dir, "library", "Novels")
+	os.MkdirAll(dir, 0o755)
+	os.WriteFile(filepath.Join(dir, "a.epub"), []byte(testBook()), 0o644)
+	os.WriteFile(filepath.Join(dir, "part 1.m4b"), []byte("sound"), 0o644)
+	if err := x.s.lib.Rescan(); err != nil {
+		t.Fatal(err)
+	}
+	in := x.startCollection("Fiction")
+	if code, _ := x.form("/operator/files/gather", "in", in, "shelf", "Novels"); code != 403 {
+		t.Error("a visitor could move files", code)
+	}
+	x.login()
+	has(t, x.get("/operator/files?in="+in), "Novels, 2 files")
+	x.form("/operator/files/gather", "in", in, "shelf", "Novels")
+	has(t, x.get("/community/"+in), "Wells and pumps", "Ada Vale", "Part 1", "Sound")
+	hasNot(t, x.get("/library"), `id="Novels"`)
+	has(t, x.get("/library/Novels/a.epub"), "In the collection")
+	_, body := x.do("GET", "/export?what=page:"+in+"&format=zip", "", "")
+	z, err := zip.NewReader(strings.NewReader(body), int64(len(body)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := ""
+	for _, f := range z.File {
+		if r, err := f.Open(); err == nil && path.Ext(f.Name) == ".m4b" {
+			b, _ := io.ReadAll(r)
+			found = string(b)
+		}
+	}
+	if found != "sound" {
+		t.Error("the download has no files")
 	}
 }
 
@@ -127,12 +201,11 @@ func TestLargeAppUpload(t *testing.T) {
 func TestBooks(t *testing.T) {
 	x := start(t)
 	x.login()
-	_, page := x.send("/operator/files/upload", url.Values{"shelf": {"Books"}}, "wells.epub", testBook(), "torn.epub", "nothing")
+	_, page := x.send("/operator/files/upload", url.Values{"in": {x.startCollection("Books")}}, "wells.epub", testBook(), "torn.epub", "nothing")
 	has(t, page, "Wells and pumps")
 	if d, _ := x.s.lib.Doc("Books/torn.epub"); d.Kind != "file" {
 		t.Errorf("%+v", d)
 	}
-	has(t, x.get("/library"), "Ada Vale")
 	page = x.get("/library/Books/wells.epub")
 	has(t, page, "Ada Vale", `href="/book/1/Books/wells.epub">Digging`, `href="/book/2/Books/wells.epub">Cleaning`, `data-with="/book/1/Books/wells.epub /book/2/Books/wells.epub /book/file/Books/wells.epub?f=p.png"`)
 	page = x.get("/book/1/Books/wells.epub")

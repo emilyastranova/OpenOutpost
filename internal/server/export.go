@@ -251,11 +251,16 @@ func (s *Server) collect(what string, all bool, when span, h hiding) (string, []
 			}
 			if p.Collection() { // all of it, as one book
 				out = append(out, pagePart(p, all))
-				_, cols := grouped(h.posts(s.communityPages()))
+				_, _, cols := s.arranged(h)
 				for _, c := range cols {
 					if rootOf(c.Record) == rootOf(p.Record) {
 						for _, x := range c.Pages {
 							out = append(out, pagePart(x, all))
+						}
+						for _, d := range c.Files {
+							if all || d.Kind == "page" {
+								out = append(out, s.docPart(d))
+							}
 						}
 					}
 				}

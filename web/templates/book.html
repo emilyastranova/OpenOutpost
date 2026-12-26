@@ -1,4 +1,5 @@
 {{define "content"}}{{$b := .Data}}{{$f := path $b.Doc.Path}}<article class="wrap read" data-book="{{$b.Doc.Path}}">
+{{with $b.In}}<p class="crumb">In the collection <a href="{{.URL}}">{{.Title}}</a></p>{{end}}
 <h1>{{$b.Doc.Title}}</h1>{{with $b.Author}}<p class="book-by">{{.}}</p>{{end}}
 {{template "prov" $b.Doc.Prov}}
 {{with $b.Cover}}<p class="cover"><img src="{{.}}" alt=""></p>{{end}}

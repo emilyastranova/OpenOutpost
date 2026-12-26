@@ -67,6 +67,7 @@ type bookPart struct {
 type bookView struct {
 	Doc      library.Doc
 	Author   string
+	In       *post // the collection it is in
 	Cover    string
 	Locked   bool
 	First    string
@@ -83,7 +84,7 @@ func (s *Server) bookPage(w http.ResponseWriter, r *http.Request, d library.Doc)
 		return
 	}
 	defer b.Close()
-	v := bookView{Doc: d, Author: b.Author, Locked: b.Locked, First: chapterURL(d, 0)}
+	v := bookView{Doc: d, In: s.holds(d), Author: b.Author, Locked: b.Locked, First: chapterURL(d, 0)}
 	if bookMedia(b.Cover) != "" {
 		v.Cover = bookFileURL(d, b.Cover)
 	}

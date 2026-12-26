@@ -4,10 +4,12 @@ import (
 	"cmp"
 	"errors"
 	"net/http"
+	"regexp"
 	"slices"
 	"strings"
 
 	"openoutpost/internal/accounts"
+	"openoutpost/internal/library"
 	"openoutpost/internal/store"
 )
 
@@ -21,6 +23,7 @@ const mostOut = 2000 // pages someone can take out of a collection
 type collection struct {
 	post
 	Pages []post
+	Files []library.Doc
 	Out   []post // pages that asked to be in it and were taken out
 }
 
@@ -72,6 +75,55 @@ func grouped(pages []post) (loose []post, cols []collection) {
 		slices.SortStableFunc(c.Pages, func(a, b post) int { return cmp.Compare(strings.ToLower(a.Title), strings.ToLower(b.Title)) })
 	}
 	return
+}
+
+var numbers = regexp.MustCompile(`\d+`)
+
+// inOrder is a title to sort by, with chapter 2 before chapter 10.
+func inOrder(title string) string {
+	return numbers.ReplaceAllStringFunc(strings.ToLower(title), func(n string) string {
+		n = strings.TrimLeft(n, "0")
+		return strings.Repeat("0", max(0, 12-len(n))) + n
+	})
+}
+
+// arranged is the library as people see it. Files that the operator put in a
+// collection are there, and the others are on the shelf of their folder.
+func (s *Server) arranged(h hiding) (shelves []shelf, loose []post, cols []collection) {
+	loose, cols = grouped(h.posts(s.communityPages()))
+	at := map[string]int{}
+	for i, c := range cols {
+		at[c.Root()] = i
+	}
+	for _, x := range s.shelves() {
+		var left []library.Doc
+		for _, d := range x.Docs {
+			if i, ok := at[d.Info.Collection]; ok && d.Kind != "app" {
+				cols[i].Files = append(cols[i].Files, d)
+			} else {
+				left = append(left, d)
+			}
+		}
+		if len(left) > 0 {
+			shelves = append(shelves, shelf{x.Name, left})
+		}
+	}
+	for _, c := range cols {
+		slices.SortStableFunc(c.Files, func(a, b library.Doc) int { return cmp.Compare(inOrder(a.Title), inOrder(b.Title)) })
+	}
+	return
+}
+
+// holds finds the collection a file is in.
+func (s *Server) holds(d library.Doc) *post {
+	if d.Info.Collection == "" || d.Kind == "app" {
+		return nil
+	}
+	c, ok := s.ofPage(d.Info.Collection)
+	if !ok || !c.Collection() || c.Root() != d.Info.Collection {
+		return nil
+	}
+	return &c
 }
 
 // in finds the collection a page is part of.
@@ -146,10 +198,10 @@ func (s *Server) placed(in *store.Record, r store.Record, by actor) error {
 }
 
 func (s *Server) showCollection(w http.ResponseWriter, r *http.Request, a article) {
-	_, cols := grouped(s.hides(r).posts(s.communityPages()))
+	_, _, cols := s.arranged(s.hides(r))
 	c := collection{post: *a.Page}
 	if i := slices.IndexFunc(cols, func(x collection) bool { return rootOf(x.Record) == a.Root }); i >= 0 {
-		c.Pages, c.Out = cols[i].Pages, cols[i].Out
+		c.Pages, c.Files, c.Out = cols[i].Pages, cols[i].Files, cols[i].Out
 	}
 	by := s.actor(r, "")
 	s.render(w, r, 200, "collection", a.Title, "library", struct {

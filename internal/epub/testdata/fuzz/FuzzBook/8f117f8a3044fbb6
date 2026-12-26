@@ -1,4 +1,0 @@
-go test fuzz v1
-string("<?xml version=\"1.0\" encod\"><itemref idref=\"x\"/><itemref idref=\"a\"/><itemref idref=\"a\"/><itemref idref=\"b\"/><itemref idref=\"none\"/></spine></package ")
-string("<ncx><navMap><navPoint><navLabel><text>Digging</text></navLabel><content src=\"Text/one%20well.xhtml#s\"/><navPoint><navLabel><text>Deeper</text></navLabel><content src=\"Text/one%20well.xhtml#t\"/></navPoint></navPoint>\n<navPoint><navLabel><text>Caf&#233;</text></navLabel><content src=\"Text/two.xhtml\"/></navPoint></navMap></ncx>")
-string("<html><head><title>t</title><script src=\"x.js\"/></head><body><a id=\"s\"/><h1>Digging</h1><p onclick=\"x()\">Dig <a href=\"two.xhtml#n1\">deep</a>, <a href=\"../../../../etc/passwd\">not here</a>, <a href=\"https://example.org/\">site</a>.</p>\n<p/><img src=\"../Images/c.png\"/><img src=\"../Images/none.png\"/><script>alert(1)</script></body></html>")

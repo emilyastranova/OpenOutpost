@@ -118,7 +118,7 @@ func (s *Server) news(h hiding, l *tongue) []newsItem {
 		}
 		out = append(out, n)
 	}
-	out = append(out, s.libraryNews(since)...)
+	out = append(out, s.libraryNews(since, h)...)
 	for _, x := range s.plug.News(h, l.language()) {
 		if x.Changed < since {
 			continue
@@ -131,20 +131,29 @@ func (s *Server) news(h hiding, l *tongue) []newsItem {
 	return out[:min(len(out), newsMost)]
 }
 
-// libraryNews names single files, but sums up a whole shelf that was filled in
-// one go.
-func (s *Server) libraryNews(since int64) (out []newsItem) {
-	type batch struct{ shelf, day string }
+// libraryNews names single files, but sums up a whole shelf or collection that
+// was filled in one go.
+func (s *Server) libraryNews(since int64, h hiding) (out []newsItem) {
+	type batch struct{ shelf, url, key, day string }
 	groups := map[batch][]library.Doc{}
-	for _, d := range s.lib.Docs() {
-		if t := d.Modified(); t.Unix() >= since {
-			k := batch{d.Shelf, t.Format("2006-01-02")}
-			groups[k] = append(groups[k], d)
+	add := func(name, url, key string, docs []library.Doc) {
+		for _, d := range docs {
+			if t := d.Modified(); t.Unix() >= since {
+				k := batch{name, url, key, t.Format("2006-01-02")}
+				groups[k] = append(groups[k], d)
+			}
 		}
+	}
+	shelves, _, cols := s.arranged(h)
+	for _, x := range shelves {
+		add(x.Name, "/library#"+x.Name, x.Name, x.Docs)
+	}
+	for _, c := range cols {
+		add(c.Title, c.URL, c.Root(), c.Files)
 	}
 	for k, docs := range groups {
 		if len(docs) > 4 {
-			n := newsItem{Key: "l:" + k.shelf + ":" + k.day, Version: fmt.Sprint(len(docs)), Kind: "Library", Title: k.shelf, Text: fmt.Sprintf("%d new or changed files", len(docs)), URL: "/library#" + k.shelf}
+			n := newsItem{Key: "l:" + k.key + ":" + k.day, Version: fmt.Sprint(len(docs)), Kind: "Library", Title: k.shelf, Text: fmt.Sprintf("%d new or changed files", len(docs)), URL: k.url}
 			body := "<ul>"
 			for i, d := range docs {
 				n.Changed = max(n.Changed, d.Modified().Unix())

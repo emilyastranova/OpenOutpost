@@ -98,7 +98,7 @@ func TestCollections(t *testing.T) {
 	}
 
 	// Deleting the collection keeps the pages.
-	has(t, anna.get("/delete/"+col), "Delete this collection?", "The pages in it stay")
+	has(t, anna.get("/delete/"+col), "Delete this collection?", "Everything in it stays")
 	anna.form("/own", "thing", col, "do", "remove", "sure", "1")
 	lib = guest.get("/library")
 	has(t, lib, "Soup", "Bread", "Pie")

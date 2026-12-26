@@ -79,7 +79,11 @@ func (s *Server) apiStatus(w http.ResponseWriter, r *http.Request) {
 func (s *Server) apiLibrary(w http.ResponseWriter, r *http.Request) {
 	docs := []map[string]any{}
 	for _, d := range s.lib.Docs() {
-		docs = append(docs, map[string]any{"path": d.Path, "title": d.Title, "type": d.Kind, "shelf": d.Shelf, "size": d.Size, "provenance": d.Prov, "file": "/files/" + escapePath(d.Path)})
+		in := ""
+		if c := s.holds(d); c != nil {
+			in = c.Root()
+		}
+		docs = append(docs, map[string]any{"collection": in, "path": d.Path, "title": d.Title, "type": d.Kind, "shelf": d.Shelf, "size": d.Size, "provenance": d.Prov, "file": "/files/" + escapePath(d.Path)})
 	}
 	reply(w, r, 200, map[string]any{"documents": docs, "archives": s.lib.Archives()})
 }
@@ -261,16 +265,19 @@ func (s *Server) apiPost(w http.ResponseWriter, r *http.Request) {
 	}
 	m := p.api()
 	if p.Collection() {
-		ids := []string{}
-		_, cols := grouped(s.hides(r).posts(s.communityPages()))
+		ids, files := []string{}, []string{}
+		_, _, cols := s.arranged(s.hides(r))
 		for _, c := range cols {
 			if rootOf(c.Record) == rootOf(p.Record) {
 				for _, x := range c.Pages {
 					ids = append(ids, x.ID)
 				}
+				for _, d := range c.Files {
+					files = append(files, d.Path)
+				}
 			}
 		}
-		m["pages"] = ids
+		m["pages"], m["files"] = ids, files
 	}
 	if p.Kind == store.Post {
 		m["replies"] = apiList(s.presentAll(s.db.List(func(i store.Item) bool {

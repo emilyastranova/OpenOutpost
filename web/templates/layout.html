@@ -97,10 +97,14 @@
 {{/* Links to the pages before and after. */}}
 {{define "turn"}}{{$a := index . 0}}{{if gt $a.Pages 1}}<nav class="turn" aria-label="Pages">{{if $a.Prev}}<a class="button" href="{{$a.Back}}">{{index . 1}}</a>{{end}}<span>Page {{$a.Page}} of {{$a.Pages}}</span>{{if $a.Next}}<a class="button" href="{{$a.At $a.Next}}">{{index . 2}}</a>{{end}}</nav>{{end}}{{end}}
 
-{{define "colrow"}}<li class="item"><a href="{{.URL}}"><strong>{{.Title}}</strong></a>{{with .Excerpt}}<p>{{.}}</p>{{end}}<p class="meta">{{count (len .Pages) "page" "pages"}}, started by {{.Author}}{{template "handle" .}} {{template "tag" .Prov}}</p></li>{{end}}
+{{define "holds"}}{{if or .Files .Pages}}{{with .Files}}{{count (len .) "file" "files"}}{{end}}{{if and .Files .Pages}}, {{end}}{{with .Pages}}{{count (len .) "page" "pages"}}{{end}}{{else}}Nothing in it yet{{end}}{{end}}
+
+{{define "colrow"}}<li class="item"><a href="{{.URL}}"><strong>{{.Title}}</strong></a>{{with .Excerpt}}<p>{{.}}</p>{{end}}<p class="meta">{{template "holds" .}}, started by {{.Author}}{{template "handle" .}} {{template "tag" .Prov}}</p></li>{{end}}
+
+{{define "filekind"}}{{if eq . "book"}}E-book{{else if eq . "pdf"}}PDF{{else if eq . "video"}}Video{{else if eq . "audio"}}Sound{{else if eq . "image"}}Picture{{else if eq . "map"}}Map{{else if eq . "app"}}App{{else}}File{{end}}{{end}}
 
 {{define "docs"}}<ul class="list">{{range .}}<li class="item"><a href="/library/{{path .Path}}"><strong>{{.Title}}</strong></a>{{with .Author}}<p>{{.}}</p>{{end}}
-<p class="meta">{{if ne .Kind "page"}}<span class="cat">{{t .Kind}}</span> {{size .Size}} {{end}}{{template "tag" .Prov}}</p></li>{{end}}</ul>{{end}}
+<p class="meta">{{if ne .Kind "page"}}<span class="cat">{{template "filekind" .Kind}}</span> {{size .Size}} {{end}}{{template "tag" .Prov}}</p></li>{{end}}</ul>{{end}}
 
 {{define "archives"}}<ul class="list">{{range .}}<li class="item"><a href="/read/{{.Name}}/"><strong>{{.Title}}</strong></a>
 {{if .Summary}}<p>{{.Summary}}</p>{{end}}<p class="meta">{{count .Articles "title" "titles"}}, {{size .Size}} {{template "tag" .Prov}}</p></li>{{end}}</ul>{{end}}
@@ -116,7 +120,7 @@
 <label class="radio wide"><input type="radio" name="quality" value="full"> <span>Yes, keep the originals as well <strong data-size="full"></strong><span class="hint">For maps, documents and small print. Takes much more space on the outpost.</span></span></label></fieldset>
 <p class="hint">The place, time and camera details hidden in photos are removed either way.</p></div></fieldset>{{end}}
 
-{{define "tabs"}}<p class="filter"><a href="/operator"{{if eq . "overview"}} class="on"{{end}}>Overview</a> <a href="/operator/content"{{if eq . "content"}} class="on"{{end}}>Library content</a> <a href="/operator/files"{{if eq . "files"}} class="on"{{end}}>Files</a> <a href="/operator/apps"{{if eq . "apps"}} class="on"{{end}}>Apps</a> <a href="/operator/outposts"{{if eq . "outposts"}} class="on"{{end}}>Other outposts</a> <a href="/operator/links"{{if eq . "links"}} class="on"{{end}}>Links</a> <a href="/operator/plugins"{{if eq . "plugins"}} class="on"{{end}}>Plugins</a> <a href="/operator/accounts"{{if eq . "accounts"}} class="on"{{end}}>Accounts</a> <a href="/operator/certificate"{{if eq . "certificate"}} class="on"{{end}}>Certificate</a> <a href="/operator/backup"{{if eq . "backup"}} class="on"{{end}}>Backup</a> <a href="/operator/branding"{{if eq . "branding"}} class="on"{{end}}>Name and contacts</a></p>{{end}}
+{{define "tabs"}}<p class="filter"><a href="/operator"{{if eq . "overview"}} class="on"{{end}}>Overview</a> <a href="/operator/content"{{if eq . "content"}} class="on"{{end}}>Library content</a> <a href="/operator/apps"{{if eq . "apps"}} class="on"{{end}}>Apps</a> <a href="/operator/outposts"{{if eq . "outposts"}} class="on"{{end}}>Other outposts</a> <a href="/operator/links"{{if eq . "links"}} class="on"{{end}}>Links</a> <a href="/operator/plugins"{{if eq . "plugins"}} class="on"{{end}}>Plugins</a> <a href="/operator/accounts"{{if eq . "accounts"}} class="on"{{end}}>Accounts</a> <a href="/operator/certificate"{{if eq . "certificate"}} class="on"{{end}}>Certificate</a> <a href="/operator/backup"{{if eq . "backup"}} class="on"{{end}}>Backup</a> <a href="/operator/branding"{{if eq . "branding"}} class="on"{{end}}>Name and contacts</a></p>{{end}}
 
 {{define "contactlist"}}<ul class="list">{{range .}}<li class="item"><strong>{{.Name}}</strong>{{if .Detail}}<p class="detail">{{if .Link}}<a href="{{.Link}}">{{.Detail}}</a>{{else}}{{.Detail}}{{end}}</p>{{end}}{{if .Note}}<p class="meta">{{.Note}}</p>{{end}}</li>{{end}}</ul>{{end}}
 

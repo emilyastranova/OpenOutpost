@@ -121,6 +121,8 @@ type SourceInfo struct {
 	License   string `json:"license,omitempty"`
 	SHA256    string `json:"sha256,omitempty"`
 	Download  string `json:"download,omitempty"` // where the copy came from, if not the source itself
+	// The collection that a file is in, by the ID of its page.
+	Collection string `json:"collection,omitempty"`
 	// For apps:
 	About    string `json:"about,omitempty"`
 	Platform string `json:"platform,omitempty"`
@@ -651,7 +653,7 @@ func kindOf(p string) string {
 		return "pdf"
 	case ".mp4", ".webm", ".m4v", ".ogv":
 		return "video"
-	case ".mp3", ".ogg", ".m4a", ".opus", ".wav":
+	case ".mp3", ".ogg", ".m4a", ".m4b", ".opus", ".wav", ".flac":
 		return "audio"
 	case ".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg":
 		return "image"

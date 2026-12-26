@@ -52,19 +52,19 @@ func (s *Server) home(w http.ResponseWriter, r *http.Request) {
 	contacts := s.config().Branding.Contacts
 	official, _ := s.bulletins()
 	official = h.posts(official)
-	loose, cols := grouped(h.posts(s.communityPages()))
+	shelves, loose, cols := s.arranged(h)
 	s.render(w, r, 200, "home", "", "home", map[string]any{
 		"Contacts":  contacts[:min(len(contacts), 4)],
 		"Bulletins": official[:min(len(official), 4)],
-		"Pinned":    pinned, "Recent": recent, "Basics": basics, "Shelves": s.shelves(),
+		"Pinned":    pinned, "Recent": recent, "Basics": basics, "Shelves": shelves,
 		"Archives": s.lib.Archives(), "Community": loose, "Collections": cols, "Soon": s.soon(6, h, tongueOf(r)),
 	})
 }
 
 func (s *Server) libraryIndex(w http.ResponseWriter, r *http.Request) {
-	loose, cols := grouped(s.hides(r).posts(s.communityPages()))
+	shelves, loose, cols := s.arranged(s.hides(r))
 	s.render(w, r, 200, "library", "Library", "library", map[string]any{
-		"Basics": basics, "Shelves": s.shelves(), "Archives": s.lib.Archives(), "Community": loose, "Collections": cols,
+		"Basics": basics, "Shelves": shelves, "Archives": s.lib.Archives(), "Community": loose, "Collections": cols,
 	})
 }
 
@@ -96,7 +96,7 @@ func (s *Server) libraryDoc(w http.ResponseWriter, r *http.Request) {
 		s.bookPage(w, r, d)
 		return
 	}
-	a := article{Title: d.Title, Prov: d.Prov, Doc: &d}
+	a := article{Title: d.Title, Prov: d.Prov, Doc: &d, In: s.holds(d)}
 	if d.Kind == "page" {
 		a.HTML = template.HTML(s.docContent(d).HTML)
 		a.Export = "doc:" + d.Path
@@ -167,7 +167,7 @@ func dropTitle(html, title string) string {
 // site. Anything else is sandboxed.
 var passive = map[string]string{
 	".pdf": "application/pdf", ".mp4": "video/mp4", ".m4v": "video/mp4", ".webm": "video/webm", ".ogv": "video/ogg",
-	".mp3": "audio/mpeg", ".ogg": "audio/ogg", ".opus": "audio/ogg", ".m4a": "audio/mp4", ".wav": "audio/wav",
+	".mp3": "audio/mpeg", ".ogg": "audio/ogg", ".opus": "audio/ogg", ".m4a": "audio/mp4", ".m4b": "audio/mp4", ".flac": "audio/flac", ".wav": "audio/wav",
 	".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".gif": "image/gif", ".webp": "image/webp",
 	".txt": "text/plain; charset=utf-8", ".md": "text/plain; charset=utf-8", ".epub": "application/epub+zip",
 }
@@ -454,6 +454,9 @@ func (s *Server) find(q string, limit int, h hiding) []hit {
 	}
 	for _, d := range s.lib.Search(q, limit) {
 		x := hit{Title: d.Title, URL: "/library/" + escapePath(d.Path), In: d.Shelf, Prov: d.Prov}
+		if c := s.holds(d); c != nil {
+			x.In = c.Title
+		}
 		if d.Kind == "page" {
 			x.Snippet = library.Snippet(clean.HTML(library.Markdown(d.Body), nil).Text, q)
 		}

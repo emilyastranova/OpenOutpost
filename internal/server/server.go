@@ -656,6 +656,7 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("POST /operator/backup/do", s.requireOperator(s.backupDo))
 	m.HandleFunc("GET /operator/files", s.requireOperator(s.filesPage))
 	m.HandleFunc("POST /operator/files/upload", s.requireOperator(s.filesUpload))
+	m.HandleFunc("POST /operator/files/gather", s.requireOperator(s.filesGather))
 	m.HandleFunc("GET /operator/files/edit", s.requireOperator(s.fileEdit))
 	m.HandleFunc("POST /operator/files/edit", s.requireOperator(s.fileEdit))
 	m.HandleFunc("GET /book/file/{path...}", s.bookFile)

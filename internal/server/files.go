@@ -59,27 +59,13 @@ func (a *arrivals) get(n string) []arrival {
 	return slices.Clone(a.list)
 }
 
-const mostListed = 200
-
 func (s *Server) filesPage(w http.ResponseWriter, r *http.Request) {
-	q := strings.TrimSpace(r.FormValue("q"))
-	words := strings.Fields(strings.ToLower(q))
-	var docs []library.Doc
-	more := 0
-	for _, d := range s.lib.Docs() {
-		if d.Kind == "app" || len(words) > 0 && library.Score(strings.ToLower(d.Title+"\n"+d.Author+"\n"+d.Path), 0, words) == 0 {
-			continue
-		}
-		if len(docs) == mostListed {
-			more++
-			continue
-		}
-		docs = append(docs, d)
-	}
-	var shelves []string
-	for _, x := range s.shelves() {
-		if x.Name != "Apps" {
-			shelves = append(shelves, x.Name)
+	shelves, _, cols := s.arranged(s.hides(r))
+	shelves = slices.DeleteFunc(shelves, func(x shelf) bool { return x.Name == "Apps" || x.Name == "Maps" })
+	var in *collection
+	for i, c := range cols {
+		if c.Root() == r.FormValue("in") {
+			in = &cols[i]
 		}
 	}
 	came := s.arrivals.get(r.FormValue("done"))
@@ -94,7 +80,7 @@ func (s *Server) filesPage(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	free, known := content.Free(s.opt.LibraryDir)
-	s.render(w, r, 200, "files", "Files", "operator", map[string]any{"Docs": docs, "More": more, "Q": q, "Shelves": shelves, "Shelf": r.FormValue("shelf"),
+	s.render(w, r, 200, "files", "Add files", "library", map[string]any{"In": in, "Cols": cols, "Shelves": shelves,
 		"Came": came, "Free": max(0, free-keepFree), "FreeKnown": known})
 }
 
@@ -119,9 +105,42 @@ func plainName(name string, most int) string {
 	return name
 }
 
-// shelfFolder gives the folder of a shelf, which may be a new one.
-func (s *Server) shelfFolder(name string) string {
-	name = strings.Join(strings.Fields(name), " ")
+// filesGather puts a whole shelf in a collection. That suits files that were
+// copied to the drive by hand.
+func (s *Server) filesGather(w http.ResponseWriter, r *http.Request) {
+	c, ok := s.collectionAt(r.FormValue("in"))
+	if !ok {
+		s.notFound(w, r)
+		return
+	}
+	shelves, _, _ := s.arranged(s.hides(r))
+	for _, x := range shelves {
+		if x.Name == r.FormValue("shelf") {
+			if err := s.lib.Gather(x.Docs, c.Root()); err != nil {
+				s.message(w, r, 500, "The files could not be moved", err.Error())
+				return
+			}
+		}
+	}
+	http.Redirect(w, r, c.URL+"#files", http.StatusSeeOther)
+}
+
+func (s *Server) collectionAt(root string) (post, bool) {
+	c, ok := s.ofPage(root)
+	return c, ok && root != "" && c.Collection() && c.Root() == root
+}
+
+// folderFor gives the folder for the files of a collection. It has the name of
+// the collection, so that the drive makes sense without this program too.
+func (s *Server) folderFor(collection string) string {
+	c, ok := s.collectionAt(collection)
+	if !ok {
+		return "General"
+	}
+	name := strings.Join(strings.Fields(c.Title), " ")
+	if l := strings.ToLower(name); l == "apps" || l == "kiwix" || l == "maps" {
+		name += " files"
+	}
 	for _, d := range s.lib.Docs() {
 		if dir, _, ok := strings.Cut(d.Path, "/"); ok && strings.EqualFold(d.Shelf, name) {
 			return dir
@@ -134,8 +153,8 @@ func (s *Server) shelfFolder(name string) string {
 }
 
 type details struct {
-	title, shelf string
-	info         library.SourceInfo
+	title string
+	info  library.SourceInfo
 }
 
 func (s *Server) filesUpload(w http.ResponseWriter, r *http.Request) {
@@ -166,8 +185,10 @@ func (s *Server) filesUpload(w http.ResponseWriter, r *http.Request) {
 			switch p.FormName() {
 			case "title":
 				d.title = clip(v, 200)
-			case "shelf":
-				d.shelf = clip(v, 60)
+			case "in":
+				if _, ok := s.collectionAt(v); ok {
+					d.info.Collection = v
+				}
 			case "origin":
 				d.info.Origin = clip(v, 300)
 			case "license":
@@ -180,7 +201,7 @@ func (s *Server) filesUpload(w http.ResponseWriter, r *http.Request) {
 		}
 		a := arrival{Name: p.FileName()}
 		info := d.info
-		if rel, err := s.takeUpload(p, d.shelf, &info); err != nil {
+		if rel, err := s.takeUpload(p, &info); err != nil {
 			a.Error = err.Error()
 		} else if a.Rel = rel; info.SHA256 != "" {
 			keep[rel] = info
@@ -213,11 +234,11 @@ func (s *Server) filesUpload(w http.ResponseWriter, r *http.Request) {
 	case <-done:
 	case <-time.After(10 * time.Second):
 	}
-	http.Redirect(w, r, fmt.Sprintf("/operator/files?done=%d", s.arrivals.set(came)), http.StatusSeeOther)
+	http.Redirect(w, r, fmt.Sprintf("/operator/files?done=%d&in=%s", s.arrivals.set(came), d.info.Collection), http.StatusSeeOther)
 }
 
 // takeUpload puts a file in the library as it arrives.
-func (s *Server) takeUpload(p *multipart.Part, shelf string, info *library.SourceInfo) (string, error) {
+func (s *Server) takeUpload(p *multipart.Part, info *library.SourceInfo) (string, error) {
 	name := plainName(p.FileName(), 150)
 	switch {
 	case name == "":
@@ -231,7 +252,7 @@ func (s *Server) takeUpload(p *multipart.Part, shelf string, info *library.Sourc
 	isZim := strings.EqualFold(path.Ext(name), ".zim")
 	folder := "Kiwix"
 	if !isZim {
-		folder = s.shelfFolder(shelf)
+		folder = s.folderFor(info.Collection)
 	}
 	tmpDir, dir := filepath.Join(s.opt.LibraryDir, ".downloads"), filepath.Join(s.opt.LibraryDir, folder)
 	if isZim {
@@ -269,7 +290,9 @@ func (s *Server) takeUpload(p *multipart.Part, shelf string, info *library.Sourc
 		z.Close()
 	}
 	info.SHA256 = hex.EncodeToString(h.Sum(nil))
-	if !isZim { // archives say so themselves
+	if isZim { // archives say so themselves, and have a list of their own
+		info.Collection = ""
+	} else {
 		info.Retrieved = time.Now().Format(time.DateOnly)
 	}
 	rel := folder + "/" + name
@@ -281,7 +304,7 @@ func (s *Server) takeUpload(p *multipart.Part, shelf string, info *library.Sourc
 		}
 		if sum := ""; st.Mode().IsRegular() {
 			if sum, err = library.HashFile(filepath.Join(s.opt.LibraryDir, filepath.FromSlash(rel))); err == nil && sum == info.SHA256 {
-				return "", errors.New("the same file is on this shelf already")
+				return "", errors.New("the same file is here already")
 			}
 		}
 		rel = fmt.Sprintf("%s/%s %d%s", folder, strings.TrimSuffix(name, ext), n, ext)
@@ -316,25 +339,36 @@ func (s *Server) fileEdit(w http.ResponseWriter, r *http.Request) {
 		s.notFound(w, r)
 		return
 	}
-	v := map[string]any{"Doc": d, "Title": d.Title, "Info": d.Info}
+	_, _, cols := s.arranged(s.hides(r))
+	v := map[string]any{"Doc": d, "Title": d.Title, "Info": d.Info, "Cols": cols}
+	back := "/library"
+	if c := s.holds(d); c != nil {
+		back = c.URL
+	}
 	switch do := r.FormValue("do"); {
 	case do == "remove" && (r.Method != http.MethodPost || r.FormValue("sure") == ""):
-		s.render(w, r, 200, "removefile", "Remove this file?", "operator", v)
+		s.render(w, r, 200, "removefile", "Remove this file?", "library", v)
 	case r.Method != http.MethodPost:
-		s.render(w, r, 200, "editfile", "Edit details", "operator", v)
+		s.render(w, r, 200, "editfile", "Edit details", "library", v)
 	case do == "remove":
 		if err := s.lib.RemoveDoc(d); err != nil {
 			s.message(w, r, 500, "The file could not be removed", err.Error())
 			return
 		}
-		http.Redirect(w, r, "/operator/files", http.StatusSeeOther)
+		http.Redirect(w, r, back, http.StatusSeeOther)
 	default:
 		i := d.Info
 		i.Title, i.Origin = clip(r.FormValue("title"), 200), clip(r.FormValue("origin"), 300)
 		i.License, i.Retrieved = clip(r.FormValue("license"), 100), strings.TrimSpace(r.FormValue("retrieved"))
+		if in, sent := r.PostForm["in"]; sent {
+			i.Collection = ""
+			if _, ok := s.collectionAt(in[0]); ok {
+				i.Collection = in[0]
+			}
+		}
 		if i.Retrieved != "" && !isDate.MatchString(i.Retrieved) {
 			v["Title"], v["Info"], v["Error"] = i.Title, i, "Write the date as year, month and day, such as 2026-12-26"
-			s.render(w, r, 400, "editfile", "Edit details", "operator", v)
+			s.render(w, r, 400, "editfile", "Edit details", "library", v)
 			return
 		}
 		if err := s.lib.Describe(d.Path, i); err != nil {

@@ -8,9 +8,9 @@
 <div><dt><span class="tag community">Community</span></dt><dd>Written by someone on this network. Judge it for yourself.</dd></div>
 </dl>
 <section id="basics"><h2>Basic skills</h2><p>Short lessons for beginners. They come with every outpost.</p><ul class="list">{{range $d.Basics}}<li class="item"><a href="/docs/{{.ID}}"><strong>{{t .Title}}</strong></a><p class="meta">{{t .About}}</p></li>{{end}}</ul></section>
+{{if $d.Collections}}<section id="collections"><h2>Collections</h2><p>Things that belong together, gathered by people on this network. You can add pages to most of them.</p><ul class="list">{{range $d.Collections}}{{template "colrow" .}}{{end}}</ul></section>{{end}}
 {{if $d.Archives}}<section><h2>Archives</h2>{{template "archives" $d.Archives}}</section>{{end}}
 {{range $d.Shelves}}<section id="{{.Name}}"><h2>{{.Name}}</h2>{{template "docs" .Docs}}</section>{{end}}
-{{if $d.Collections}}<section id="collections"><h2>Collections</h2><p>Gathered by people on this network. You can add to most of them.</p><ul class="list">{{range $d.Collections}}{{template "colrow" .}}{{end}}</ul></section>{{end}}
 <section id="community"><h2>Community pages</h2>
 {{if $d.Community}}<ul class="list">{{range $d.Community}}<li class="item"><a href="{{.URL}}"><strong>{{.Title}}</strong></a><p class="meta">{{.Author}}, {{date .Time}} {{template "tag" .Prov}}</p></li>{{end}}</ul>{{else}}<p>{{if $d.Collections}}All pages are in collections.{{else}}Nobody has written one yet.{{end}}</p>{{end}}</section>
 </div>{{end}}

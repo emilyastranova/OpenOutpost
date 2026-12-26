@@ -98,6 +98,25 @@ func (l *Library) Describe(rel string, info SourceInfo) error {
 	return l.Rescan()
 }
 
+// Gather puts files that are here already in a collection.
+func (l *Library) Gather(docs []Doc, collection string) error {
+	l.scan.Lock()
+	m, err := ReadSources(l.dir)
+	if err == nil {
+		for _, d := range docs {
+			i := m[d.Path]
+			i.Collection = collection
+			m[d.Path] = i
+		}
+		err = WriteSources(l.dir, m)
+	}
+	l.scan.Unlock()
+	if err != nil {
+		return err
+	}
+	return l.Rescan()
+}
+
 // RemoveDoc deletes a file that is not an archive.
 func (l *Library) RemoveDoc(d Doc) error {
 	if err := os.Remove(d.file); err != nil && !errors.Is(err, fs.ErrNotExist) {
