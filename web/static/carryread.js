@@ -40,7 +40,7 @@
       }).catch(function () {});
     });
   }
-  function meta(t) { if (t.note) return (t.who ? t.who + ", " : "") + "not posted yet, " + day(t.first); return (t.who && t.who !== names[t.from.key] ? t.who + ", " : "") + (names[t.from.key] || "") + ", " + day(t.first || t.time) + (t.first && t.first < t.time ? ", changed " + day(t.time) : ""); }
+  function meta(t) { if (t.note) return (t.who ? t.who + ", " : "") + "not posted yet, " + day(t.first); return (t.who && t.who !== names[t.from.key] ? t.who + (t.person && t.person.pronouns ? " (" + t.person.pronouns + ")" : "") + ", " : "") + (names[t.from.key] || "") + ", " + day(t.first || t.time) + (t.first && t.first < t.time ? ", changed " + day(t.time) : ""); }
   function fill(t, to) {
     to.appendChild(prose(t.body)); pictures(t, to);
     if (t.geo) to.appendChild(el("p", "At " + t.geo.lat.toFixed(5) + ", " + t.geo.lon.toFixed(5), "meta"));

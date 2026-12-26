@@ -58,7 +58,7 @@
     var known = {};
     o.trusted.forEach(function (k) { known[k] = 1; });
     return Promise.all([Carry.things(), Carry.all("files"), Carry.pictureNames(), o.cache.match("/offline").then(function (r) { return r ? Promise.all([r.text(), r]) : null; })]).then(function (x) {
-      var list = x[0].list, names = x[0].names, files = x[1], pics = {}, base = x[3], idx = o.load("saved", {}), want = {}, version = 2;
+      var list = x[0].list, names = x[0].names, files = x[1], pics = {}, base = x[3], idx = o.load("saved", {}), want = {}, version = 3, people = Object.keys(x[0].people).map(function (k) { return x[0].people[k]; });
       if (!base) return 0;
       x[2].forEach(function (n) { pics[n] = 1; });
       // Outposts that this person does not want to see stay out.
@@ -81,9 +81,33 @@
         });
       }
       function whole(t) { var p = prose(t.body); gallery(t, p); return p; }
+      function face(p) {
+        if (!p || !p.face || !pics["faces/" + p.face + ".jpg"]) return null;
+        var i = el("img", "", "face"); i.setAttribute("src", "/faces/" + p.face + ".jpg"); i.setAttribute("alt", ""); i.setAttribute("width", "44"); i.setAttribute("height", "44"); return i;
+      }
+      // rename puts what is newer about people on pages that an outpost made.
+      function rename(d) {
+        var at = Number(d.body.getAttribute("data-rendered")) || 0, n = 0, here = d.body.getAttribute("data-outpost"); // starts its code
+        people.forEach(function (p) {
+          if (p.stamp <= at || !shown({ from: p })) return;
+          var code = Carry.code(p.key), l = d.querySelectorAll('.byline .by a[href="/people/' + p.username + (here && code.replace(/-/g, "").toLowerCase().indexOf(here) === 0 ? "" : "@" + code) + '"]');
+          for (var i = 0; i < l.length; i++) {
+            var by = l[i].closest(".by"), box = l[i].closest(".byline"), old = box.querySelector(".face"), now = face(p), strong = l[i].closest("strong") || l[i];
+            if (l[i].textContent !== p.name) { l[i].textContent = p.name; n++; }
+            while (strong.nextSibling) by.removeChild(strong.nextSibling);
+            if (p.pronouns) by.appendChild(d.createTextNode(" (" + p.pronouns + ")"));
+            if (old && now && old.getAttribute("src") === now.getAttribute("src")) continue;
+            if (old && (!p.face || now)) { box.removeChild(old); n++; }
+            if (now) { box.insertBefore(d.adoptNode(now), box.firstChild); n++; }
+          }
+        });
+        return n;
+      }
       function byline(t) {
-        var b = el("div", "", "byline"), d = b.appendChild(el("div")), p = d.appendChild(el("p", "", "by")), m = d.appendChild(el("p", "", "meta")), s = m.appendChild(el("span", "", "when"));
+        var b = el("div", "", "byline"), f = face(t.person); if (f) b.appendChild(f);
+        var d = b.appendChild(el("div")), p = d.appendChild(el("p", "", "by")), m = d.appendChild(el("p", "", "meta")), s = m.appendChild(el("span", "", "when"));
         p.appendChild(el("strong", t.who || (t.note ? "Someone" : names[t.from.key])));
+        if (t.person && t.person.pronouns) p.appendChild(doc.createTextNode(" (" + t.person.pronouns + ")"));
         s.textContent = (t.kind === "reply" ? "" : big(t.category || t.tag || t.kind) + ", ") + day(t.first || t.time) + (t.first && t.first < t.time ? ", changed " + day(t.time) : "");
         m.appendChild(doc.createTextNode(" ")); m.appendChild(el("span", from(t), "from"));
         return b;
@@ -163,6 +187,7 @@
         return r.text().then(function (h) {
           var d = new DOMParser().parseFromString(h, "text/html"), old = d.querySelectorAll("[data-carried]"), did = old.length, at = Number(d.body.getAttribute("data-rendered")) || 0, box = d.getElementById("replies"), body = d.querySelector(".sheet .prose") || d.querySelector(".prose"), i;
           for (i = 0; i < old.length; i++) old[i].parentNode.removeChild(old[i]);
+          did += rename(d);
           if (box) t.replies.forEach(function (y) { if (!d.getElementById(y.id) && y.time > at) { box.appendChild(reply(y)); did++; } });
           if (body && !t.note && t.time > at) {
             var n = el("section"); n.setAttribute("data-carried", ""); n.appendChild(el("h2", "Changed since")); n.appendChild(byline(t)); n.appendChild(prose(t.body)); n.appendChild(origin(t));
@@ -247,7 +272,7 @@
                 for (var i = 0; i < old.length; i++) old[i].parentNode.removeChild(old[i]);
                 var none = d.querySelectorAll("main .wrap > p,main section > p"), n;
                 for (n = 0; n < none.length; n++) none[n].hidden = false;
-                plans[u](d);
+                rename(d); plans[u](d);
                 // "No posts here yet" would be wrong next to some.
                 if (d.querySelector("[data-carried]")) for (n = 0; n < none.length; n++) if (/^(No posts|There are none|Nobody has)\b/.test(none[n].textContent)) none[n].hidden = true;
                 return o.cache.put(u, new Response(out(d), { headers: headers(r) }));
@@ -257,10 +282,11 @@
         });
       }
 
+      function looks(t) { return t.person ? t.person.stamp + (face(t.person) ? "f" : "") : ""; }
       var plain = headers(base[1]); plain["X-Carried"] = "1";
       var jobs = list.map(function (t) {
         return { url: urlOf(t), title: titleOf(t), group: t.note ? "Not posted yet" : t.category === "collection" ? "Collections" : GROUP[t.kind], time: t.time, ids: t.ids.concat.apply(t.ids, t.replies.map(function (r) { return r.ids; })), thing: t, more: [], extra: 0,
-          mark: [version, o.v, t.from.stamp, t.from.ok, !t.note && !!known[Carry.code(t.from.key)], t.category === "collection" ? pagesOf(t).map(function (y) { return y.root + y.from.stamp; }).join() : t.parent && list.some(function (y) { return y.root === t.parent; }), t.images.filter(function (i) { return pics["pictures/" + i.id + ".jpg"]; }).length].concat(t.replies.map(function (r) { return r.id + r.from.stamp; })).join() };
+          mark: [version, o.v, t.from.stamp, t.from.ok, !t.note && !!known[Carry.code(t.from.key)], t.category === "collection" ? pagesOf(t).map(function (y) { return y.root + y.from.stamp; }).join() : t.parent && list.some(function (y) { return y.root === t.parent; }), t.images.filter(function (i) { return pics["pictures/" + i.id + ".jpg"]; }).length, looks(t)].concat(t.replies.map(function (r) { return r.id + r.from.stamp + looks(r); })).join() };
       }).concat(files.map(function (f) { return { url: "/carry/item/" + f.id, title: f.title, group: "Files", time: f.got / 1000, ids: [f.id], file: f, more: [f.url], extra: f.size, mark: [version, o.v, f.got].join() }; }));
       jobs.forEach(function (j) { want[j.url] = j; });
       var gone = Object.keys(idx).filter(function (u) { return idx[u].parcel && !want[u]; });

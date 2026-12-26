@@ -14,6 +14,7 @@ The **Carry updates** page lists the ways to carry news. A file works at every o
 
 - The app says which outpost each thing is from, and whether the operator of your outpost trusts it. It checks every signature if the browser can, and says so if it cannot.
 - Files that a browser can open are saved too: text, web pages, PDF, e-books, pictures, sound and video, up to 300 MB each. Archives, maps and apps need an outpost to open them, so they stay in the parcel file.
+- A new name, new pronouns or a new picture count for what people wrote before as well. Pictures of people come along if the parcel has pictures.
 - To save files and pages, the app needs the [secure address](../README.md). Without it, you can still read the news under **Read what you carry**.
 
 **Passing it on in another way.** All that you carry is kept together, whichever way it came. **Make a parcel file** on the same page packs it into a new parcel, including what you got by sound. Recent news from a parcel can also go [by sound](SOUND.md). Files from the library are not packed again, so hand over the original parcel for those.

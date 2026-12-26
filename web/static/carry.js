@@ -367,7 +367,7 @@
     return checkAll(p.lines).then(function (l) { p.bad = p.lines.length - l.length; return keep(l); }).then(function (n) {
       return Promise.all(pics.map(function (f) { return new Response(p.files[f]).arrayBuffer().then(function (b) { return [f, b]; }); })).then(function (l) {
         return work(["pictures"], "readwrite", function (s) { l.forEach(function (x) { s.put(x[1], x[0].replace(/^notes/, "pictures")); }); });
-      }).then(function () { return takeNotes(p.notes, "parcel"); }).then(function (m) { p.fresh = m; return settle(); }).then(function () { return p.key && name(p.key, p.manifest.outpost, "parcel"); }).then(function () { return keepFiles(p); }).then(function () { changed(); return n; });
+      }).then(tidyFaces).then(function () { return takeNotes(p.notes, "parcel"); }).then(function (m) { p.fresh = m; return settle(); }).then(function () { return p.key && name(p.key, p.manifest.outpost, "parcel"); }).then(function () { return keepFiles(p); }).then(function () { changed(); return n; });
     });
   }
   // Files that a browser can open by itself, as the outpost would send them.
@@ -398,6 +398,15 @@
       });
     }, Promise.resolve());
   }
+  // tidyFaces lets go of pictures that people have replaced or taken down.
+  function tidyFaces() {
+    return Promise.all([all("items"), pictureNames()]).then(function (x) {
+      var used = {}, old;
+      x[0].forEach(function (i) { var p = i.type === "person" && JSON.parse(i.data).person; if (p && !p.gone && p.picture) used["faces/" + p.picture + ".jpg"] = 1; });
+      old = x[1].filter(function (n) { return n.indexOf("faces/") === 0 && !used[n]; });
+      return old.length && work(["pictures"], "readwrite", function (s) { old.forEach(function (n) { s["delete"](n); }); });
+    });
+  }
   function clear() { // but not what is still waiting to be sent
     return notes().then(function (l) {
       var used = {}; l.forEach(function (n) { n.pictures.forEach(function (p) { used["pictures/" + p.id + ".jpg"] = 1; }); });
@@ -417,6 +426,13 @@
     return Promise.all([all("items"), all("outposts"), notes()]).then(function (x) {
       var by = {}, newest = {}, names = {}, out = [];
       x[1].forEach(function (o) { names[o.key] = o.name; });
+      // What outposts say about the people there. It counts for all that they
+      // wrote since they have their account, so a new name is on older posts too.
+      var people = {};
+      x[0].forEach(function (i) {
+        var p = i.type === "person" && JSON.parse(i.data).person;
+        if (p && !p.gone) people[i.key + "/" + p.username] = { key: i.key, username: p.username, name: p.name || p.username, pronouns: p.pronouns || "", face: /^[0-9a-f]{40}$/.test(p.picture || "") ? p.picture : "", since: p.since || 0, stamp: i.stamp };
+      });
       x[0].forEach(function (i) {
         var v = JSON.parse(i.data), r = v.record;
         if (!names[i.key]) names[i.key] = v.outpost;
@@ -424,6 +440,8 @@
           if (![r.id, r.replaces || r.id, r.parent || r.id].every(function (y) { return /^[0-9a-f]{20}$/.test(y); })) return; // it becomes part of an address
           if (r.kind === "key" || r.expires && r.expires * 1000 < Date.now()) return;
           var t = { id: r.id, root: r.replaces || r.id, kind: r.kind, title: r.title || "", body: r.body || "", who: r.author || "", category: r.category || "", expires: r.expires, time: r.time, parent: r.parent, images: r.images || [], geo: r.geo, from: i, replies: [], first: r.time, ids: [i.id] };
+          var one = r.kind !== "bulletin" && !r.fingerprint && r.user && people[i.key + "/" + r.user];
+          if (one && one.since <= r.time) { t.who = one.name; t.person = one; }
           var k = i.key + t.root, old = newest[k];
           if (old) {
             old.ids = t.ids = old.ids.concat(t.ids); t.first = Math.min(t.first, old.first);
@@ -448,7 +466,7 @@
       });
       out.sort(function (a, b) { return (b.kind === "bulletin") - (a.kind === "bulletin") || (b.first || b.time) - (a.first || a.time); });
       out.forEach(function (t) { t.replies.sort(function (a, b) { return a.first - b.first; }); });
-      return { list: out, names: names, count: x[0].length, notes: x[2] };
+      return { list: out, names: names, people: people, count: x[0].length, notes: x[2] };
     });
   }
 

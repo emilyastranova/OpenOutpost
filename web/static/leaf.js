@@ -3,7 +3,7 @@
 (function () {
   "use strict";
   var DAY = 86400000;
-  var LOOK = "body{margin:0 auto;padding:1.2rem 1.1rem 3rem;max-width:42rem;font:1.06rem/1.55 Georgia,'Noto Serif',serif;color:#14231e;background:#fbfcfa;overflow-wrap:anywhere}h1,h2,h3,h4,.meta,.kind,nav,footer{font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;line-height:1.25}h1{font-size:1.75rem;margin:.4rem 0}h2{font-size:1.4rem;margin:2.4rem 0 .6rem;padding-bottom:.3rem;border-bottom:3px solid #17342b}h3{font-size:1.12rem;margin:0 0 .2rem}h4{font-size:1rem;margin:1rem 0 .3rem}article{padding:1rem 0;border-bottom:1px solid #c6d0c8}.bulletin{padding:.8rem 1rem;margin:.8rem 0;border:1px solid #c6d0c8;border-left:.5rem solid #f3bd2e}.urgent{border-left-color:#a3262b}.reply{margin:.8rem 0 0 .6rem;padding-left:.9rem;border-left:3px solid #c6d0c8}.meta,footer{color:#4b5b54;font-size:.9rem;margin:.1rem 0 .5rem}.kind{font-size:.8rem;font-weight:700;margin:0 0 .15rem}p{margin:.5rem 0}ul,ol{padding-left:1.4rem}img{display:block;max-width:100%;height:auto;margin:.6rem 0 .2rem}figure{margin:0}figcaption{font-size:.9rem;color:#4b5b54}pre{white-space:pre-wrap}a{color:#1a4f8b}nav ul{list-style:none;padding:0}nav li{margin:.5rem 0}.note{padding:.7rem 1rem;background:#e9eee9}@media print{body{max-width:none;padding:0;background:#fff;font-size:11pt}nav{display:none}article,figure{break-inside:avoid}h2,h3{break-after:avoid}}";
+  var LOOK = "body{margin:0 auto;padding:1.2rem 1.1rem 3rem;max-width:42rem;font:1.06rem/1.55 Georgia,'Noto Serif',serif;color:#14231e;background:#fbfcfa;overflow-wrap:anywhere}h1,h2,h3,h4,.meta,.kind,nav,footer{font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;line-height:1.25}h1{font-size:1.75rem;margin:.4rem 0}h2{font-size:1.4rem;margin:2.4rem 0 .6rem;padding-bottom:.3rem;border-bottom:3px solid #17342b}h3{font-size:1.12rem;margin:0 0 .2rem}h4{font-size:1rem;margin:1rem 0 .3rem}article{padding:1rem 0;border-bottom:1px solid #c6d0c8}.bulletin{padding:.8rem 1rem;margin:.8rem 0;border:1px solid #c6d0c8;border-left:.5rem solid #f3bd2e}.urgent{border-left-color:#a3262b}.reply{margin:.8rem 0 0 .6rem;padding-left:.9rem;border-left:3px solid #c6d0c8}.meta,footer{color:#4b5b54;font-size:.9rem;margin:.1rem 0 .5rem}.kind{font-size:.8rem;font-weight:700;margin:0 0 .15rem}p{margin:.5rem 0}ul,ol{padding-left:1.4rem}img{display:block;max-width:100%;height:auto;margin:.6rem 0 .2rem}.face{display:inline-block;width:1.7rem;height:1.7rem;margin:0 .5rem 0 0;border-radius:50%;object-fit:cover;vertical-align:middle}figure{margin:0}figcaption{font-size:.9rem;color:#4b5b54}pre{white-space:pre-wrap}a{color:#1a4f8b}nav ul{list-style:none;padding:0}nav li{margin:.5rem 0}.note{padding:.7rem 1rem;background:#e9eee9}@media print{body{max-width:none;padding:0;background:#fff;font-size:11pt}nav{display:none}article,figure{break-inside:avoid}h2,h3{break-after:avoid}}";
 
   function day(t) { return new Date(t).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", year: "numeric" }); }
   function big(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
@@ -43,14 +43,14 @@
 
   // --- Pictures ---------------------------------------------------------------
   // They are made small enough that the page can be passed on by phone.
-  function shrink(b) {
+  function shrink(b, most) {
     var blob = new Blob([b], { type: "image/jpeg" });
     return new Promise(function (ok) {
       var i = new Image(), u = URL.createObjectURL(blob);
       function end(x) { URL.revokeObjectURL(u); ok(x && x.size < blob.size ? x : blob); }
       i.onerror = function () { end(null); };
       i.onload = function () {
-        var k = Math.min(1, 1000 / Math.max(i.naturalWidth, i.naturalHeight)), c = document.createElement("canvas");
+        var k = Math.min(1, (most || 1000) / Math.max(i.naturalWidth, i.naturalHeight)), c = document.createElement("canvas");
         c.width = Math.max(1, Math.round(i.naturalWidth * k)); c.height = Math.max(1, Math.round(i.naturalHeight * k));
         try { c.getContext("2d").drawImage(i, 0, 0, c.width, c.height); c.toBlob(end, "image/jpeg", 0.75); } catch (e) { end(null); }
       };
@@ -64,7 +64,7 @@
   // person does not want to see.
   function make(o) {
     return Promise.all([Carry.things(), o.pictures ? Carry.pictureNames() : []]).then(function (x) {
-      var names = x[0].names, had = {}, since = o.days ? Date.now() / 1000 - o.days * 86400 : 0, codes = {}, count = 0, drawn = 0, jobs = [], froms = {}, ids = {}, links = [];
+      var names = x[0].names, had = {}, since = o.days ? Date.now() / 1000 - o.days * 86400 : 0, codes = {}, faces = {}, count = 0, drawn = 0, jobs = [], froms = {}, ids = {}, links = [];
       x[1].forEach(function (n) { had[n] = 1; });
       function code(k) { return codes[k] = codes[k] || Carry.code(k); }
       function shown(t) { return !t.note && t.from.ok !== false && o.hide.indexOf(code(t.from.key)) < 0; }
@@ -89,7 +89,11 @@
         var s = el(null, "section"), id = "s" + menu.children.length, a = el(el(menu, "li"), "a", title + ", " + l.length);
         a.setAttribute("href", "#" + id); s.id = id; el(s, "h2", title); l.forEach(function (t) { draw(t, s); }); links.push(s);
       }
-      function by(t, to) { el(to, "p", [t.who && t.who !== names[t.from.key] ? t.who : "", day((t.first || t.time) * 1000), from(t), t.first && t.first < t.time ? "changed " + day(t.time * 1000) : ""].filter(Boolean).join(", "), "meta"); }
+      function by(t, to) {
+        var p = t.person, n = p && "faces/" + p.face + ".jpg", line;
+        line = el(to, "p", [t.who && t.who !== names[t.from.key] ? t.who + (p && p.pronouns ? " (" + p.pronouns + ")" : "") : "", day((t.first || t.time) * 1000), from(t), t.first && t.first < t.time ? "changed " + day(t.time * 1000) : ""].filter(Boolean).join(", "), "meta");
+        if (p && p.face && had[n]) jobs.push(function () { return (faces[n] = faces[n] || Carry.picture(n).then(function (b) { return shrink(b, 72); })).then(function (u) { var i = d.createElement("img"); i.className = "face"; i.alt = ""; i.setAttribute("src", u); line.insertBefore(i, line.firstChild); }); });
+      }
       function thing(t, to, cls) {
         var a = el(to, "article", "", cls); a.id = "i" + t.root; ids[t.root] = 1; count++;
         if (t.title || !t.replies.length && t.kind !== "post") el(a, "h3", t.title || "Without a title");

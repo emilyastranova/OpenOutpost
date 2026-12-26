@@ -20,7 +20,7 @@ function kept(r) {
 }
 // Pictures that someone carries are kept with the parcels, not with the pages.
 function carried(path) {
-  var m = /^\/images\/([\w-]+\.(?:jpg|png))$/.exec(path);
+  var m = /^\/(images|faces)\/([\w-]+\.(?:jpg|png))$/.exec(path);
   if (!m || !self.indexedDB) return Promise.resolve(null);
   return new Promise(function (ok) {
     var r = indexedDB.open("carry"), none = false;
@@ -29,8 +29,8 @@ function carried(path) {
     r.onsuccess = function () {
       var d = r.result, q;
       if (none || !d.objectStoreNames.contains("pictures")) { d.close(); ok(null); return; }
-      q = d.transaction("pictures").objectStore("pictures").get("pictures/" + m[1]);
-      q.onsuccess = q.onerror = function () { d.close(); ok(q.result ? new Response(q.result, { headers: { "Content-Type": /png$/.test(m[1]) ? "image/png" : "image/jpeg" } }) : null); };
+      q = d.transaction("pictures").objectStore("pictures").get((m[1] === "faces" ? "faces/" : "pictures/") + m[2]);
+      q.onsuccess = q.onerror = function () { d.close(); ok(q.result ? new Response(q.result, { headers: { "Content-Type": /png$/.test(m[2]) ? "image/png" : "image/jpeg" } }) : null); };
     };
   });
 }
