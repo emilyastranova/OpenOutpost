@@ -10,9 +10,15 @@ The **Carry updates** page lists the ways to carry news. A file works at every o
 2. **Drop off.** At the next outpost, join its Wi-Fi and open its own **Carry updates** page. Under **Drop off**, choose the file and press **Hand it over**.
 3. **Bring one back.** The page then offers a parcel for the outpost you came from. Take it along and drop it off there in the same way.
 
-**Reading on the way.** Open **Read what you carry** on the Carry updates or Offline page, and choose the parcel. The app shows bulletins, posts, replies, pages, places and listings, with their pictures, and keeps them on your device. This works out of range. It checks every signature if the browser can, and says so if it cannot. **Load the news** does the same without a file, while you are in range.
+**Loading it into the app.** Open **Read what you carry** on the Carry updates page, or press **Load a parcel into the app** on the Offline page, and choose the parcel. Everything in it is then saved in the app like other offline pages. Out of range, posts are on the Board, pages and files in the Library, places on the map, bulletins on their page, and listings with their plugin. Search on the Offline page finds them too. In range, the pages show what the outpost has, and what you carry stays under **Offline**.
 
-A phone keeps the app of each outpost apart, so the app of the next outpost cannot see what you loaded into this one. Hand over the file there. If the next outpost has a [sound link](SOUND.md), the app of your own outpost can hand over recent news by sound.
+- The app says which outpost each thing is from, and whether the operator of your outpost trusts it. It checks every signature if the browser can, and says so if it cannot.
+- Files that a browser can open are saved too: text, web pages, PDF, e-books, pictures, sound and video, up to 300 MB each. Archives, maps and apps need an outpost to open them, so they stay in the parcel file.
+- To save files and pages, the app needs the [secure address](../README.md). Without it, you can still read the news under **Read what you carry**.
+
+**Passing it on in another way.** All that you carry is kept together, whichever way it came. **Make a parcel file** on the same page packs it into a new parcel, including what you got by sound. Recent news from a parcel can also go [by sound](SOUND.md). Files from the library are not packed again, so hand over the original parcel for those.
+
+A phone keeps the app of each outpost apart, so the app of the next outpost cannot see what you loaded into this one. Hand over a file there, or use the app of your own outpost to send recent news by sound.
 
 You cannot spoil a parcel. If a single letter in it changes, the outpost refuses it and says so. It is safe to deliver the same parcel twice, to deliver parcels out of order, and to have several runners on the same route.
 
@@ -101,6 +107,8 @@ Signed data always has this form:
 
 An outpost's code is the first 100 bits of the SHA-256 of `openoutpost code`, a line break and the raw key. It is written five bits at a time with the letters `23456789ABCDEFGHJKLMNPQRSTUVWXYZ`.
 
+A parcel that a runner made in the app has an empty `key` and `sig` in its manifest, because a phone has no key that outposts know. Nobody vouches for such a parcel as a whole. Outposts judge each item by its own signature, leave out what does not match, and keep the rest for the operator if they do not trust the outpost that wrote it. It says nothing about what else was received, so `since`, `through` and `got` are not used. Versions of OpenOutpost from before this was added refuse such parcels.
+
 ### Manifest
 
 | Field | Meaning |
@@ -117,7 +125,7 @@ An outpost's code is the first 100 bits of the SHA-256 of `openoutpost code`, a 
 
 ### Contributions
 
-`items.jsonl` holds one signed item per line, with `path` added for the outposts it passed through. The signed part has a `type`:
+`items.jsonl` holds one signed item per line, with `path` added for the outposts it passed through. In a parcel made by a runner, `via` can prove that an outpost passed the item on: `key` is that outpost, and `blob` is the item as it came [over a link](LINKS.md), in Base64 with padding. The signed part has a `type`:
 
 - `contribution` carries a `record`, in the same form as in `data/community/log.jsonl`
 - `withdraw` takes back the contribution named in `target`

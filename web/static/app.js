@@ -567,8 +567,30 @@
         [menu, idx].forEach(function (o) { Object.keys(o).forEach(function (k) { (o === menu ? o[k] : o[k].more || []).forEach(function (m) { used[m] = 1; }); }); });
         return Promise.all(old.filter(function (m) { return !used[m]; }).map(function (m) { return cache["delete"](m); }));
       }).catch(function () {});
-    }, Promise.resolve()).then(function () { if (whole) keep("menued", Date.now()); }); // or else again in a while
+    }, Promise.resolve()).then(function () { if (whole) keep("menued", Date.now()); return shelve(true); }).catch(function () {}); // or else again in a while
   }
+  // shelve puts what someone carries among the saved pages. It runs when there
+  // is something new, and when a list it adds to was fetched again.
+  var shelving = null, again = false;
+  function script(name) {
+    var v = $("link[data-v]"), s = doc.createElement("script");
+    return new Promise(function (ok, bad) { s.src = "/static/" + name + "?v=" + (v ? v.getAttribute("data-v") : ""); s.onload = ok; s.onerror = bad; doc.head.appendChild(s); });
+  }
+  function shelve(now) {
+    var stamp = localStorage.getItem("carried"), v = $("link[data-v]"), ver = v ? v.getAttribute("data-v") : "", mark = stamp + ver;
+    if (!can || !stamp || !now && load("shelved", "") === mark) return Promise.resolve(0);
+    if (shelving) { again = true; return shelving; }
+    shelving = worker.then(function () { return window.Carry ? null : script("carry.js"); }).then(function () { return window.Shelf ? null : script("shelf.js"); }).then(function () {
+      // Which outposts the operator here trusts, as far as is known.
+      return Promise.race([ask("/api/v1/outposts").then(function (r) { return r.json(); }).then(function (x) { keep("trusted", [x.code].concat(x.outposts.filter(function (o) { return o.trusted; }).map(function (o) { return o.code; }))); }).catch(function () {}), new Promise(function (ok) { setTimeout(ok, 3000); })]);
+    }).then(function () { return store.cache("saved"); }).then(function (c) {
+      return Shelf.run({ cache: c, load: load, keep: keep, drop: drop, trusted: load("trusted", []), v: ver });
+    }).then(function (n) { keep("shelved", mark); return n; });
+    var end = function () { shelving = null; if (again) { again = false; shelve(true).catch(function () {}); } };
+    shelving.then(end, end);
+    return shelving;
+  }
+  store.shelve = shelve;
   function renew() {
     var u = load("stale", [])[0];
     if (!u) return;
@@ -579,6 +601,7 @@
       .then(function () { keep("stale", load("stale", []).filter(function (x) { return x !== u; })); renew(); }).catch(function () {});
   }
   function autoSync() {
+    shelve().catch(function () {});
     if (can) worker.then(renew).catch(function () {});
     // What's new is kept even if nothing else was chosen.
     if (can && !Object.keys(rulesNow().packs).length && Date.now() - load("basics", 0) > 2 * 60 * 1000) {
@@ -685,7 +708,8 @@
       each(".top nav a", function (a) { var u = a.getAttribute("href"); if (!names[u]) names[u] = a.textContent; });
       return names;
     }).catch(function () { return {}; });
-    var groupOf = function (u, names) {
+    var groupOf = function (u, names, e) {
+      if (e && e.group) { var of = { "Board": ["board", 4], "Community pages": ["community", 3], "Places on the map": ["maps", 5] }[e.group] || ["c-" + e.group.replace(/\W/g, ""), 6]; return { id: of[0], name: e.group, rank: of[1] }; }
       var p = u.split("/"), top = "/" + p[1] + "/" + p[2];
       if (p[1] === "read") return { id: p[2], name: names[top + "/"] || decodeURIComponent(p[2]).replace(/_/g, " "), rank: 1 };
       if (p[1] === "library") return { id: "library-" + p[2], name: names[u] || "Library", rank: 2 };
@@ -701,12 +725,12 @@
       if (snippet) li.appendChild(el("p", snippet));
       if (group) info.push(group);
       if ((e.media || []).length) info.push("with video or sound");
-      if (editing) info.push(size(e.bytes || 0), e.by ? "synced" : "saved by you");
+      if (editing) info.push(size(e.bytes || 0), e.parcel ? "you carry this" : e.by ? "synced" : "saved by you");
       if (info.length) li.appendChild(el("p", info.join(", "), { className: "meta" }));
       if (editing) {
         var b = el("button", "Delete", { type: "button" });
         b.setAttribute("aria-label", "Delete " + e.title);
-        b.onclick = function () { store.cache("saved").then(function (c) { return drop(c, u); }).then(list); };
+        b.onclick = function () { store.cache("saved").then(function (c) { return drop(c, u); }).then(function () { return e.parcel ? (window.Carry ? Promise.resolve() : script("carry.js")).then(function () { return Carry.forget(e.ids); }).then(function () { return shelve(true); }) : null; }).then(list, list); };
         li.appendChild(b);
       }
       return li;
@@ -717,14 +741,14 @@
         each("[data-saved] details[open]", function (d) { opened[d.id] = 1; });
         out.textContent = "";
         urls.forEach(function (u) {
-          var g = groupOf(u, names); sum += idx[u].bytes || 0;
+          var g = groupOf(u, names, idx[u]); sum += idx[u].bytes || 0;
           (groups[g.id] = groups[g.id] || { name: g.name, rank: g.rank, urls: [] }).urls.push(u);
-          if (!idx[u].by) mine.push(u);
+          if (!idx[u].by && !idx[u].parcel) mine.push(u);
         });
         function put(id, name, l) {
           var d = el("details", "", { id: "in-" + id, className: "saved-group", open: !!opened["in-" + id] || urls.length <= 30 || id === "you" }), s = el("summary", name + " "), ul = el("ul", "", { className: "list" });
           s.appendChild(el("span", String(l.length), { className: "hint" })); d.appendChild(s);
-          l.sort(function (a, b) { return idx[a].title.localeCompare(idx[b].title); }).forEach(function (u) { ul.appendChild(row(u, idx[u], id === "you" ? groupOf(u, names).name : "")); });
+          l.sort(function (a, b) { return idx[a].title.localeCompare(idx[b].title); }).forEach(function (u) { ul.appendChild(row(u, idx[u], id === "you" ? groupOf(u, names, idx[u]).name : "")); });
           d.appendChild(ul); out.appendChild(d);
         }
         // What was picked by hand is easily lost among what was synced.
@@ -743,7 +767,7 @@
       shelf.then(function (names) {
         if (mineTurn !== turn) return;
         var urls = Object.keys(idx), rest = [];
-        function add(u, snippet) { n++; hits.appendChild(row(u, idx[u], groupOf(u, names).name, snippet)); }
+        function add(u, snippet) { n++; hits.appendChild(row(u, idx[u], groupOf(u, names, idx[u]).name + (idx[u].parcel ? ", you carry this" : ""), snippet)); }
         function told(done) { status("[data-found-status]", (n ? n + (n === 1 ? " page" : " pages") + " found" : done ? "Nothing on this device matches" : "Looking") + (done ? "." : "…")); }
         urls.forEach(function (u) { if (all(idx[u].title)) add(u); else rest.push(u); });
         told(false);
@@ -774,9 +798,9 @@
     window.addEventListener("hashchange", aim);
     var asked = location.pathname === "/search" && /[?&]q=([^&]*)/.exec(location.search);
     if (asked) { seek.elements.q.value = decodeURIComponent(asked[1].replace(/\+/g, " ")); find(seek.elements.q.value); }
-    list().then(aim);
+    list().then(aim); if (shelving) shelving.then(list, list);
     var rules = rulesNow(), box = $("[data-rules]");
-    var store = function () {
+    var keepRules = function () {
       rules.packs = {}; rules.categories = [];
       each("[data-packs] [type=checkbox]", function (i) { if (i.checked) rules.packs[i.value] = Number(i.parentNode.parentNode.querySelector("select").value); });
       each("[data-rules] [name=category]", function (i) { if (i.checked) rules.categories.push(i.value); });
@@ -797,10 +821,10 @@
         age.hidden = !p.pages.some(function (x) { return x.time; });
         row.appendChild(l); row.appendChild(age); $("[data-packs]").appendChild(row);
       });
-      box.addEventListener("change", store);
+      box.addEventListener("change", keepRules);
     }).catch(function () { $("[data-packs]").textContent = "This cannot be changed or synced out of range."; $("[data-sync]").disabled = true; });
     $("[data-sync]").onclick = function () {
-      store();
+      keepRules();
       if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
       sync(function (t) { status("[data-sync-status]", t); }).then(list)
         .catch(function () { status("[data-sync-status]", "Could not sync. The outpost may be out of range, or this browser may not allow it. The downloads still work."); });

@@ -34,6 +34,7 @@ type heldLine struct {
 type heldParcel struct {
 	size, arrived int64
 	key           string // who packed it
+	runner        bool   // on their own device
 	lines         []heldLine
 }
 
@@ -67,7 +68,7 @@ func (s *Server) readHeld(file string) (heldParcel, error) {
 	if err != nil {
 		return h, err
 	}
-	h.key = p.Key
+	h.key, h.runner = p.Key, p.ByRunner()
 	var keys []string
 	for {
 		x, r, err := p.Next()
@@ -97,13 +98,15 @@ func (s *Server) readHeld(file string) (heldParcel, error) {
 				break
 			}
 			var i carry.Item
-			if l.Open("item", &i) != nil {
+			if err := l.Open("item", &i); err != nil && p.ByRunner() {
+				continue
+			} else if err != nil {
 				return h, errors.New("something in this parcel is not genuine")
 			}
 			if i.Record != nil && s.unfit(*i.Record, &keys) != nil {
 				continue
 			}
-			if l.Key != p.Key && len(l.Path) < 20 {
+			if l.Key != p.Key && !p.ByRunner() && len(l.Path) < 20 {
 				l.Path = append(l.Path, store.Hop{Key: p.Key, Outpost: clip(p.Outpost, 80), Time: p.Made})
 			}
 			h.lines = append(h.lines, heldLine{l.Key, l.Path, i})
@@ -140,7 +143,7 @@ func (s *Server) heldParcels() []heldParcel {
 			h.size, h.arrived = i.Size(), i.ModTime().Unix()
 		}
 		next[e.Name()] = h
-		if h.key != "" && s.net.get(h.key).Trust == unknown {
+		if h.runner || h.key != "" && s.net.get(h.key).Trust == unknown {
 			out = append(out, h)
 		}
 	}

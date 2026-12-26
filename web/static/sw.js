@@ -1,7 +1,7 @@
 /* Serves saved pages when the outpost is out of range. Pages are only stored
    when someone asks for them, so nothing private is kept by accident. */
 var SHELL = "shell-__VERSION__", V = "?v=__VERSION__";
-var FILES = ["/static/style.css" + V, "/static/eink.css" + V, "/static/app.js" + V, "/static/news.js" + V, "/static/carry.js" + V, "/static/carryread.js" + V, "/static/map.js" + V, "/static/mapprint.js" + V, "/static/icon.svg", "/static/icon-192.png"];
+var FILES = ["/static/style.css" + V, "/static/eink.css" + V, "/static/app.js" + V, "/static/news.js" + V, "/static/carry.js" + V, "/static/shelf.js" + V, "/static/carryread.js" + V, "/static/map.js" + V, "/static/mapprint.js" + V, "/static/icon.svg", "/static/icon-192.png"];
 
 // Several outposts can have this address. What is saved from each is kept
 // apart, and "here" is the one that answered last, or that someone chose.
@@ -16,6 +16,22 @@ function shelf(kind) { return who().then(function (w) { return caches.open(name(
 function kept(r) {
   return shelf("saved").then(function (c) { return c.match(r, { ignoreVary: true }); }).then(function (hit) {
     return hit || caches.open(SHELL).then(function (c) { return c.match(r, { ignoreVary: true }); });
+  });
+}
+// Pictures that someone carries are kept with the parcels, not with the pages.
+function carried(path) {
+  var m = /^\/images\/([\w-]+\.(?:jpg|png))$/.exec(path);
+  if (!m || !self.indexedDB) return Promise.resolve(null);
+  return new Promise(function (ok) {
+    var r = indexedDB.open("carry"), none = false;
+    r.onupgradeneeded = function () { none = true; r.transaction.abort(); }; // there is nothing yet
+    r.onerror = function () { ok(null); };
+    r.onsuccess = function () {
+      var d = r.result, q;
+      if (none || !d.objectStoreNames.contains("pictures")) { d.close(); ok(null); return; }
+      q = d.transaction("pictures").objectStore("pictures").get("pictures/" + m[1]);
+      q.onsuccess = q.onerror = function () { d.close(); ok(q.result ? new Response(q.result, { headers: { "Content-Type": /png$/.test(m[1]) ? "image/png" : "image/jpeg" } }) : null); };
+    };
   });
 }
 var hung = 0; // when the network last kept someone waiting
@@ -68,7 +84,11 @@ self.addEventListener("fetch", function (e) {
   e.respondWith(kept(r).then(function (hit) {
     var net = r.mode === "navigate" ? fetch(r).then(note) : fetch(r);
     if (!hit) {
-      return net.catch(function () {
+      return net.then(function (x) {
+        return x.status === 404 ? carried(u.pathname).then(function (p) { return p || x; }) : x;
+      }, function () {
+        return carried(u.pathname).then(function (p) { if (p) return p; throw 0; });
+      }).catch(function () {
         return r.mode === "navigate" ? kept("/offline").then(function (x) { return x || Response.error(); }) : Response.error();
       });
     }
@@ -76,7 +96,10 @@ self.addEventListener("fetch", function (e) {
     // have. Its pictures and scripts then need not wait all over again.
     var wait = r.mode !== "navigate" && Date.now() - hung < 20000 ? 0 : 4000, came = false;
     return Promise.race([
-      net.then(function (x) { came = true; if (r.mode === "navigate") hung = 0; return x; }, function () { came = true; return hit; }),
+      net.then(function (x) {
+        came = true; if (r.mode === "navigate") hung = 0;
+        return x.status === 404 && hit.headers.get("X-Carried") ? hit : x; // carried here, and not handed over yet
+      }, function () { came = true; return hit; }),
       new Promise(function (ok) { setTimeout(function () { if (!came && wait) hung = Date.now(); ok(hit); }, wait); })
     ]);
   }));

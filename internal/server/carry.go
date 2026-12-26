@@ -259,7 +259,8 @@ func (s *Server) proof(name, sum string, info library.SourceInfo) *carry.Signed 
 type receipt struct {
 	Outpost   string   `json:"outpost"`
 	Code      string   `json:"code"`
-	Trust     string   `json:"trust"` // "trusted", or "" if nobody here has vouched for it
+	Runner    bool     `json:"runner,omitempty"` // put together on a runner's device
+	Trust     string   `json:"trust"`            // "trusted", or "" if nobody here has vouched for it
 	Made      int64    `json:"made"`
 	Added     int      `json:"added"`
 	Updated   int      `json:"updated"`
@@ -307,10 +308,16 @@ func (s *Server) receive(in io.Reader, runner string, approved bool) (rc receipt
 		return rc, err
 	}
 	rc.Outpost, rc.Code, rc.Made = clip(p.Outpost, 80), carry.Code(p.Key), p.Made
+	if rc.Runner = p.ByRunner(); rc.Runner {
+		rc.Outpost, rc.Code = "a runner", ""
+	}
 	if p.Key == s.net.id.Key {
 		return rc, errors.New("this parcel was packed here. It is meant for another outpost")
 	}
-	from := s.net.get(p.Key)
+	var from neighbour
+	if !rc.Runner {
+		from = s.net.get(p.Key)
+	}
 	rc.Trust = from.Trust
 	if from.Trust == blocked {
 		return rc, errors.New("the operator of this outpost has blocked " + rc.Outpost)
@@ -323,6 +330,9 @@ func (s *Server) receive(in io.Reader, runner string, approved bool) (rc receipt
 	if ok {
 		tee.w = io.Discard
 	} else {
+		if rc.Runner && p.Size() > maxStranger {
+			return rc, fmt.Errorf("a parcel made on a runner's device can only be up to %s", sizeText(maxStranger))
+		}
 		if p.Size() > maxStranger {
 			return rc, fmt.Errorf("the operator has not vouched for %s yet, so its parcels can only be up to %s. Ask the operator to add its code, %s", rc.Outpost, sizeText(maxStranger), rc.Code)
 		}
@@ -423,6 +433,10 @@ func (s *Server) receive(in io.Reader, runner string, approved bool) (rc receipt
 		rc.Held = true
 	}
 	s.net.change(func() {
+		s.net.Log = append(s.net.Log, delivery{Time: time.Now().Unix(), Outpost: rc.Outpost, Code: rc.Code, Runner: clip(runner, 60), Size: p.Size(), Note: rc.Summary()})
+		if rc.Runner {
+			return
+		}
 		n := s.net.meet(p.Key, rc.Outpost)
 		if p.Made >= n.Seen {
 			n.About = clip(p.About, 140)
@@ -433,7 +447,6 @@ func (s *Server) receive(in io.Reader, runner string, approved bool) (rc receipt
 		if p.Made >= n.Seen {
 			n.Seen, n.Acked, n.Have = p.Made, p.Got[s.net.id.Key], p.Have[:min(len(p.Have), 20000)]
 		}
-		s.net.Log = append(s.net.Log, delivery{Time: time.Now().Unix(), Outpost: rc.Outpost, Code: rc.Code, Runner: clip(runner, 60), Size: p.Size(), Note: rc.Summary()})
 	})
 	return rc, nil
 }
@@ -468,19 +481,23 @@ func (s *Server) takeItems(b []byte, p *carry.Parcel, all bool, rc *receipt) err
 		}
 		var i carry.Item
 		if err := l.Open("item", &i); err != nil {
+			if p.ByRunner() { // nobody vouched for the whole, so judge one by one
+				rc.Refused++
+				continue
+			}
 			return fmt.Errorf("something in this parcel is not genuine: %w", err)
 		}
 		switch t := s.net.get(l.Key).Trust; {
 		case t == blocked:
 			rc.Refused++
 			continue
-		case t != trusted && !all:
+		case t != trusted && !all && !s.vouched(l):
 			if i.Type != carry.Someone && i.Plugin != carried {
 				rc.Waiting++
 			}
 			continue
 		}
-		if l.Key != p.Key && len(l.Path) < 20 { // the packer passed it on
+		if l.Key != p.Key && !p.ByRunner() && len(l.Path) < 20 { // the packer passed it on
 			l.Path = append(l.Path[:len(l.Path):len(l.Path)], store.Hop{Key: p.Key, Outpost: clip(p.Outpost, 80), Time: p.Made})
 		}
 		if i.Type == carry.Someone {
@@ -545,6 +562,12 @@ func (s *Server) takeItems(b []byte, p *carry.Parcel, all bool, rc *receipt) err
 		}
 	}
 	return nil
+}
+
+// vouched reports whether an outpost that is trusted here handed on an item.
+func (s *Server) vouched(l carry.Line) bool {
+	k := l.PassedBy()
+	return k != "" && s.net.get(k).Trust == trusted
 }
 
 // unfit applies the same limits to arrivals as to things written here.
@@ -718,6 +741,7 @@ type waitingParcel struct {
 	File     string
 	Outpost  string
 	Code     string
+	Runner   bool // put together on a runner's device
 	Trust    string
 	Made     int64
 	Arrived  int64
@@ -767,6 +791,9 @@ func (s *Server) waiting() []waitingParcel {
 			var p *carry.Parcel
 			if p, err = carry.Open(f); err == nil {
 				w.Outpost, w.Code, w.Made, w.Count, w.Size, w.Trust = clip(p.Outpost, 80), carry.Code(p.Key), p.Made, p.Count, p.Size(), s.net.get(p.Key).Trust
+				if w.Runner = p.ByRunner(); w.Runner {
+					w.Outpost, w.Code, w.Trust = "Made by a runner", "", ""
+				}
 				w.Pictures, _ = p.Sum(carry.Picture)
 				for _, x := range p.Files {
 					if x.Kind == carry.Library {

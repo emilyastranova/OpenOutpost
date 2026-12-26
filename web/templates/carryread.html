@@ -1,13 +1,15 @@
 {{define "scripts"}}<script src="/static/carry.js?v={{.V}}" defer></script>
+<script src="/static/shelf.js?v={{.V}}" defer></script>
 <script src="/static/carryread.js?v={{.V}}" defer></script>{{end}}
 {{define "content"}}<div class="wrap read"><h1>Read what you carry</h1>
-<p>Open a parcel here to read it on this device. It stays on this device, works out of range, and shows which outpost each thing is from.</p>
-<div data-carry hidden><form class="form" data-carry-open><label>Parcel <span class="hint">a file ending in .parcel, on a phone usually in your downloads</span><input type="file" data-carry-file></label></form>
+<p>Load a parcel into the app on this device. Out of range, what was in it then opens on the Board, in the Library and on the other pages, like everything you saved. News you got by sound is here too.</p>
+<div data-carry hidden><form class="form" data-carry-open><label>Load a parcel <span class="hint">a file ending in .parcel, on a phone usually in your downloads</span><input type="file" data-carry-file></label></form>
 <p data-in-range><button type="button" data-carry-here>Load the news from {{.Site}}</button></p>
-<p role="status" data-carry-status></p><div data-carry-files></div>
+<p role="status" data-carry-status></p><p data-carry-where hidden>It is all saved in the app. You find it under <a href="/offline">Offline</a>, and out of range also on the <a href="/board">Board</a> and in the <a href="/library">Library</a>.</p><div data-carry-files></div>
 <div data-carry-have hidden><h2>On this device</h2><div data-carry-from></div>
 <form class="search" role="search" data-carry-find><input type="search" name="q" aria-label="Search what you carry" placeholder="Search"><select name="kind" aria-label="What to show"><option value="">Everything</option><option value="bulletin">Bulletins</option><option value="post">Posts</option><option value="page">Pages</option><option value="place">Places</option><option value="entry">Market and other listings</option></select></form>
 <ul class="list" data-carry-list></ul><p><button type="button" class="quiet" data-carry-more hidden>Show more</button></p>
 <details><summary>Delete it from this device</summary><p>This removes all that you loaded here. Parcel files in your downloads stay.</p><button type="button" data-carry-clear>Delete it</button></details></div></div>
 <p data-carry-none>This needs scripts and a browser from 2020 or later. You can still <a href="/carry">hand over the parcel</a> and read the news there.</p>
-<h2>Pass it on</h2><p>At the next outpost, <a href="/carry">hand over the parcel file</a>.{{if .Ways}} Recent news can also go another way, if that outpost is set up for it:</p><ul>{{range .Ways}}<li><a href="{{.URL}}">{{.Name}}</a></li>{{end}}</ul>{{else}}</p>{{end}}</div>{{end}}
+<h2>Pass it on</h2><div data-carry-pass hidden><p data-carry-count></p><p>Make a parcel file of it to hand over at any outpost, whether it came as a file or by sound.</p><p><button type="button" data-carry-make>Make a parcel file</button></p><p role="status" data-carry-made></p></div>
+<p>At the next outpost, <a href="/carry">hand over the parcel file</a>.{{if .Ways}} Recent news can also go another way, if that outpost is set up for it:</p><ul>{{range .Ways}}<li><a href="{{.URL}}">{{.Name}}</a></li>{{end}}</ul>{{else}}</p>{{end}}</div>{{end}}

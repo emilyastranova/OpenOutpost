@@ -215,7 +215,8 @@
     }
     return next(0).then(function () { return read("manifest.json"); }).then(function (t) {
       var s = JSON.parse(t), p = { manifest: JSON.parse(s.data), key: s.key, files: files };
-      return verify(s.key, s.sig, "parcel", bytes(s.data)).then(function (ok) { if (ok === false) throw new Error("it was changed on the way"); p.checked = ok; return read("items.jsonl"); })
+      // A runner's own parcel is not signed as a whole, only the things in it.
+      return (s.key ? verify(s.key, s.sig, "parcel", bytes(s.data)) : Promise.resolve(true)).then(function (ok) { if (ok === false) throw new Error("it was changed on the way"); p.checked = ok; return read("items.jsonl"); })
         .then(function (t) { p.lines = t.split("\n").filter(Boolean).map(function (l) { return JSON.parse(l); }); return p; });
     });
   }
@@ -224,9 +225,13 @@
   var opened = null;
   function db() {
     return opened || (opened = new Promise(function (ok, bad) {
-      var r = indexedDB.open("carry", 1);
-      r.onupgradeneeded = function () { r.result.createObjectStore("items", { keyPath: "id" }); r.result.createObjectStore("pictures"); r.result.createObjectStore("outposts", { keyPath: "key" }); };
-      r.onsuccess = function () { ok(r.result); }; r.onerror = function () { opened = null; bad(r.error); };
+      var r = indexedDB.open("carry", 2);
+      r.onupgradeneeded = function (e) {
+        var d = r.result;
+        if (e.oldVersion < 1) { d.createObjectStore("items", { keyPath: "id" }); d.createObjectStore("pictures"); d.createObjectStore("outposts", { keyPath: "key" }); }
+        d.createObjectStore("files", { keyPath: "id" });
+      };
+      r.onsuccess = function () { r.result.onversionchange = function () { r.result.close(); opened = null; }; ok(r.result); }; r.onerror = function () { opened = null; bad(r.error); };
     }));
   }
   function work(stores, how, f) {
@@ -237,6 +242,8 @@
       });
     });
   }
+  // changed tells the app that its saved pages no longer match what is carried.
+  function changed() { try { localStorage.setItem("carried", String(Date.now())); } catch (e) {} }
   // keep stores lines that were checked: {key, sig, data, path, ok}. Newer
   // versions replace older ones. It says how many were new.
   function keep(lines) {
@@ -248,10 +255,10 @@
         q.onsuccess = function () {
           if (q.result && q.result.stamp >= i.stamp) return;
           fresh++;
-          s.put({ id: id, stamp: i.stamp, type: i.type, key: l.key, sig: l.sig, data: l.data, path: l.path, ok: l.ok, got: Date.now(), blob: l.blob, sender: l.sender });
+          s.put({ id: id, stamp: i.stamp, type: i.type, key: l.key, sig: l.sig, data: l.data, path: l.path, ok: l.ok, got: Date.now(), blob: l.blob, sender: l.sender, how: l.how || "sound" });
         };
       });
-    }).then(function () { return fresh; });
+    }).then(function () { if (fresh) changed(); return fresh; });
   }
   function name(key, called, how) { return work(["outposts"], "readwrite", function (s) { s.put({ key: key, name: called, how: how, at: Date.now() }); }); }
   function all(store) { return work([store], "readonly", function (s) { return s.getAll(); }); }
@@ -261,14 +268,132 @@
     return Promise.all(lines.map(function (l) { return check(l).then(function (ok) { l.ok = ok; return l; }); })).then(function (l) { return l.filter(function (x) { return x.ok !== false; }); });
   }
   function keepParcel(p) {
-    var pics = Object.keys(p.files).filter(function (f) { return /^(pictures|faces)\/[\w-]+\.jpg$/.test(f); });
+    var pics = Object.keys(p.files).filter(function (f) { return /^(pictures|faces)\/[\w-]+\.(jpg|png)$/.test(f); });
+    p.lines.forEach(function (l) {
+      l.how = "parcel";
+      if (p.key && l.key !== p.key) l.path = (l.path || []).concat({ key: p.key, outpost: p.manifest.outpost, time: p.manifest.made });
+      if (l.via) { l.sender = l.via.key; l.blob = from64(l.via.blob); delete l.via; }
+    });
     return checkAll(p.lines).then(function (l) { p.bad = p.lines.length - l.length; return keep(l); }).then(function (n) {
       return Promise.all(pics.map(function (f) { return new Response(p.files[f]).arrayBuffer().then(function (b) { return [f, b]; }); })).then(function (l) {
         return work(["pictures"], "readwrite", function (s) { l.forEach(function (x) { s.put(x[1], x[0]); }); });
-      }).then(function () { return name(p.key, p.manifest.outpost, "parcel"); }).then(function () { return n; });
+      }).then(function () { return p.key && name(p.key, p.manifest.outpost, "parcel"); }).then(function () { return keepFiles(p); }).then(function () { changed(); return n; });
     });
   }
-  function clear() { return work(["items", "pictures", "outposts"], "readwrite", function (a, b, c) { a.clear(); b.clear(); c.clear(); }); }
+  // Files that a browser can open by itself, as the outpost would send them.
+  var OPENS = { pdf: "application/pdf", mp4: "video/mp4", m4v: "video/mp4", webm: "video/webm", ogv: "video/ogg", mp3: "audio/mpeg", ogg: "audio/ogg", opus: "audio/ogg", m4a: "audio/mp4", wav: "audio/wav", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", gif: "image/gif", webp: "image/webp", txt: "text/plain; charset=utf-8", md: "text/plain; charset=utf-8", epub: "application/epub+zip", html: "text/html; charset=utf-8", htm: "text/html; charset=utf-8" };
+  // keepFiles puts them with the saved pages. p.kept and p.left say which.
+  function keepFiles(p) {
+    p.kept = []; p.left = [];
+    var o = window.outpost, can = window.isSecureContext && "caches" in window && o && o.cache && window.crypto && crypto.subtle;
+    return (p.manifest.files || []).reduce(function (before, f) {
+      if (f.kind !== "library" && f.kind !== "program" || !p.files[f.path]) return before;
+      return before.then(function () {
+        var name = f.path.split("/").pop(), type = OPENS[(/\.(\w+)$/.exec(name) || [])[1]], blob = p.files[f.path], info = {};
+        if (f.kind === "program" || !type || !can || f.size > 3e8) { p.left.push(f.path); return; }
+        try { info = JSON.parse(f.proof.data).info || {}; } catch (e) {}
+        return (navigator.storage && navigator.storage.estimate ? navigator.storage.estimate() : Promise.resolve(null)).then(function (e) {
+          if (e && e.quota - e.usage < f.size * 1.2 + 2e7) throw new Error("room");
+          return blob.arrayBuffer();
+        }).then(function (b) {
+          return crypto.subtle.digest("SHA-256", b).then(function (h) {
+            if (hex(new Uint8Array(h)) !== f.sha256) throw new Error("damaged");
+            var id = f.sha256.slice(0, 20), url = "/carry/file/" + id + "/" + encodeURIComponent(name), head = { "Content-Type": type, "X-Carried": "1", "X-Content-Type-Options": "nosniff" };
+            if (/html/.test(type)) head["Content-Security-Policy"] = "sandbox allow-scripts allow-popups allow-forms allow-modals"; // like at an outpost
+            return o.cache("saved").then(function (c) { return c.put(url, new Response(b, { headers: head })); }).then(function () {
+              return work(["files"], "readwrite", function (s) { s.put({ id: id, url: url, name: name, title: info.title || name.replace(/\.\w+$/, ""), origin: info.origin || "", license: info.license || "", size: f.size, type: type, key: p.key, from: p.manifest.outpost, got: Date.now() }); });
+            });
+          });
+        }).then(function () { p.kept.push(f.path); }, function () { p.left.push(f.path); });
+      });
+    }, Promise.resolve());
+  }
+  function clear() { return work(["items", "pictures", "outposts", "files"], "readwrite", function (a, b, c, d) { a.clear(); b.clear(); c.clear(); d.clear(); }).then(changed); }
+  // forget lets go of single things, by the names they are stored under.
+  function forget(ids) { return work(["items", "files"], "readwrite", function (a, b) { ids.forEach(function (i) { a["delete"](i); b["delete"](i); }); }).then(changed); }
+  function pictureNames() { return work(["pictures"], "readonly", function (s) { return s.getAllKeys(); }); }
+
+  // things puts together what the items say: the newest version of everything,
+  // with its replies.
+  function things() {
+    return Promise.all([all("items"), all("outposts")]).then(function (x) {
+      var by = {}, newest = {}, names = {}, out = [];
+      x[1].forEach(function (o) { names[o.key] = o.name; });
+      x[0].forEach(function (i) {
+        var v = JSON.parse(i.data), r = v.record;
+        if (!names[i.key]) names[i.key] = v.outpost;
+        if (v.type === "contribution") {
+          if (![r.id, r.replaces || r.id, r.parent || r.id].every(function (y) { return /^[0-9a-f]{20}$/.test(y); })) return; // it becomes part of an address
+          if (r.kind === "key" || r.expires && r.expires * 1000 < Date.now()) return;
+          var t = { id: r.id, root: r.replaces || r.id, kind: r.kind, title: r.title || "", body: r.body || "", who: r.author || "", category: r.category || "", expires: r.expires, time: r.time, parent: r.parent, images: r.images || [], geo: r.geo, from: i, replies: [], first: r.time, ids: [i.id] };
+          var k = i.key + t.root, old = newest[k];
+          if (old) {
+            old.ids = t.ids = old.ids.concat(t.ids); t.first = Math.min(t.first, old.first);
+            if (old.time > t.time) { old.first = t.first; return; }
+          }
+          newest[k] = t;
+        } else if (v.type === "entry" && v.value && /^[a-z][\w-]*$/.test(v.plugin)) {
+          var o = v.value, f = [];
+          Object.keys(o).forEach(function (n) { if (/^(string|number)$/.test(typeof o[n]) && !/^(id|title|name|item|owner|user|sample|time|changed|created|code|key|type|lat|lon)$/.test(n) && String(o[n]).trim()) f.push(n.charAt(0).toUpperCase() + n.slice(1).replace(/_/g, " ") + ": " + o[n]); });
+          out.push({ id: v.target, root: v.target, kind: "entry", title: String(o.title || o.name || o.item || v.plugin), body: f.join("\n"), who: "", time: v.time > 1e11 ? v.time / 1000 : v.time || i.got / 1000, images: [], from: i, replies: [], first: 0, tag: v.plugin, ids: [i.id] });
+        }
+      });
+      Object.keys(newest).forEach(function (k) { by[newest[k].root] = newest[k]; });
+      Object.keys(newest).forEach(function (k) {
+        var t = newest[k], up = t.kind === "reply" && by[t.parent];
+        if (up) up.replies.push(t); else out.push(t);
+      });
+      out.sort(function (a, b) { return (b.kind === "bulletin") - (a.kind === "bulletin") || (b.first || b.time) - (a.first || a.time); });
+      out.forEach(function (t) { t.replies.sort(function (a, b) { return a.first - b.first; }); });
+      return { list: out, names: names, count: x[0].length };
+    });
+  }
+
+  // --- Making a parcel ----------------------------------------------------------
+  function digest(b) {
+    if (window.crypto && crypto.subtle) return crypto.subtle.digest("SHA-256", b).then(function (h) { return hex(new Uint8Array(h)); });
+    return Promise.resolve(hex(sha256(b)));
+  }
+  function tarHead(name, size) {
+    var b = new Uint8Array(512), sum = 0, i;
+    function put(at, s) { b.set(bytes(s), at); }
+    function octal(n, w) { n = n.toString(8); while (n.length < w) n = "0" + n; return n; }
+    put(0, name); put(100, "0000644\0"); put(108, "0000000\0"); put(116, "0000000\0"); put(124, octal(size, 11) + "\0"); put(136, "00000000000\0"); put(148, "        "); put(156, "0"); put(257, "ustar\x0000");
+    for (i = 0; i < 512; i++) sum += b[i];
+    put(148, octal(sum, 6) + "\0 ");
+    return b;
+  }
+  // makeParcel packs everything carried here into one file, whichever way it
+  // came. The device has no key that outposts know, so the parcel as a whole is
+  // not signed, only each item in it.
+  function makeParcel() {
+    return Promise.all([all("items"), pictureNames()]).then(function (x) {
+      var used = {}, lines = x[0].filter(function (i) {
+        var v = JSON.parse(i.data), r = v.record;
+        if (i.ok === false || r && r.expires && r.expires * 1000 < Date.now()) return false;
+        if (r) (r.images || []).forEach(function (im) { used["pictures/" + im.id] = 1; });
+        if (v.person && v.person.picture) used["faces/" + v.person.picture] = 1;
+        return true;
+      }).map(function (i) {
+        var l = { data: i.data, key: i.key, sig: i.sig };
+        if (i.path && i.path.length) l.path = i.path;
+        // What an outpost passed on by a link has that outpost's signature too.
+        if (i.blob && i.sender && i.sender !== i.key) l.via = { key: i.sender, blob: btoa(String.fromCharCode.apply(null, i.blob)) };
+        return JSON.stringify(l) + "\n";
+      });
+      if (!lines.length) throw new Error("there is nothing to pack");
+      var text = bytes(lines.join("")), names = x[1].filter(function (n) { return used[n.replace(/(-full)?\.(jpg|png)$/, "")]; });
+      return Promise.all([{ path: "items.jsonl", kind: "items", b: text }].concat(names.map(function (n) { return picture(n).then(function (b) { return { path: n, kind: n.indexOf("faces/") === 0 ? "face" : "picture", b: new Uint8Array(b) }; }); }))).then(function (files) {
+        return Promise.all(files.map(function (f) { return digest(f.b); })).then(function (sums) {
+          var m = { format: 1, id: hex(random(10)), outpost: "A runner", version: "", made: Math.floor(Date.now() / 1000), since: 0, through: 0, count: lines.length, files: files.map(function (f, i) { return { path: f.path, kind: f.kind, size: f.b.length, sha256: sums[i] }; }) };
+          var parts = [];
+          [{ path: "manifest.json", b: bytes(JSON.stringify({ data: JSON.stringify(m), key: "", sig: "" })) }].concat(files).forEach(function (f) { parts.push(tarHead(f.path, f.b.length), f.b, new Uint8Array((512 - f.b.length % 512) % 512)); });
+          parts.push(new Uint8Array(1024));
+          return { blob: new Blob(parts, { type: "application/x-openoutpost-parcel" }), count: lines.length, pictures: names.length };
+        });
+      });
+    });
+  }
 
   // cargo lists what may go over a link: recent news, the most important first,
   // each with its short name and packed for the way.
@@ -407,6 +532,6 @@
 
   window.Carry = {
     bytes: bytes, hex: hex, to64: to64, from64: from64, sha256: sha256, hmac: hmac, code: code, peerOf: peerOf, expand: expand, pack: pack, check: check, checkAll: checkAll,
-    openParcel: openParcel, keep: keep, keepParcel: keepParcel, name: name, all: all, picture: picture, clear: clear, cargo: cargo, Exchange: Exchange, versionOf: versionOf
+    openParcel: openParcel, keep: keep, keepParcel: keepParcel, name: name, all: all, picture: picture, pictureNames: pictureNames, things: things, makeParcel: makeParcel, forget: forget, clear: clear, cargo: cargo, Exchange: Exchange, versionOf: versionOf
   };
 })();

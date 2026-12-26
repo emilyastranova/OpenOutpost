@@ -62,6 +62,10 @@
     this.close = function () { if (stream) stream.getTracks().forEach(function (t) { t.stop(); }); if (node) node.onaudioprocess = null; c.close(); };
   }
 
+  // What came is saved in the app like other pages, once it has gone quiet.
+  var soon = 0;
+  function shelve() { clearTimeout(soon); soon = setTimeout(function () { if (window.outpost && window.outpost.shelve) window.outpost.shelve(true).catch(function () {}); }, 1500); }
+
   function stop(t) {
     if (!run) return;
     clearInterval(run.timer); run.port.close();
@@ -86,7 +90,7 @@
       me.talk = new Carry.Exchange({
         words: words.value, size: 180, cargo: r[1],
         time: function (n) { return 1000 * Modem.seconds(Math.max(1, n), pace()) + 150; },
-        took: function (line) { Carry.checkAll([line]).then(Carry.keep).catch(function () { tell("There is no room left on this device."); }); },
+        took: function (line) { Carry.checkAll([line]).then(Carry.keep).then(shelve).catch(function () { tell("There is no room left on this device."); }); },
         changed: function () {
           Object.keys(me.talk.peers).forEach(function (p) { p = me.talk.peers[p]; if (p.key && !names[p.key]) { names[p.key] = p.name; Carry.name(p.key, p.name, "sound").catch(function () {}); } });
           count();
@@ -109,6 +113,7 @@
       if (run === me) stop(x && x.name === "NotAllowedError" ? "The microphone was not allowed. Allow it for this site in your browser's settings, then try again." : "The microphone could not be used. " + (x && x.message || ""));
     });
   }
+  Carry.cargo().then(function (l) { if (!run) tally.textContent = l.length ? "You carry " + things(l.length) + " to hand over by sound." : "You carry nothing yet that can go by sound."; }).catch(function () {});
   go.onclick = function () { if (run) stop(); else start(); };
   window.addEventListener("pagehide", function () { stop(); });
 })();

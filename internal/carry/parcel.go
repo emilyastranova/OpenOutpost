@@ -54,6 +54,26 @@ type Person struct {
 type Line struct {
 	Signed
 	Path []store.Hop `json:"path,omitempty"`
+	// Via proves that an outpost passed the item on, in a parcel that a runner
+	// made. It is the compact form, as that outpost sent it over a link.
+	Via *Via `json:"via,omitempty"`
+}
+
+type Via struct {
+	Key  string `json:"key"`
+	Blob []byte `json:"blob"`
+}
+
+// PassedBy says which outpost provably handed on the item, or "".
+func (l Line) PassedBy() string {
+	if l.Via == nil {
+		return ""
+	}
+	x, err := Expand(l.Via.Blob, l.Via.Key)
+	if err != nil || x.Signed != l.Signed {
+		return ""
+	}
+	return l.Via.Key
 }
 
 // File kinds.
@@ -223,7 +243,7 @@ var ErrFormat = errors.New("this is not a parcel from an outpost, or it is damag
 // against the signed list as it is read.
 type Parcel struct {
 	Manifest
-	Key string // who packed it
+	Key string // who packed it, or "" if a runner did
 	t   *tar.Reader
 	n   int
 }
@@ -244,7 +264,13 @@ func Open(r io.Reader) (*Parcel, error) {
 		return nil, ErrFormat
 	}
 	var m Manifest
-	if err := s.Open("parcel", &m); err != nil {
+	if s.Key == "" && s.Sig == "" {
+		// Made by a runner's device, which has no key that anyone knows. Each
+		// item in it still has the signature of its outpost.
+		if json.Unmarshal([]byte(s.Data), &m) != nil {
+			return nil, ErrFormat
+		}
+	} else if err := s.Open("parcel", &m); err != nil {
 		return nil, err
 	}
 	if m.Format != format {
@@ -285,6 +311,10 @@ func Safe(p string) bool {
 }
 
 var ErrDamaged = errors.New("the parcel is damaged or incomplete. Ask for it to be packed again")
+
+// ByRunner reports whether a runner's device put the parcel together. Nobody
+// vouches for such a parcel as a whole.
+func (p *Parcel) ByRunner() bool { return p.Key == "" }
 
 // Next gives the next file. Its reader returns ErrDamaged instead of io.EOF if
 // the contents are not what was signed.

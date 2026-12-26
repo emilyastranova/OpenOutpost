@@ -11,6 +11,7 @@ import (
 	"io"
 	"io/fs"
 	"log"
+	"maps"
 	"net"
 	"net/http"
 	"os"
@@ -139,12 +140,31 @@ func verify(file string) error {
 	if err != nil {
 		return err
 	}
+	bad, from := 0, map[string]int{}
 	for {
 		x, r, err := p.Next()
 		if err == io.EOF {
 			break
 		} else if err != nil {
 			return err
+		}
+		if x.Kind == carry.Items && p.ByRunner() {
+			b, err := io.ReadAll(io.LimitReader(r, carry.MaxItems))
+			if err != nil {
+				return fmt.Errorf("%s: %w", x.Path, err)
+			}
+			lines, err := carry.DecodeLines(b)
+			if err != nil {
+				return err
+			}
+			for _, l := range lines {
+				var i carry.Item
+				if l.Open("item", &i) != nil {
+					bad++
+				} else {
+					from[i.Outpost+" ("+carry.Code(l.Key)+")"]++
+				}
+			}
 		}
 		if _, err := io.Copy(io.Discard, r); err != nil {
 			return fmt.Errorf("%s: %w", x.Path, err)
@@ -156,6 +176,16 @@ func verify(file string) error {
 				fmt.Printf("%s, with no proof of where it came from\n", x.Path)
 			}
 		}
+	}
+	if p.ByRunner() {
+		fmt.Printf("A runner's device put this parcel together on %s. The outposts that wrote these things signed them:\n", time.Unix(p.Made, 0).Format("2 January 2006"))
+		for _, k := range slices.Sorted(maps.Keys(from)) {
+			fmt.Printf("  %d from %s\n", from[k], k)
+		}
+		if bad > 0 {
+			return fmt.Errorf("%d more have a wrong signature. Outposts leave them out", bad)
+		}
+		return nil
 	}
 	fmt.Printf("Nothing in this parcel was changed. It holds %d contributions and was packed by %s on %s.\nIts code is %s. Compare that with the code the outpost's operator gives you.\n",
 		p.Count, p.Outpost, time.Unix(p.Made, 0).Format("2 January 2006"), carry.Code(p.Key))

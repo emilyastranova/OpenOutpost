@@ -48,7 +48,9 @@ To walk out of range between parts 2 and 3, install the first outpost's certific
 3. Wait until it says **Done**. A short post takes about 5 to 10 seconds, so 20 posts take a few minutes.
 4. At the next outpost, do the same. It takes what you carry, and gives you its own news.
 
-You use the app of your own outpost everywhere, so it does not matter that phones keep the app of each outpost apart. **Read what you carry** shows what you have. Anything recent that you loaded there from a parcel can go by sound as well.
+You use the app of your own outpost everywhere, so it does not matter that phones keep the app of each outpost apart. What you receive is saved in the app like other offline pages, so out of range it is on the Board and under **Bulletins**.
+
+Files and sound work together. Recent news from a parcel that you [loaded into the app](CARRYING.md#for-runners) goes by sound as well. What you got by sound goes into a file with **Make a parcel file**, under **Read what you carry**.
 
 | Goes by sound | Goes in a parcel |
 | --- | --- |
