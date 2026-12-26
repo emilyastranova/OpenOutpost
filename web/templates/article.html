@@ -17,5 +17,6 @@
 {{with $a.Page}}{{if $a.Access.May}}<p><a class="button" href="/community/{{$a.Root}}/edit">Edit this page</a></p>{{else}}<p class="hint">Only the person who added this page, their helpers and the operator can change it.{{template "guestlink" $a.Access}}</p>{{end}}{{template "own" $a.Access}}
 {{if .Signed}}<p><a href="/signed/{{.ID}}">Signed original</a>, to check with your own copy of GnuPG</p>{{end}}
 {{if gt (len $a.Revs) 1}}<h2>Versions</h2><p><a href="/history/{{$a.Root}}">See what changed</a></p><ul class="list">{{range $a.Revs}}<li class="item"><a href="/community/{{$a.Root}}?rev={{.ID}}">{{date .Time}}</a> by {{.Author}} {{template "tag" .Prov}}{{if .Hidden}} <span class="tag bad">Hidden</span>{{end}}</li>{{end}}</ul>{{end}}
+{{if not (or $v.Operator $v.Demo $a.Access.Mine)}}<p><a href="/report/{{.ID}}" rel="nofollow">Report this page to the operator</a></p>{{end}}
 {{if $v.Operator}}{{template "moderate" args . $v.Here}}{{end}}{{end}}
 </div></article>{{end}}

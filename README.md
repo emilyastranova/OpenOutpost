@@ -137,6 +137,7 @@ Everything it saves goes in `data/`. Back up that folder and you have backed up 
 | `data/faces/` | Profile pictures, at most 512 pixels wide |
 | `data/faces-away/` | Pictures of people from other outposts whose posts were carried here |
 | `data/owners.json` | Who may change which post, page or place. Without it, only the operator can. |
+| `data/reports.json` | What people reported to the operator. Keep it private. |
 
 To use files on another drive, pass `-library /path/to/files`.
 
@@ -171,6 +172,8 @@ An account belongs to one outpost. Passwords, passkeys, contact methods and the 
 The operator password is for setting things up, and for getting back in. For everyday use, make accounts operators: sign in to your account, open **Operator**, enter the password once and tick **Make my account an operator**. After that, operators can name others under Operator, **Accounts**.
 
 An operator sees the outpost like everyone else until they switch to the operator view, in the menu behind their picture at the top of the page. The switch counts for one device and ends after 12 hours. Taking the role away works at once. An operator who stays signed in on a phone can switch without a password, so they should lock that phone.
+
+Anyone can report a post, reply, page or place to the operator, with or without an account. Reports are listed under **Operator**, and operators also see them under What's new. Nothing is hidden until an operator decides: **Keep it**, **Hide** or **Remove for good**. After **Keep it**, the same people cannot report that version again. Reports stay at this outpost. The operator sees the username of someone who is signed in, but nothing about a guest.
 
 ### Several outposts
 

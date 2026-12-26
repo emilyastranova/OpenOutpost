@@ -357,6 +357,7 @@ func (s *Server) newsFor(r *http.Request) []newsItem {
 		}
 	}
 	if s.mayOperate(r) {
+		out = append(out, s.reportNews()...)
 		for _, w := range s.waiting() {
 			x := newsItem{Key: "w:" + w.File, Version: fmt.Sprintf("%x", w.Arrived), Kind: "For operators", URL: "/operator/outposts#waiting", Changed: w.Arrived, Written: w.Arrived}
 			if w.Error != "" {

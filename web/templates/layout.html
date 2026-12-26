@@ -18,10 +18,10 @@
 <a class="skip" href="#main">Skip to content</a>
 <header class="top{{if .Operator}} operating{{end}}"><div class="wrap">
 <a class="brand" href="/">{{if .Brand.Logo}}<img class="seal" src="/branding/{{.Brand.Logo}}" alt="" height="44">{{else}}<span class="mark" aria-hidden="true"></span>{{end}}{{.Site}}</a>
-{{if not .Eink}}<a class="bell" href="/new" aria-label="What's new" title="What's new" data-bell><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15ZM10 21h4"/></svg><span class="badge" data-unread hidden></span></a>{{if .User}}<details class="who"><summary aria-label="{{.User.Shown}}{{if .CanOperate}}, viewing as {{if .Operator}}operator{{else}}normal user{{end}}{{end}}" title="{{.User.Shown}}">{{if .Face}}<img class="face" src="{{.Face}}" alt="" width="28" height="28">{{else}}<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"{{if .User}} class="in"{{end}}><circle cx="12" cy="8" r="4"/><path d="M4 21c.6-4.4 3.8-7 8-7s7.4 2.6 8 7"/></svg>{{end}}{{if and .CanOperate .Waiting}}<span class="badge">{{.Waiting}}</span>{{end}}</summary>
+{{if not .Eink}}<a class="bell" href="/new" aria-label="What's new" title="What's new" data-bell><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15ZM10 21h4"/></svg><span class="badge" data-unread hidden></span></a>{{if .User}}<details class="who"><summary aria-label="{{.User.Shown}}{{if .CanOperate}}, viewing as {{if .Operator}}operator{{else}}normal user{{end}}{{end}}" title="{{.User.Shown}}">{{if .Face}}<img class="face" src="{{.Face}}" alt="" width="28" height="28">{{else}}<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"{{if .User}} class="in"{{end}}><circle cx="12" cy="8" r="4"/><path d="M4 21c.6-4.4 3.8-7 8-7s7.4 2.6 8 7"/></svg>{{end}}{{if and .CanOperate .Todo}}<span class="badge">{{.Todo}}</span>{{end}}</summary>
 <div class="who-menu"><p><strong>{{.User.Shown}}</strong>{{if ne .User.Shown .User.Username}}<br><span class="handle">@{{.User.Username}}</span>{{end}}</p>
 <a href="/account">My account</a><a href="/people/{{.User.Username}}">My page</a>
-{{if .CanOperate}}{{template "viewas" .}}{{if .Waiting}}<a href="/operator/outposts#waiting">{{count .Waiting "parcel is" "parcels are"}} waiting for you</a>{{end}}{{end}}
+{{if .CanOperate}}{{template "viewas" .}}{{if .Waiting}}<a href="/operator/outposts#waiting">{{count .Waiting "parcel is" "parcels are"}} waiting for you</a>{{end}}{{if .Reports}}<a href="/operator#reports">{{count .Reports "report" "reports"}} to look at</a>{{end}}{{end}}
 <form method="post" action="/account/sign-out"><button>Sign out</button></form></div></details>
 {{else}}<a class="who" href="/account{{if ne .Here "/"}}?back={{.Here}}{{end}}" aria-label="Sign in" title="Sign in">{{if .Face}}<img class="face" src="{{.Face}}" alt="" width="28" height="28">{{else}}<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"{{if .User}} class="in"{{end}}><circle cx="12" cy="8" r="4"/><path d="M4 21c.6-4.4 3.8-7 8-7s7.4 2.6 8 7"/></svg>{{end}}</a>
 {{end}}<input type="checkbox" id="menu" class="menu-box" aria-label="Menu"><label for="menu" class="menu-button" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24"><path d="M3 6h18M3 12h18M3 18h18"/></svg></label>
@@ -36,7 +36,7 @@
 {{end}}{{range .Nav}}<a href="{{.URL}}"{{if eq $.Here .URL}} class="on"{{end}}>{{.Title}}</a>
 {{end}}<a href="/offline"{{if eq .Section "offline"}} class="on"{{end}}>Offline</a>
 {{if .Eink}}<a href="/new"{{if eq .Section "new"}} class="on"{{end}}>What's new</a>
-{{end}}{{if .Operator}}<a href="/operator"{{if eq .Section "operator"}} class="on"{{end}}>Operator{{if .Waiting}} ({{.Waiting}}){{end}}</a>{{end}}
+{{end}}{{if .Operator}}<a href="/operator"{{if eq .Section "operator"}} class="on"{{end}}>Operator{{if .Todo}} ({{.Todo}}){{end}}</a>{{end}}
 {{if .Eink}}<a href="/account"{{if eq .Section "account"}} class="on"{{end}}>{{if .User}}My account{{else}}Sign in{{end}}</a>{{end}}
 </nav>
 </div></header>
@@ -139,9 +139,10 @@
 {{if and (eq .Kind "page") (not .Operator)}}<p><a href="/delete/{{.Thing}}">Delete this {{if .Collection}}collection{{else}}page{{end}}</a></p>{{end}}</div>{{end}}{{end}}
 
 {{/* What the reader may do with a post, reply or place, behind three dots. */}}
-{{define "dots"}}{{$p := index . 0}}{{$a := index . 1}}{{$v := index . 2}}{{if or $a.Mine $v.Operator}}<details class="dots"><summary title="More"><span aria-hidden="true">•••</span><span class="sr"> More</span></summary><div class="menu">
+{{define "dots"}}{{$p := index . 0}}{{$a := index . 1}}{{$v := index . 2}}{{if or $a.Mine $v.Operator (not $v.Demo)}}<details class="dots"><summary title="More"><span aria-hidden="true">•••</span><span class="sr"> More</span></summary><div class="menu">
 {{if $a.Mine}}{{if ne $p.Kind "place"}}<a href="/board/{{$p.ID}}/edit">Edit</a>{{end}}<a href="/delete/{{$a.Thing}}">Delete</a>
 {{if and $a.SignedIn $a.ByCode (ne $p.Kind "place")}}<form method="post" action="/own"><input type="hidden" name="thing" value="{{$a.Thing}}"><button name="do" value="adopt">Move it to my account</button></form>{{end}}{{end}}
+{{if not (or $a.Mine $v.Operator)}}<a href="/report/{{$p.ID}}" rel="nofollow">Report to the operator</a>{{end}}
 {{if $v.Operator}}{{if eq $p.Kind "post"}}{{if $p.Pinned}}{{template "act" args $p.ID "unpin" "Unpin" $v.Here}}{{else}}{{template "act" args $p.ID "pin" "Pin to top" $v.Here}}{{end}}{{end}}
 {{if $p.Endorsed}}{{template "act" args $p.ID "unendorse" "Withdraw endorsement" $v.Here}}{{else}}{{template "act" args $p.ID "endorse" "Endorse" $v.Here}}{{end}}
 {{if $p.Hidden}}{{template "act" args $p.ID "unhide" "Show again" $v.Here}}{{else}}{{template "act" args $p.ID "hide" "Hide" $v.Here}}{{end}}

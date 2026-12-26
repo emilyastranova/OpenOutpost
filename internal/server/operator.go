@@ -197,7 +197,7 @@ func (s *Server) showOperator(w http.ResponseWriter, r *http.Request, status int
 		d["Problems"], d["Changed"] = s.lib.Problems(), changed
 		d["Removed"], d["Accepted"] = s.db.Removed(), r.URL.Query().Get("accepted") != ""
 		d["Hidden"] = s.presentAll(s.db.List(func(i store.Item) bool { return i.Hidden }))
-		d["Keys"] = s.allKeys()
+		d["Keys"], d["Reported"] = s.allKeys(), s.openReports()
 		// Machines without a clock battery start up in the past.
 		d["BadClock"] = time.Now().Year() < 2026
 		d["Now"] = time.Now().Unix()
@@ -247,6 +247,11 @@ func (s *Server) moderateItem(id, action string) error {
 	}
 	if action == store.Remove {
 		s.react.forget(id)
+	}
+	if action == store.Remove || action == store.Hide {
+		if err := s.reports.forget(rootOf(it.Record)); err != nil {
+			return err
+		}
 	}
 	for _, v := range versions {
 		if err := s.moderateItem(v.ID, action); err != nil {

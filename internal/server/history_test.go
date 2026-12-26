@@ -24,7 +24,7 @@ func TestEditing(t *testing.T) {
 
 	has(t, ann.get("/board/"+id), "/board/"+id+"/edit", "/delete/"+id)
 	hasNot(t, ann.get("/board/"+id), "/board/"+reply+"/edit")
-	hasNot(t, guest.get("/board/"+id), "/edit", "/delete/", `class="dots"`)
+	hasNot(t, guest.get("/board/"+id), "/edit", "/delete/", `>Edit</a>`, `>Delete</a>`)
 	x.role("Bo", "operator")
 	bo.form("/operator/view", "as", "operator")
 	hasNot(t, bo.get("/board/"+id), "/board/"+id+"/edit")

@@ -84,6 +84,7 @@ type Server struct {
 	idx       *indexes
 	net       *network
 	react     *reactions
+	reports   *reports
 	links     *links
 	held      struct {
 		sync.Mutex
@@ -133,6 +134,9 @@ func New(opt Options) (*Server, error) {
 	if s.react, err = openReactions(reactionsFile(opt.DataDir)); err != nil {
 		return nil, err
 	}
+	if s.reports, err = openReports(opt.DataDir); err != nil {
+		return nil, err
+	}
 	if s.net, err = openNetwork(opt.DataDir); err != nil {
 		return nil, err
 	}
@@ -174,6 +178,7 @@ func New(opt Options) (*Server, error) {
 		for {
 			s.sweepImages(24 * time.Hour)
 			s.sweepFaces()
+			s.tidyReports()
 			s.net.change(s.net.dropEnded)
 			select {
 			case <-time.After(12 * time.Hour):
@@ -375,6 +380,7 @@ type view struct {
 	Here                 string // current address, for returning after a form
 	Eink, Operator       bool
 	CanOperate           bool   // has the role, whichever view this is
+	Reports, Todo        int    // for the operator: things people reported, and those and parcels together
 	Waiting, Held        int    // parcels for the operator to look at; things in them that people may choose to read
 	Theme                string // "light", "dark" or "" if nothing was chosen
 	User                 *accounts.Account
@@ -411,7 +417,8 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, page
 	v.Face = faceURL(v.User)
 	v.CanOperate = v.User != nil && v.User.Operator && v.Demo == ""
 	if v.CanOperate || v.Operator {
-		v.Waiting = s.waitingCount()
+		v.Waiting, v.Reports = s.waitingCount(), len(s.openReports())
+		v.Todo = v.Waiting + v.Reports
 	}
 	if section == "new" || (section == "board" || section == "bulletins") && s.seesUnconfirmed(r) {
 		v.Held = len(s.unconfirmedFor(r))
@@ -587,6 +594,9 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("GET /history/{id}", s.history)
 	m.HandleFunc("POST /react", s.reactTo)
 	m.HandleFunc("GET /delete/{id}", s.deletePage)
+	m.HandleFunc("GET /report/{id}", s.reportPage)
+	m.HandleFunc("POST /report/{id}", s.reportPage)
+	m.HandleFunc("POST /operator/reports", s.requireOperator(s.reportsKeep))
 	m.HandleFunc("GET /keys", s.keys)
 	m.HandleFunc("POST /own", s.own)
 	m.HandleFunc("GET /code", s.useCode)

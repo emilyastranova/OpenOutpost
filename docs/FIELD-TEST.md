@@ -28,6 +28,7 @@ Give this part to someone who has never seen it, with only the README. Do not he
 | An account with a passkey works | | | |
 | Writing a post with a photo from the camera works | | | |
 | A post from another phone appears without a refresh | | | |
+| Reporting a post works, and the operator finds the report | | | |
 
 Which step was hardest? ________________________________________
 

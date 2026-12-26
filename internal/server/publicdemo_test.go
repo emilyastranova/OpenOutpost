@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"openoutpost/internal/carry"
+
+	"openoutpost/internal/store"
 )
 
 func TestBehindProxy(t *testing.T) {
@@ -107,6 +109,11 @@ func TestPublicDemo(t *testing.T) {
 	}
 
 	x.post(map[string]string{"title": "From a visitor", "body": "x"})
+	p := x.s.db.List(func(i store.Item) bool { return i.Kind == store.Post })[0].ID
+	hasNot(t, x.get("/board/"+p), "/report/") // nobody would read it
+	if r, _ := x.do("POST", "/report/"+p, form, "reason=spam"); r.StatusCode != 404 {
+		t.Error("the demo took a report:", r.StatusCode)
+	}
 	s.demoRoom, s.grown.at = 0, time.Unix(1, 0)
 	if r, body := x.do("POST", "/api/v1/posts", "application/json", `{"title":"More","body":"x"}`); r.StatusCode != http.StatusInsufficientStorage {
 		t.Error("a full demo took more:", r.StatusCode, body)

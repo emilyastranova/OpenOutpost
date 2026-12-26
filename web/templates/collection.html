@@ -11,4 +11,5 @@
 <div class="after"><p><button type="button" data-save hidden>Save for offline</button> <span data-save-status role="status"></span></p>{{template "downloads" $a.Export}}
 {{if $a.Access.May}}<p><a class="button" href="/community/{{$a.Root}}/edit">Edit this collection</a></p>{{else}}<p class="hint">Only the person who started this collection, their helpers and the operator can change it.{{template "guestlink" $a.Access}}</p>{{end}}{{template "own" $a.Access}}
 {{if gt (len $a.Revs) 1}}<p><a href="/history/{{$a.Root}}">Earlier versions, and what changed</a></p>{{end}}
+{{if not (or $v.Operator $v.Demo $a.Access.Mine)}}<p><a href="/report/{{$p.ID}}" rel="nofollow">Report this collection to the operator</a></p>{{end}}
 {{if $v.Operator}}{{template "moderate" args $p $v.Here}}{{end}}</div></article>{{end}}
