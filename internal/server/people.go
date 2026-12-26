@@ -259,7 +259,7 @@ func (s *Server) keepFresh(w http.ResponseWriter, r *http.Request, thing, code s
 
 func (s *Server) takeFresh(w http.ResponseWriter, r *http.Request) string {
 	c, err := r.Cookie(s.cookie(freshCookie))
-	if err != nil || r.Method != http.MethodGet {
+	if err != nil || r.Method != http.MethodGet || r.Header.Get(liveHeader) != "" { // a page has to show it
 		return ""
 	}
 	thing, code, _ := strings.Cut(c.Value, ".")

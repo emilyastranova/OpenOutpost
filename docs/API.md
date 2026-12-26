@@ -16,7 +16,7 @@ To leave out what came from certain outposts, send their codes in an `X-Hide` he
 
 | Address | Returns |
 | --- | --- |
-| `GET status` | `name`, `about` (what it is for), `outpost` (a short ID), `address` (one that no other outpost has, or empty), `version`, `api`, `app` (changes when pages and scripts do), `time`, `cursor` |
+| `GET status` | `name`, `about` (what it is for), `outpost` (a short ID), `address` (one that no other outpost has, or empty), `version`, `api`, `app` (changes when pages and scripts do), `time`, `cursor`, `pulse` (differs when anything that pages show may have changed, so ask for this often and for the rest only then) |
 | `GET library` | `documents` and `archives` |
 | `GET docs/PATH` | A library page, or details of a file |
 | `GET articles/ARCHIVE/NS/PATH` | An archive article |

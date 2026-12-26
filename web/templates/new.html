@@ -6,10 +6,10 @@
 <section data-reminders hidden><h2>My reminders</h2><ul class="list" data-reminder-list></ul></section>
 <p class="notice" data-waiting hidden></p>
 {{template "heldnote" .}}
-{{range $d.Groups}}<section class="news-group"><h2>{{.Day}}{{if .From}}<span class="hint">brought from {{.From}}{{if not .Trusted}}, which the operator has not confirmed{{end}}</span>{{end}}</h2>
+<div data-fresh="news">{{range $d.Groups}}<section class="news-group"><h2>{{.Day}}{{if .From}}<span class="hint">brought from {{.From}}{{if not .Trusted}}, which the operator has not confirmed{{end}}</span>{{end}}</h2>
 {{range .Items}}<details class="item news-item" data-key="{{.Key}}" data-version="{{.Version}}" data-kind="{{.Kind}}" data-url="{{.URL}}"{{if .Mine}} data-mine{{end}}><summary><span class="kind">{{.Kind}}</span> <strong>{{.Title}}</strong>{{with .Text}}<span class="snippet">{{.}}</span>{{end}}</summary>
 <div class="body">{{if .HTML}}{{.HTML}}{{end}}<p class="meta">{{with .Who}}{{.}}, {{end}}{{date .Written}}</p><p><a class="button" href="{{.URL}}">Open the page</a> <button type="button" class="plain" data-keep-unread hidden>Mark as unread</button></p></div></details>
-{{end}}</section>{{else}}<p>Nothing has been added in the last three months.</p>{{end}}
+{{end}}</section>{{else}}<p>Nothing has been added in the last three months.</p>{{end}}</div>
 <p class="notice" data-caught-up hidden></p>
 <p class="hint" data-choose hidden>This page is kept on this device for when you are out of range. <a href="/offline">Choose what else to keep</a>, such as the board and the calendar.</p>
 <section data-notify hidden><h2>Notifications</h2><p>This device can tell you about new things and your reminders.</p><p><button type="button" data-notify-on>Turn on notifications</button> <span data-notify-status role="status"></span></p>

@@ -11,8 +11,8 @@
 <p class="hint">Everyone on this network can read your post. To prove it is from you, paste a <a href="/keys">PGP-signed message</a> into Details and leave the title empty.</p>
 <button>Post to the board</button> <span data-outbox-status role="status"></span></form></details>
 <p class="filter"><a href="/board"{{if not $d.Category}} class="on"{{end}}>All</a>{{range $d.Categories}} <a href="/board?category={{.ID}}"{{if eq .ID $d.Category}} class="on"{{end}}>{{.Name}}</a>{{end}}</p>
-{{template "heldnote" .}}{{if $d.Pinned}}<section class="pinned"><h2>Pinned by the operator</h2><ul class="list">{{range $d.Pinned}}{{template "card" args . $v.Here}}{{end}}</ul></section>{{end}}
-{{if $d.Posts}}<ul class="list cards">{{range $d.Posts}}{{template "card" args . $v.Here}}{{end}}</ul>{{else if not $d.Pinned}}<p>No posts here yet.</p>{{end}}
-{{template "turn" args $d.At "Newer posts" "Older posts"}}
+{{template "heldnote" .}}<div data-fresh="pinned">{{if $d.Pinned}}<section class="pinned"><h2>Pinned by the operator</h2><ul class="list">{{range $d.Pinned}}{{template "card" args . $v.Here}}{{end}}</ul></section>{{end}}</div>
+<div data-fresh="posts">{{if $d.Posts}}<ul class="list cards" data-list>{{range $d.Posts}}{{template "card" args . $v.Here}}{{end}}</ul>{{else if not $d.Pinned}}<p>No posts here yet.</p>{{end}}</div>
+<div data-fresh="turn">{{template "turn" args $d.At "Newer posts" "Older posts"}}</div>
 {{template "downloads" "board"}}
 </div>{{end}}

@@ -662,6 +662,13 @@ func (s *Store) list(all bool, keep func(Item) bool) []Item {
 	return out
 }
 
+// Seq is the cursor for everything up to now.
+func (s *Store) Seq() int64 {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.seq
+}
+
 // Changes lists the IDs touched after a cursor, oldest first, and the new
 // cursor.
 func (s *Store) Changes(since int64) ([]string, int64) {

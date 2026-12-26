@@ -5,10 +5,10 @@
 <form action="/search" class="search" role="search"><input type="search" name="q" aria-label="Search this outpost" placeholder="Try burns, water or radio"><button>Search</button></form>
 </div></section>
 <div class="wrap">
-{{if .Operator}}{{if .Unnamed}}<p class="notice">This outpost has no name yet, so people cannot tell it from others. <a href="/operator/branding">Name it and say what it is for</a></p>{{end}}{{end}}{{if $d.Bulletins}}<section class="bulletins"><h2><a href="/bulletins">Bulletins</a></h2>{{range $d.Bulletins}}{{template "bulletin" .}}{{end}}</section>{{end}}
+{{if .Operator}}{{if .Unnamed}}<p class="notice">This outpost has no name yet, so people cannot tell it from others. <a href="/operator/branding">Name it and say what it is for</a></p>{{end}}{{end}}<div data-fresh="bulletins">{{if $d.Bulletins}}<section class="bulletins"><h2><a href="/bulletins">Bulletins</a></h2>{{range $d.Bulletins}}{{template "bulletin" .}}{{end}}</section>{{end}}</div>
 <p class="notice news-line" data-news-line hidden></p>
-{{if $d.Soon}}<section class="soon-box"><h2>Coming up</h2>{{template "soon" $d.Soon}}</section>{{end}}
-{{if $d.Pinned}}<section class="pinned"><h2>Pinned by the operator</h2><ul class="list">{{range $d.Pinned}}{{template "row" .}}{{end}}</ul></section>{{end}}
+<div data-fresh="soon">{{if $d.Soon}}<section class="soon-box"><h2>Coming up</h2>{{template "soon" $d.Soon}}</section>{{end}}</div>
+<div data-fresh="pinned">{{if $d.Pinned}}<section class="pinned"><h2>Pinned by the operator</h2><ul class="list">{{range $d.Pinned}}{{template "row" .}}{{end}}</ul></section>{{end}}</div>
 <div class="cols">
 <section><h2>Library</h2>
 {{if $d.Archives}}{{template "archives" $d.Archives}}{{end}}
@@ -18,7 +18,7 @@
 {{if not (or $d.Archives $d.Shelves $d.Community $d.Collections)}}<p>The library is empty. An operator can add files to the library folder, and anyone can <a href="/community/new">write a page</a>.</p>{{end}}
 </section>
 <section><h2>Board</h2>
-{{if $d.Recent}}<ul class="list">{{range $d.Recent}}{{template "row" .}}{{end}}</ul>{{else}}<p>No posts yet.</p>{{end}}
+<div data-fresh="recent">{{if $d.Recent}}<ul class="list">{{range $d.Recent}}{{template "row" .}}{{end}}</ul>{{else}}<p>No posts yet.</p>{{end}}</div>
 <p><a class="button" href="/board#write">Write a post</a></p>
 {{if .Brand.HasContacts}}<h2>Official contacts</h2>{{template "contactlist" $d.Contacts}}<p><a href="/contacts">{{if .Brand.About}}All contacts and more about us{{else}}All contacts{{end}}</a></p>{{end}}
 </section>

@@ -1,10 +1,10 @@
 {{define "content"}}{{$d := .Data}}{{$v := .}}{{$p := $d.Post}}<article class="wrap read">
 <p class="crumb"><a href="/board">Board</a></p>
-<div class="sheet" id="{{$p.ID}}">{{template "dots" args $p $d.Access $v}}<h1>{{$p.Title}}</h1>
+<div data-fresh="post"><div class="sheet" id="{{$p.ID}}">{{template "dots" args $p $d.Access $v}}<h1>{{$p.Title}}</h1>
 {{template "byline" $p}}
 <div class="prose">{{$p.HTML}}</div>
 {{if $p.Signed}}<p class="meta">Signed {{date $p.SignedAt}}. <a href="/signed/{{$p.ID}}">Signed original</a></p>{{end}}
-{{template "acts" args $p $v.Here}}{{template "source" $p.Prov}}</div>
+{{template "acts" args $p $v.Here}}{{template "source" $p.Prov}}</div></div>
 <details class="compose" id="reply"{{if $d.Draft.Error}} open{{end}}><summary>{{template "asker" $v}}<span class="ask">Write a reply</span><span class="go" aria-hidden="true">Reply</span></summary>
 {{if $d.Draft.Error}}<p class="error" role="alert">Not posted: {{$d.Draft.Error}}.</p>{{end}}
 <form method="post" action="/board/{{$p.ID}}" enctype="multipart/form-data" class="form" data-outbox="reply" data-parent="{{$p.ID}}">
@@ -13,8 +13,8 @@
 {{template "author" args $d.Draft.Author $v}}
 <button>Post reply</button> <span data-outbox-status role="status"></span></form></details>
 <section id="replies"><h2>Replies</h2>
-{{range $d.Replies}}<div class="sheet reply{{if .Hidden}} hidden-item{{end}}" id="{{.ID}}">{{template "dots" args . (index $d.Mine .ID) $v}}{{template "byline" .}}<div class="prose">{{.HTML}}</div>
-{{if .Signed}}<p class="meta">Signed {{date .SignedAt}}. <a href="/signed/{{.ID}}">Signed original</a></p>{{end}}{{template "acts" args . $v.Here}}</div>{{else}}<p>No replies yet.</p>{{end}}
-{{template "turn" args $d.At "Earlier replies" "Later replies"}}</section>
+<div data-fresh="replies" data-list>{{range $d.Replies}}<div class="sheet reply{{if .Hidden}} hidden-item{{end}}" id="{{.ID}}">{{template "dots" args . (index $d.Mine .ID) $v}}{{template "byline" .}}<div class="prose">{{.HTML}}</div>
+{{if .Signed}}<p class="meta">Signed {{date .SignedAt}}. <a href="/signed/{{.ID}}">Signed original</a></p>{{end}}{{template "acts" args . $v.Here}}</div>{{else}}<p>No replies yet.</p>{{end}}</div>
+<div data-fresh="turn">{{template "turn" args $d.At "Earlier replies" "Later replies"}}</div></section>
 {{template "downloads" (print "post:" $p.ID)}}
 </article>{{end}}

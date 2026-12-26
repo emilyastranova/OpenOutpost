@@ -10,10 +10,11 @@
 {{end}}{{if .Brand.Logo}}<link rel="icon" href="/branding/{{.Brand.Logo}}">{{else}}<link rel="icon" href="/static/icon.svg" type="image/svg+xml">{{end}}
 <link rel="apple-touch-icon" href="/static/icon-192.png">
 <link rel="manifest" href="/manifest.webmanifest">
+<script src="/static/live.js?v={{.V}}" defer></script>
 <script src="/static/app.js?v={{.V}}" defer></script>
 <script src="/static/news.js?v={{.V}}" defer></script>
 {{block "scripts" .}}{{end}}</head>
-<body data-rendered="{{.Rendered}}" data-outpost="{{.Outpost}}" data-name="{{.Site}}"{{if .Hide}} data-hide="{{.Hide}}"{{end}}{{if .Ways}} data-keep="{{range $i, $w := .Ways}}{{if $i}} {{end}}{{$w.URL}}{{end}}"{{end}}>
+<body data-rendered="{{.Rendered}}" data-pulse="{{.Pulse}}" data-outpost="{{.Outpost}}" data-name="{{.Site}}"{{if .Hide}} data-hide="{{.Hide}}"{{end}}{{if .Ways}} data-keep="{{range $i, $w := .Ways}}{{if $i}} {{end}}{{$w.URL}}{{end}}"{{end}}>
 <a class="skip" href="#main">Skip to content</a>
 <header class="top{{if .Operator}} operating{{end}}"><div class="wrap">
 <a class="brand" href="/">{{if .Brand.Logo}}<img class="seal" src="/branding/{{.Brand.Logo}}" alt="" height="44">{{else}}<span class="mark" aria-hidden="true"></span>{{end}}{{.Site}}</a>

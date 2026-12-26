@@ -602,31 +602,42 @@
 
   // --- Am I looking at a saved copy? -----------------------------------
   // news.js greys out what needs the outpost.
+  var line = $("[data-saved-copy]"), ranges = false;
   function range(is) {
     if (root.getAttribute("data-range") === is) return;
     root.setAttribute("data-range", is);
     var e = doc.createEvent("Event"); e.initEvent("outpost-range", false, false); window.dispatchEvent(e);
   }
-  var slow = setTimeout(function () { range("out"); }, 8000);
-  fetch("/api/v1/status", { cache: "no-store" }).then(function (r) {
-    if (!r.ok) throw 0;
-    var at = r.headers.get("X-Outpost");
-    if (at === me) appIs(r.headers.get("X-App"));
-    if (me && at && at !== me) return r.json().then(function (a) { clearTimeout(slow); range("out"); visiting(a.name); });
-    clearTimeout(slow); range("in"); arrive();
-    flush().catch(function () {});
-    autoSync();
-  }).catch(function () {
-    clearTimeout(slow); range("out");
+  function outNote() {
+    ranges = true;
     if (doc.querySelector("[data-packs]") && location.pathname !== "/offline") {
       note(location.pathname === "/search" ? "The outpost is out of range, so this searches only what is saved on this device." : "The outpost is out of range, and that page is not saved on this device. Here is what is.");
       return;
     }
     if (location.pathname === "/offline") { note("The outpost is out of range. You can still open everything listed here."); return; }
-    var t = new Date(Number(doc.body.getAttribute("data-rendered")) * 1000);
-    note("Out of range. This copy is from " + t.toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) + ". Greyed-out links are not on this device. ");
-    if (can) { var all = doc.createElement("a"); all.href = "/offline"; all.textContent = "See what is saved"; $("[data-saved-copy]").appendChild(all); }
-  });
+    note("Out of range. This page is from " + new Date(live ? live.asOf() : Number(doc.body.getAttribute("data-rendered")) * 1000).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) + ". " + (can ? "Greyed-out links are not on this device. " : ""));
+    if (can) { var all = doc.createElement("a"); all.href = "/offline"; all.textContent = "See what is saved"; line.appendChild(all); }
+  }
+  // live.js calls this with every answer, or when there is none.
+  store.range = function (is, elsewhere, app) {
+    var before = root.getAttribute("data-range"), other = $("[data-elsewhere]");
+    if (is === "in") {
+      appIs(app); if (before === "in") return;
+      if (before) {
+        // Another page was asked for out of range, and this one came instead.
+        if (doc.querySelector("[data-packs]") && location.pathname !== "/offline") { location.reload(); return; }
+        if (ranges) { line.hidden = true; ranges = false; }
+        other.hidden = true; live.say("Back in range");
+      }
+      range("in"); arrive(); flush().catch(function () {}); autoSync();
+      return;
+    }
+    if (elsewhere) { if (before !== "out" || other.hidden) { if (ranges) line.hidden = true; ranges = false; range("out"); visiting(elsewhere); } return; }
+    if (before === "out") return;
+    range("out"); outNote(); if (before) live.say("Out of range");
+  };
+  var live = window.outpostLive;
+  if (!live) fetch("/api/v1/status", { cache: "no-store" }).then(function (r) { range(r.ok ? "in" : "out"); }, function () { range("out"); });
 
   // --- Carrying by itself -------------------------------------------------
   // The work is done by runner.js, in a frame of its own.

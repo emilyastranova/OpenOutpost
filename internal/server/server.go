@@ -23,6 +23,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"openoutpost/internal/accounts"
@@ -75,6 +76,7 @@ type Server struct {
 	assetHash string
 	limit     limiter
 	taking    intake
+	beats     atomic.Int64 // see pulse
 	grown     growth
 	demoRoom  int64 // how much visitors of a public demo may add
 	idx       *indexes
@@ -378,6 +380,7 @@ type view struct {
 	Ways                 []plugins.Way // for runners to carry news
 	HasMap, HasApps      bool
 	V                    string
+	Pulse                string
 	Rendered             int64
 	Brand                Branding
 	BrandV               string
@@ -388,12 +391,13 @@ type view struct {
 func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, page, title, section string, data any) {
 	c := s.config()
 	s.keepCookies(w, r)
+	pulse := r.Header.Get(livePulse)
 	v := view{
 		Outpost: s.sid(), Code: s.ownCode(), Hide: strings.Join(s.hides(r).list(), "."), Unnamed: s.unnamed(),
 		Brand: c.Branding, BrandV: c.Branding.version(),
 		Site: c.Name, Title: title, Section: section, Here: r.URL.RequestURI(),
 		Eink: wantsEink(r), Theme: theme(r), Operator: s.isOperator(r), User: s.user(r), Fresh: s.takeFresh(w, r), Saved: r.URL.Query().Get("saved") != "", AccountsOnly: c.AccountsOnly, Nav: s.plug.Nav(), Ways: s.plug.Ways(), HasMap: s.hasMap(), HasApps: s.hasKind("app"), V: s.assetHash,
-		Rendered: time.Now().Unix(), Data: data, Demo: s.DemoEvery(),
+		Rendered: time.Now().Unix(), Data: data, Demo: s.DemoEvery(), Pulse: pulse,
 	}
 	v.Face = faceURL(v.User)
 	v.CanOperate = v.User != nil && v.User.Operator && v.Demo == ""
@@ -691,6 +695,12 @@ func (s *Server) Handler() http.Handler {
 			} else {
 				r.Body = http.MaxBytesReader(w, r.Body, limit)
 			}
+		}
+		if r.Method == http.MethodGet { // before it is made, so that nothing is missed
+			r.Header.Set(livePulse, s.pulse())
+		} else {
+			r.Header.Del(livePulse)
+			defer s.changed(r)
 		}
 		inner.ServeHTTP(w, r)
 	})

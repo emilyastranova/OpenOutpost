@@ -552,6 +552,7 @@ func (s *Server) takeItems(in io.Reader, p *carry.Parcel, all bool, rc *receipt)
 	if err != nil {
 		return err
 	}
+	defer s.beats.Add(1)
 	did, err := s.db.Import(list)
 	if err != nil {
 		return err

@@ -13,12 +13,12 @@
   var secure = window.isSecureContext && "serviceWorker" in navigator && "caches" in window;
 
   // tell shows a line at the top of the page until it is closed.
-  function tell(text, href, closed) {
+  function tell(text, href, closed, label) {
     var main = $("#main");
     if (!main) return;
     var box = el("div", "", "wrap told"), p = el("p", text, "notice"), b = el("button", "OK", "plain");
     p.setAttribute("role", "status"); b.type = "button";
-    if (href) { p.appendChild(doc.createTextNode(" ")); var a = el("a", "Open"); a.href = href; p.appendChild(a); }
+    if (href) { p.appendChild(doc.createTextNode(" ")); var a = el("a", label || "Open"); a.href = href; p.appendChild(a); }
     b.onclick = function () { box.parentNode.removeChild(box); if (closed) closed(); };
     p.appendChild(doc.createTextNode(" ")); p.appendChild(b); box.appendChild(p); main.insertBefore(box, main.firstChild);
   }
@@ -146,9 +146,20 @@
       var t = load("newsAt", 0);
       done.hidden = !!left.length || !t; done.textContent = t ? "Last checked " + new Date(t).toLocaleString() + "." : "";
     };
-    rows.forEach(function (r) {
+    function bind(r) {
       r.addEventListener("toggle", function () { if (r.open && read && unread(r) && !r.hasAttribute("data-kept")) setRead(r, true); r.removeAttribute("data-kept"); });
       r.querySelector("[data-keep-unread]").onclick = function () { r.open = false; setRead(r, false); r.querySelector("summary").focus(); };
+    }
+    rows.forEach(bind);
+    // The list was made anew because something arrived.
+    window.addEventListener("outpost-fresh", function () {
+      if (page.contains(rows[0]) || !page.querySelector(".news-item")) return;
+      var had = start && start.map(key), known = rows.map(key), was = {};
+      rows.forEach(function (r) { if (r.open) was[key(r)] = 1; });
+      rows = all(".news-item", page); rows.forEach(bind);
+      rows.forEach(function (r) { if (was[key(r)]) r.open = true; });
+      if (had) { start = rows.filter(function (r) { return had.indexOf(key(r)) >= 0 || known.indexOf(key(r)) < 0 && unread(r); }); if (start.length) everything = false; }
+      draw();
     });
     openAll.onclick = function () {
       var first = null;
@@ -175,7 +186,7 @@
       if (!first && doc.hidden && you) shout(you.title, more.length > 1 ? "And " + many(more.length - 1, "other new thing", "other new things") : "", more.length > 1 ? "/new" : you.url, "news");
       else if (!first && doc.hidden && more.length) shout(many(more.length, "new thing", "new things") + " at " + $(".brand").textContent.trim(), more.slice(0, 3).map(function (n) { return n.title; }).join("\n"), "/new", "news");
       // This page was made before the newest things arrived.
-      if (page && !first && more.length && rendered < a.items[0].changed) tell("More has arrived since this page was made.", "/new");
+      if (page && !window.outpostLive && !first && more.length && rendered < a.items[0].changed) tell("More has arrived since this page was made.", "/new");
     });
     var end = function () { checking = null; };
     checking.then(end, end);
@@ -398,29 +409,19 @@
     }
     tell("“" + a.textContent.trim() + "” is not saved on this device. You can open it in range."); $(".told").className += " missing"; window.scrollTo(0, 0);
   });
-  var ranged = false;
   function range() {
     var now = root.getAttribute("data-range");
     if (now === "out") { leave(); return; }
     if (now !== "in") return;
-    if (ranged && $("a.away,[data-away]")) { var n = $("[data-saved-copy]"); if (n) n.hidden = true; tell("Back in range.", location.pathname + location.search); }
-    back(); ranged = true;
+    back();
     check().catch(function () {}); sendLater();
     if (outpost.flush) outpost.flush().catch(function () {});
   }
-  window.addEventListener("outpost-range", function () { if (root.getAttribute("data-range") === "out") ranged = true; range(); });
-  function look() {
-    return outpost.ask("/api/v1/status", { cache: "no-store" }).then(function (r) { return r.ok; }, function () { return false; }).then(function (ok) {
-      var is = ok ? "in" : "out";
-      if (is === root.getAttribute("data-range")) return;
-      root.setAttribute("data-range", is); range();
-    });
-  }
-  // Coming back to an app that was open all along is like opening it.
-  doc.addEventListener("visibilitychange", function () { if (!doc.hidden) look(); });
-  window.addEventListener("online", look); window.addEventListener("offline", look);
-  setInterval(function () { if (root.getAttribute("data-range") === "out" && !doc.hidden) look(); due(); }, 30000);
-  setInterval(function () { if (root.getAttribute("data-range") === "in") check().catch(look); }, 5 * 60000);
+  window.addEventListener("outpost-range", function () { range(); });
+  // The open page was brought up to date, so what is on it counts as seen.
+  window.addEventListener("outpost-fresh", function () { rendered = Number(doc.body.getAttribute("data-rendered")) || rendered; check().catch(function () {}); });
+  setInterval(due, 30000);
+  setInterval(function () { if (root.getAttribute("data-range") === "in") check().catch(function () {}); }, 5 * 60000);
 
   if (read) { visit(); mark(); draw(); }
   listReminders(); notifyUI(); due(); waiting(); range();
