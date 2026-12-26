@@ -153,7 +153,7 @@ Drives formatted as FAT32 cannot hold files over 4 GB, which many archives are. 
 | It started empty | It was started from another folder. Start it where `data` is, or name the folder with `-data`. |
 | An archive does not open or looks damaged | Run `openoutpost check`. It compares every library file with its recorded checksum. |
 | Search is odd or fails | Delete `data/index` and build the indexes again under Library content |
-| The drive is full | Remove library files under Library content, and old parcels in `data/incoming` |
+| The drive is full | Remove archives under Library content, delete other files in `data/library` yourself, and look for old parcels in `data/incoming` |
 | It stops after a power cut | Start it from a terminal and read the message. Take the file it names from a [backup](#back-it-up), or restore all of it. |
 | Certificate warnings on every device | The clock may be wrong. A Raspberry Pi has no clock battery, so set the time after a power cut. |
 

@@ -103,7 +103,7 @@ func TestPick(t *testing.T) {
 }
 
 func TestRead(t *testing.T) {
-	for _, bad := range []string{`{"texts":{}}`, `{"name":"X","texts":{"{1} a":"a"}}`, `{"name":"X","texts":{"Save":"<b>x"}}`, `{"name":"X","texts":{"a|b":"c"}}`, `{`} {
+	for _, bad := range []string{`{"texts":{}}`, `{"name":"X","texts":{"{1} a":"a"}}`, `{"name":"X","texts":{"Save":"<b>x"}}`, `{"name":"X","texts":{"a|b":"c"}}`, `{"name":"X","texts":{},"Save":"Guardar"}`, `{`} {
 		if _, err := Read("es.json", []byte(bad)); err == nil {
 			t.Error("took", bad)
 		}

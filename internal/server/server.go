@@ -100,6 +100,7 @@ type Server struct {
 	shelf   appQueue
 	deeps   deepSearches
 	down    *content.Manager
+	kiwix   editions
 	packing sync.Mutex // large downloads are put together one at a time
 	quit    chan struct{}
 

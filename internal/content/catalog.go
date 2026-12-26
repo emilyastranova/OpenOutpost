@@ -268,5 +268,5 @@ func (c *Client) Current(ctx context.Context, id string) (Entry, error) {
 			return e, nil
 		}
 	}
-	return Entry{}, errors.New("Kiwix no longer offers this archive")
+	return Entry{}, ErrGone
 }

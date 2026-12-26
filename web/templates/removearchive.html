@@ -1,0 +1,6 @@
+{{define "content"}}{{$z := .Data}}<div class="wrap read"><h1>Remove this archive?</h1>
+<p>“{{$z.Title}}” will be deleted from the drive. That frees <strong>{{size $z.Frees}}</strong>.{{if $z.IndexUse}} Its search index goes too.{{end}}</p>
+<p>Links to it in posts and collections will stop working. Pages that people saved on their own devices stay there.</p>
+<p>{{if $z.Kiwix}}You can download it again while you have Internet, but perhaps only a newer edition.{{else}}This outpost cannot download it again by itself. Keep a copy if you may need it.{{end}}</p>
+<div class="moderate"><form method="post" action="/operator/content/index"><input type="hidden" name="archive" value="{{$z.Name}}"><input type="hidden" name="sure" value="1"><button name="do" value="remove">Remove it</button></form></div>
+<p><a href="/operator/content#archives">Go back</a></p></div>{{end}}

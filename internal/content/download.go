@@ -13,6 +13,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -41,6 +42,8 @@ type Job struct {
 	Error string `json:"error,omitempty"`
 	Index bool   `json:"index,omitempty"` // build a search index afterwards
 	Rate  int64  `json:"-"`               // bytes per second
+	// Replaces is the file in the library that this one is to take over from.
+	Replaces string `json:"replaces,omitempty"`
 }
 
 func (j Job) Percent() int {
@@ -153,7 +156,28 @@ func (m *Manager) Pending() (n int64) {
 }
 
 // Add queues an archive.
-func (m *Manager) Add(id, title string, bytes int64, index bool) {
+func (m *Manager) Add(id, title string, bytes int64, index bool) { m.add(id, title, bytes, index, "") }
+
+// Replace downloads an archive even if it is there already. The file that is
+// there stays until the new one was checked. OnDone deals with an older edition.
+func (m *Manager) Replace(id, title string, bytes int64, index bool, rel string) {
+	m.add(id, title, bytes, index, rel)
+}
+
+// Forget takes a finished download off the list, as its file was deleted.
+func (m *Manager) Forget(rel string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	n := len(m.jobs)
+	m.jobs = slices.DeleteFunc(m.jobs, func(j *Job) bool {
+		return j.State == Done && j.URL != "" && "Kiwix/"+path.Base(j.URL) == rel
+	})
+	if len(m.jobs) != n {
+		m.save()
+	}
+}
+
+func (m *Manager) add(id, title string, bytes int64, index bool, replaces string) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	for _, j := range m.jobs {
@@ -161,6 +185,9 @@ func (m *Manager) Add(id, title string, bytes int64, index bool) {
 			continue
 		}
 		if j.State == Failed || j.State == Done || j.State == Paused {
+			if j.State == Done || replaces != "" {
+				j.Replaces = replaces
+			}
 			j.State, j.Error, j.Index = Waiting, "", index
 			if j.Got >= j.Bytes {
 				j.Got, j.URL = 0, ""
@@ -170,7 +197,7 @@ func (m *Manager) Add(id, title string, bytes int64, index bool) {
 		m.poke()
 		return
 	}
-	m.jobs = append(m.jobs, &Job{ID: id, Title: title, State: Waiting, Bytes: bytes, Index: index})
+	m.jobs = append(m.jobs, &Job{ID: id, Title: title, State: Waiting, Bytes: bytes, Index: index, Replaces: replaces})
 	m.save()
 	m.poke()
 }
@@ -311,7 +338,7 @@ func (m *Manager) fetch(ctx context.Context, j *Job) (string, error) {
 	name := path.Base(e.URL)
 	rel := "Kiwix/" + name
 	final := filepath.Join(m.dir, "Kiwix", name)
-	if st, err := os.Stat(final); err == nil && st.Size() == e.Bytes {
+	if st, err := os.Stat(final); err == nil && st.Size() == e.Bytes && j.Replaces != rel {
 		m.set(func() { j.Got = j.Bytes })
 		return rel, nil
 	}
@@ -369,7 +396,7 @@ func (m *Manager) fetch(ctx context.Context, j *Job) (string, error) {
 		m.set(func() { j.Got = 0 })
 		return "", errors.New("the file did not match its published checksum, so it was thrown away. Try again")
 	}
-	if err := os.Rename(part, final); err != nil {
+	if err := m.lib.Replace(part, rel); err != nil {
 		return "", err
 	}
 	os.Remove(filepath.Dir(part)) // only succeeds when empty

@@ -103,7 +103,7 @@ To look around with something in it, run `./openoutpost demo` before starting. I
 
 Every outpost starts with five short lessons for beginners: [safe water](docs/basics/WATER.md), [electricity](docs/basics/ELECTRICITY.md), [two-way radio](docs/basics/RADIO.md), [fishing](docs/basics/FISHING.md) and [hunting](docs/basics/HUNTING.md). For more, download archives while you have Internet.
 
-Sign in as operator and open **Library content**. Pick a set that fits your drive, or tick items one by one. Downloads can be paused, continue after a restart, and are checked against the publisher's checksums.
+Sign in as operator and open **Library content**. Pick a set that fits your drive, or tick items one by one. Downloads can be paused, continue after a restart, and are checked against the publisher's checksums. The same page can check for newer editions, download a damaged archive again, and remove archives.
 
 | Set | Download | Fits |
 | --- | --- | --- |

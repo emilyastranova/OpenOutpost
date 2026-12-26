@@ -16,12 +16,17 @@ type archiveRow struct {
 	Indexed  bool
 	IndexUse int64 // size of the index, or an estimate of it
 	Job      *indexJob
+	Kiwix    bool // it can be downloaded again
+	Broken   bool // not what was downloaded
+	Check    *edition
 }
 
 func (s *Server) archiveRows() []archiveRow {
 	var out []archiveRow
 	for _, z := range s.lib.Archives() {
 		r := archiveRow{Archive: z, Job: s.idx.job(z.Name), IndexUse: search.Estimate(z.Articles, z.Size)}
+		_, date := content.Edition(z.Path())
+		r.Kiwix, r.Broken, r.Check = date != "", z.Prov.Integrity == library.Changed, s.kiwix.get(z.Name)
 		r.Indexed = s.idx.use(z, func(x *search.Index) { r.IndexUse = x.Size })
 		out = append(out, r)
 	}
@@ -93,6 +98,9 @@ func (s *Server) contentData(r *http.Request) map[string]any {
 	for _, a := range d["Archives"].([]archiveRow) {
 		busy = busy || a.Job != nil && a.Job.State != "failed"
 	}
+	checking, checked, newer, failed := s.kiwix.state(d["Archives"].([]archiveRow))
+	d["Checking"], d["Checked"], d["Newer"], d["Unchecked"] = checking, checked, newer, failed
+	busy = busy || checking
 	d["Cut"], d["Map"] = s.cut.view(), mapForm{Km: 25, Detail: 14}
 	d["Busy"] = busy || s.cut.view().State == "downloading"
 	return d
@@ -150,6 +158,11 @@ func (s *Server) contentJob(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) contentIndex(w http.ResponseWriter, r *http.Request) {
+	if r.FormValue("do") == "check" {
+		s.checkEditions()
+		http.Redirect(w, r, "/operator/content#archives", http.StatusSeeOther)
+		return
+	}
 	z, ok := s.lib.Archive(r.FormValue("archive"))
 	if !ok {
 		s.notFound(w, r)
@@ -165,6 +178,26 @@ func (s *Server) contentIndex(w http.ResponseWriter, r *http.Request) {
 			s.message(w, r, 500, "The index could not be deleted", err.Error())
 			return
 		}
+	case "again", "update":
+		if err := s.fetchAgain(r.Context(), z); err != nil {
+			s.message(w, r, 502, "It cannot be downloaded now", capital(say(r, err.Error()))+".")
+			return
+		}
+		http.Redirect(w, r, "/operator/content#downloads", http.StatusSeeOther)
+		return
+	case "remove":
+		if r.FormValue("sure") == "" {
+			d := archiveRow{Archive: z}
+			_, date := content.Edition(z.Path())
+			d.Kiwix = date != ""
+			s.idx.use(z, func(x *search.Index) { d.IndexUse = x.Size })
+			s.render(w, r, 200, "removearchive", "Remove this archive?", "operator", d)
+			return
+		}
+		if err := s.removeArchive(z); err != nil {
+			s.message(w, r, 500, "The archive could not be removed", err.Error())
+			return
+		}
 	}
 	http.Redirect(w, r, "/operator/content#archives", http.StatusSeeOther)
 }
@@ -172,7 +205,14 @@ func (s *Server) contentIndex(w http.ResponseWriter, r *http.Request) {
 // downloaded builds a search index for a new archive if that was asked for.
 func (s *Server) downloaded(j content.Job, rel string) {
 	log.Printf("added %s to the library", rel)
-	if z, ok := s.lib.ArchiveAt(rel); ok && j.Index {
+	index := j.Index
+	if old, ok := s.lib.ArchiveAt(j.Replaces); ok && j.Replaces != rel {
+		index = index || s.idx.use(old, nil)
+		if err := s.removeArchive(old); err != nil {
+			log.Printf("remove %s: %v", old.Name, err)
+		}
+	}
+	if z, ok := s.lib.ArchiveAt(rel); ok && index && !s.idx.use(z, nil) {
 		s.idx.build(z)
 	}
 }

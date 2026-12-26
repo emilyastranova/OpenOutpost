@@ -7,6 +7,7 @@
 package lang
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -40,7 +41,9 @@ func Read(name string, b []byte) (*Language, error) {
 	if !validCode.MatchString(l.Code) || l.Code == "en" {
 		return nil, fmt.Errorf("%s: name the file after the language, such as es.json or pt-BR.json", name)
 	}
-	if err := json.Unmarshal(b, l); err != nil {
+	d := json.NewDecoder(bytes.NewReader(b))
+	d.DisallowUnknownFields() // such as a text outside of "texts"
+	if err := d.Decode(l); err != nil {
 		return nil, fmt.Errorf("%s: %w", name, err)
 	}
 	if l.Name == "" {
