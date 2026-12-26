@@ -12,6 +12,35 @@ The **Sound link** plugin sends news through the air, from a speaker to a microp
 
 Set the speaker to the volume of someone talking. It sounds like a soft rushing noise after a short whistle. With **Stay silent until someone calls**, the outpost only makes a sound when a phone or another outpost does.
 
+## Try it step by step
+
+Think of two devices talking out loud. The outpost plays a rushing noise, and the phone turns it back into posts. Then the phone answers in the same way. You need an outpost with a speaker and a microphone, and a phone.
+
+### 1. Set up the outpost
+
+1. Sign in as operator and write a new post on the Board. Sample posts do not travel.
+2. Open Operator, **Plugins**, and turn on **Sound link**.
+3. Open **Links**, choose **Sound, by speaker and microphone**, and leave the settings as they are.
+4. Press **Test it first**. You should hear noise.
+5. Wait about a minute for "This outpost hears its own messages". The speaker and the microphone work. It also says that nobody has answered, because phones do not answer tests.
+6. Press **Start using it**. The outpost is now silent until a phone calls.
+
+### 2. Pick up the news
+
+1. On the phone, join the outpost's Wi-Fi and open its secure address, which starts with `https://`. Browsers block the microphone anywhere else. For a first try, you can continue past a warning about the certificate.
+2. Open **Sound link** in the menu.
+3. Turn the volume up, and hold the phone within a step or two of the outpost.
+4. Press **Start listening** and allow the microphone. The two take turns making noise.
+5. When the number after "Received" goes up, press **Read what you carry** to see the post.
+
+### 3. Deliver it to another outpost
+
+1. Set up the second outpost as in part 1. Its operator has to trust the first one, under **Other outposts**. If both are in the same room, turn off the link at the first one.
+2. On the phone, stay in the app of the **first** outpost. If it is still listening, press **Stop**. Then press **Start listening** again next to the second outpost.
+3. The post appears on the Board there.
+
+To walk out of range between parts 2 and 3, install the first outpost's certificate on the phone beforehand. Its **Offline** page explains how. Without it, the app does not open out of range.
+
 ## For runners
 
 1. While you are in range of your own outpost, open **Sound link** in the app from its secure address. The app keeps the page for later.
