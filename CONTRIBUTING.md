@@ -17,7 +17,7 @@ Say what you did, what you expected and what happened. Add the version, the kind
 
 Leave out passwords, recovery codes and what other people wrote. Do not attach your `data` folder or a backup. They hold private keys.
 
-**If you found a way to get at things you should not**, do not describe it in a public issue. Open one that only says you found a security problem, and ask for a private way to send the details.
+**If you found a way to get at things you should not**, do not describe it in a public issue. Use the [private form](https://github.com/emilyastranova/OpenOutpost/security/advisories/new) instead. It needs a GitHub account, and only the people who look after the project can read it.
 
 ## Change the code
 
