@@ -1,7 +1,7 @@
 /* Serves saved pages when the outpost is out of range. Pages are only stored
    when someone asks for them, so nothing private is kept by accident. */
 var SHELL = "shell-__VERSION__", V = "?v=__VERSION__";
-var FILES = ["/static/style.css" + V, "/static/eink.css" + V, "/static/app.js" + V, "/static/news.js" + V, "/static/carry.js" + V, "/static/shelf.js" + V, "/static/carryread.js" + V, "/static/map.js" + V, "/static/mapprint.js" + V, "/static/icon.svg", "/static/icon-192.png"];
+var FILES = ["/static/style.css" + V, "/static/eink.css" + V, "/static/app.js" + V, "/static/news.js" + V, "/static/carry.js" + V, "/static/shelf.js" + V, "/static/carryread.js" + V, "/static/write.js" + V, "/static/map.js" + V, "/static/mapprint.js" + V, "/static/icon.svg", "/static/icon-192.png"];
 
 // Several outposts can have this address. What is saved from each is kept
 // apart, and "here" is the one that answered last, or that someone chose.

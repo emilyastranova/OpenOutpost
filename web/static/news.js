@@ -387,6 +387,7 @@
     if (ranged && $("a.away,[data-away]")) { var n = $("[data-saved-copy]"); if (n) n.hidden = true; tell("Back in range.", location.pathname + location.search); }
     back(); ranged = true;
     check().catch(function () {}); sendLater();
+    if (outpost.flush) outpost.flush().catch(function () {});
   }
   window.addEventListener("outpost-range", function () { if (root.getAttribute("data-range") === "out") ranged = true; range(); });
   function look() {

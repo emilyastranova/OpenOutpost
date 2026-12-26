@@ -133,6 +133,9 @@ func (s *Server) placed(in *store.Record, r store.Record, by actor) error {
 		return nil
 	}
 	c, ok := s.ofPage(in.Parent)
+	if _, here := s.db.Raw(in.Parent); !here && r.ID != "" && imageID.MatchString(in.Parent) && !s.db.Erased(in.Parent) {
+		return nil // written elsewhere, for a collection that has yet to come here
+	}
 	if !ok || !c.Collection() || rootOf(c.Record) != in.Parent {
 		return errors.New("that collection is no longer here")
 	}

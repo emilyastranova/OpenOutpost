@@ -3,7 +3,7 @@
 <script src="/static/carryread.js?v={{.V}}" defer></script>{{end}}
 {{define "content"}}<div class="wrap read"><h1>Read what you carry</h1>
 <p>Load a parcel into the app on this device. Out of range, what was in it then opens on the Board, in the Library and on the other pages, like everything you saved. News you got by sound is here too.</p>
-<div data-carry hidden><form class="form" data-carry-open><label>Load a parcel <span class="hint">a file ending in .parcel, on a phone usually in your downloads</span><input type="file" data-carry-file></label></form>
+<div data-carry hidden><form class="form" data-carry-open><label>Load a parcel <span class="hint">a file ending in .parcel or .parcel.txt, on a phone usually in your downloads</span><input type="file" data-carry-file></label></form>
 <p data-in-range><button type="button" data-carry-here>Load the news from {{.Site}}</button></p>
 <p role="status" data-carry-status></p><p data-carry-where hidden>It is all saved in the app. You find it under <a href="/offline">Offline</a>, and out of range also on the <a href="/board">Board</a> and in the <a href="/library">Library</a>.</p><div data-carry-files></div>
 <div data-carry-have hidden><h2>On this device</h2><div data-carry-from></div>
@@ -11,5 +11,5 @@
 <ul class="list" data-carry-list></ul><p><button type="button" class="quiet" data-carry-more hidden>Show more</button></p>
 <details><summary>Delete it from this device</summary><p>This removes all that you loaded here. Parcel files in your downloads stay.</p><button type="button" data-carry-clear>Delete it</button></details></div></div>
 <p data-carry-none>This needs scripts and a browser from 2020 or later. You can still <a href="/carry">hand over the parcel</a> and read the news there.</p>
-<h2>Pass it on</h2><div data-carry-pass hidden><p data-carry-count></p><p>Make a parcel file of it to hand over at any outpost, whether it came as a file or by sound.</p><p><button type="button" data-carry-make>Make a parcel file</button></p><p role="status" data-carry-made></p></div>
+<h2>Pass it on</h2><div data-carry-pass hidden><p data-carry-count></p><p>Make a parcel file of it, whether it came as a file or by sound. Hand it over at any outpost, or send it to someone else’s phone with AirDrop, LocalSend, Quick Share or Bluetooth. They load it here in their own app.</p><p data-carry-waits hidden><label class="radio"><input type="checkbox" data-carry-with checked> Include what is <a href="/write">waiting to be sent</a></label></p><p><button type="button" data-carry-make>Make a parcel file</button></p><p role="status" data-carry-made></p><p data-carry-out></p></div>
 <p>At the next outpost, <a href="/carry">hand over the parcel file</a>.{{if .Ways}} Recent news can also go another way, if that outpost is set up for it:</p><ul>{{range .Ways}}<li><a href="{{.URL}}">{{.Name}}</a></li>{{end}}</ul>{{else}}</p>{{end}}</div>{{end}}

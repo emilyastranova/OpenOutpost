@@ -161,7 +161,7 @@ func (s *Server) carryDrop(w http.ResponseWriter, r *http.Request) {
 			runner = string(b)
 		}
 		if part.FormName() == "parcel" && part.FileName() != "" {
-			rc, err := s.receive(part, runner, false)
+			rc, err := s.receive(part, runner, false, func(rc *receipt) { s.takeNotes(r, rc) })
 			if err != nil {
 				s.showCarry(w, r, 400, nil, sentence(err))
 				return
@@ -183,7 +183,7 @@ func (s *Server) apiParcelDrop(w http.ResponseWriter, r *http.Request) {
 		apiError(w, r, 429, "too many parcels, try again shortly")
 		return
 	}
-	rc, err := s.receive(r.Body, r.URL.Query().Get("runner"), false)
+	rc, err := s.receive(r.Body, r.URL.Query().Get("runner"), false, func(rc *receipt) { s.takeNotes(r, rc) })
 	if err != nil {
 		apiError(w, r, 400, strings.TrimSuffix(err.Error(), "."))
 		return
@@ -386,6 +386,11 @@ func (s *Server) bulletinSave(w http.ResponseWriter, r *http.Request) {
 // carryRead is a page that works by itself, on the device of a runner.
 func (s *Server) carryRead(w http.ResponseWriter, r *http.Request) {
 	s.render(w, r, 200, "carryread", "Read what you carry", "carry", nil)
+}
+
+// writePage lists what this device keeps until it is in range.
+func (s *Server) writePage(w http.ResponseWriter, r *http.Request) {
+	s.render(w, r, 200, "write", "Waiting to be sent", "offline", nil)
 }
 
 // carryWay is a way to carry news that a plugin adds. It needs a link at the

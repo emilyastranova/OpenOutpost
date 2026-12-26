@@ -2,11 +2,13 @@ package server
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strconv"
 	"strings"
 	"time"
 
+	"openoutpost/internal/carry"
 	"openoutpost/internal/clean"
 	"openoutpost/internal/library"
 	"openoutpost/internal/store"
@@ -422,13 +424,11 @@ func (s *Server) apiPacks(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) apiCreate(w http.ResponseWriter, r *http.Request) {
-	if !s.limit.allow("post "+clientIP(r), 10, 6) {
-		w.Header().Set("Retry-After", "30")
-		apiError(w, r, 429, "too many posts, try again shortly")
-		return
-	}
 	var in struct {
 		Kind, Title, Body, Author, Category, Parent, Replaces, Code string
+		Ref, Proof                                                  string // set by devices that may send it more than once
+		Written                                                     int64
+		Brought                                                     bool   // for someone else
 		Adding                                                      string // collections: "helpers" or anything else
 		Images                                                      []store.Image
 		Lat, Lon, Days                                              any // numbers, or text from a form
@@ -437,12 +437,46 @@ func (s *Server) apiCreate(w http.ResponseWriter, r *http.Request) {
 		apiError(w, r, 400, "send a JSON object")
 		return
 	}
+	key, burst, rate := "post ", 10.0, 6.0
+	if in.Written > 0 && in.Ref != "" { // all that was written while out of range
+		key, burst, rate = "note ", 100, 20
+	}
+	if !s.limit.allow(key+clientIP(r), burst, rate) {
+		w.Header().Set("Retry-After", "30")
+		apiError(w, r, 429, "too many posts, try again shortly")
+		return
+	}
 	text := func(v any) string {
 		if f, ok := v.(float64); ok {
 			return strconv.FormatFloat(f, 'f', -1, 64)
 		}
 		t, _ := v.(string)
 		return t
+	}
+	if in.Brought {
+		p, err := s.takeNote(carry.Note{Ref: in.Ref, Kind: in.Kind, Title: in.Title, Body: in.Body, Author: in.Author, Category: in.Category, Parent: in.Parent, Lat: text(in.Lat), Lon: text(in.Lon), Days: text(in.Days), Written: in.Written, Proof: in.Proof}, in.Images, s.actor(r, ""))
+		if err != nil {
+			apiError(w, r, 400, err.Error())
+			return
+		}
+		reply(w, r, 201, p)
+		return
+	}
+	if in.Ref != "" {
+		it, there, err := s.knownNote(in.Ref, in.Title, in.Body)
+		if err != nil && !errors.Is(err, errOther) {
+			apiError(w, r, 400, err.Error())
+			return
+		}
+		if there { // the answer got lost, or someone else brought it
+			if it.IsEdit() {
+				it, _ = s.db.Raw(it.Replaces)
+			}
+			out := s.present(it).api()
+			out["known"], out["differs"], out["owned"] = true, err != nil, in.Proof != "" && s.acc.Owner(rootOf(it.Record)).Code == in.Proof
+			reply(w, r, 200, out)
+			return
+		}
 	}
 	var days int64
 	if in.Kind == store.Place {
@@ -458,7 +492,7 @@ func (s *Server) apiCreate(w http.ResponseWriter, r *http.Request) {
 	if in.Kind == collectionKind {
 		in.Kind, in.Category = store.Page, collectionKind
 	}
-	rec, code, err := s.contributeAs(store.Record{Closed: in.Adding == "helpers", Kind: in.Kind, Title: in.Title, Body: in.Body, Author: in.Author, Category: in.Category, Parent: in.Parent, Replaces: in.Replaces, Images: in.Images, Geo: point(text(in.Lat), text(in.Lon)), Expires: days}, s.actor(r, in.Code))
+	rec, code, err := s.contributeAs(store.Record{ID: carry.NoteID(in.Ref), Written: written(in.Written), Closed: in.Adding == "helpers", Kind: in.Kind, Title: in.Title, Body: in.Body, Author: in.Author, Category: in.Category, Parent: in.Parent, Replaces: in.Replaces, Images: in.Images, Geo: point(text(in.Lat), text(in.Lon)), Expires: days}, s.actor(r, in.Code))
 	if err != nil {
 		apiError(w, r, 400, err.Error())
 		return
@@ -468,7 +502,9 @@ func (s *Server) apiCreate(w http.ResponseWriter, r *http.Request) {
 	}
 	it, _ := s.db.Get(rec.ID)
 	out := s.present(it).api()
-	if code != "" {
+	if s.owned(rec.ID, code, in.Proof) {
+		out["owned"] = true // the device has the code
+	} else if code != "" {
 		out["code"] = code // needed to change it later, and given only once
 	}
 	reply(w, r, 201, out)

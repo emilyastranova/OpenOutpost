@@ -56,6 +56,22 @@ Files and sound work together. Recent news from a parcel that you [loaded into t
 | --- | --- |
 | Bulletins, posts and replies of the last 14 days, up to about a page long | Everything, with pictures, pages and files |
 
+Things that people wrote out of range go by sound too, if they have no pictures. See [Without going to an outpost](CARRYING.md#without-going-to-an-outpost).
+
+## One way
+
+Sound can also go one way only, for any number of listeners. Nobody answers, so everything is played over and over. Those who missed a part get it the next time round, and it does not matter when they begin to listen.
+
+**To listen,** open **By sound**, choose **Only listen** and press **Start listening**. The page says what has come, and whether something has only come in part.
+
+**To send, choose one:**
+
+- **From an outpost.** Under Operator, **Links**, open the settings of the sound link and set **What it does** to **Only sends, over and over**, or every 10 minutes or every hour. It repeats bulletins and the newest posts and replies, up to 60.
+- **From a phone.** Choose **Only play** on the same page. It plays what you carry for as long as the page is open. This also brings news from one runner's phone to another's.
+- **From a loudspeaker.** Choose **Only play**, then **Save as a sound file**. Play the file on repeat with anything that plays sound, such as an old phone. It is a WAV file of about 6 MB a minute. Do not turn it into an MP3 with a low quality, which removes parts of the signal.
+
+A phone plays the most important news first, for up to 10 minutes. For a noisy place or a longer way, choose **Careful** in the settings. It takes a little more than twice as long. An outpost with an ordinary sound link also takes in what a phone or a recording near it plays.
+
 ## Is it safe?
 
 Every item keeps the signature of the outpost that wrote it, so a runner cannot change it. An outpost only takes in news that comes from, or was passed on by, an outpost its operator trusts. Runners need no account. They get what anyone can read on the site. Anyone in earshot can record it.

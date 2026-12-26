@@ -20,6 +20,27 @@ The **Carry updates** page lists the ways to carry news. A file works at every o
 
 A phone keeps the app of each outpost apart, so the app of the next outpost cannot see what you loaded into this one. Hand over a file there, or use the app of your own outpost to send recent news by sound.
 
+### Without going to an outpost
+
+**Write out of range.** Posts, replies, pages, collections and places can all be written in the app when no outpost is near. They are kept on the device, open like other pages, and are sent the next time the app is open in range. What you are still typing is kept too, if you close the page. **Waiting to be sent**, on the Offline page, lists everything, so you can read it, change it, delete it or keep it as a draft.
+
+**One person goes for everyone.** Each member of a family writes on their own phone and presses **Make a file** under **Waiting to be sent**. They send the file to the one who is going, with AirDrop, LocalSend, Quick Share, Bluetooth or a USB stick. That person loads the files under **Load a parcel into the app**. When their app is next in range, it sends everything, under the names of those who wrote it. Without the app, they can hand the files over at any outpost under **Carry updates**.
+
+**From runner to runner.** **Make a parcel file**, under **Read what you carry**, packs all the news on the phone, and what waits to be sent if you like. The other runner loads it, and both carry it from then on. Recent news can also go [by sound](SOUND.md#one-way), from one phone to the other.
+
+**A wiki that never sees an outpost.** Start a collection in the app, add pages to it, and press **Give only this**. Others load the file, read it like any collection, add pages of their own and pass it on in the same way. If it ever reaches an outpost, it appears in the library there.
+
+Good to know:
+
+- It does no harm if several people bring the same thing, or bring it to several outposts. It has one ID everywhere, so it appears once.
+- Only the writer's device can change something that waits. If you change it after giving away a copy, the copy that arrives first counts.
+- Someone else brought it, so an outpost cannot know who wrote it. It is posted as a guest's, with the name that was given. If that name belongs to a member, it says “name not checked”.
+- The writer's phone has the code for changing it later, and shows it once the post has arrived. That is also the case if the news of it comes home in a parcel. Those who carry it do not see the code.
+- Anyone who has the file can read it. Write nothing in it that should not be public.
+- An outpost that only takes posts from members takes these from a member who brings them.
+- Changes to something that is at an outpost already, and answers to events, are sent only by the device they were made on.
+- Collections started out of range are open for everyone to add to, if someone else brings them.
+
 You cannot spoil a parcel. If a single letter in it changes, the outpost refuses it and says so. It is safe to deliver the same parcel twice, to deliver parcels out of order, and to have several runners on the same route.
 
 A parcel is not secret. Anyone who finds it can read it, though everything in it was already public at the outpost it came from.
@@ -93,7 +114,7 @@ Keep a backup of `data/identity.json`. It is the outpost's signing key. If you l
 
 ## File format
 
-A parcel is an uncompressed tar file ending in `.parcel`. The first entry is `manifest.json`, and the other entries follow in the order it lists them.
+A parcel is an uncompressed tar file ending in `.parcel`. Android only lets browsers share kinds of files that it knows, so the app may call it `.parcel.txt`, with the same contents. The first entry is `manifest.json`, and the other entries follow in the order it lists them.
 
 ### Signatures
 
@@ -121,7 +142,7 @@ A parcel that a runner made in the app has an empty `key` and `sig` in its manif
 | `got` | How far the packing outpost has received from each other key. This works as a receipt. |
 | `have` | Checksums of library files it already has |
 | `count` | The number of contributions |
-| `files` | Each with `path`, `kind` (`items`, `picture`, `face`, `library` or `program`), `size`, `sha256`, and for library files and programs a `proof` signed by the outpost that first added it |
+| `files` | Each with `path`, `kind` (`items`, `picture`, `face`, `library` or `program`, and from runners also `notes` or `note-picture`), `size`, `sha256`, and for library files and programs a `proof` signed by the outpost that first added it |
 
 ### Contributions
 
@@ -135,3 +156,16 @@ A parcel that a runner made in the app has an empty `key` and `sig` in its manif
 `picture` is the first 40 hexadecimal digits of the SHA-256 of a JPEG, which is in the parcel as `faces/PICTURE.jpg`.
 
 `stamp` rises with every change to the same thing. The highest wins, and only the key that wrote something can change it.
+
+### Notes
+
+What people wrote out of range is in `notes.jsonl`, one JSON object per line, in parcels made by a runner. Nothing in it is signed, and older versions of OpenOutpost ignore it.
+
+| Field | Meaning |
+| --- | --- |
+| `ref` | 32 random hexadecimal digits. The ID it gets at every outpost is the first 20 hexadecimal digits of the SHA-256 of `openoutpost note v1`, a line break and `ref`. |
+| `kind` | `post`, `reply`, `page`, `collection` or `place` |
+| `title`, `body`, `author`, `category`, `parent`, `lat`, `lon`, `days` | As in the [API](API.md), all as text. `parent` is an ID, which may be that of another note. |
+| `written`, `changed` | Times in seconds. A copy with a later `changed` replaces another on the way. |
+| `proof` | The SHA-256 of `thing ID`, a zero byte and the writer's code, so that the code works later |
+| `pictures` | Each with `file`, such as `notes/ID.jpg` in the parcel, and `caption` |

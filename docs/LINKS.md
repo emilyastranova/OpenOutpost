@@ -44,6 +44,10 @@ Nothing has to be sorted by hand. The next parcel holds everything, and what alr
 
 The Links page shows who is in reach, who does not answer, and what is waiting for whom. An outpost that does not answer is called less and less often. That changes as soon as it is heard again. After a long silence it can take an hour or two on a bad link.
 
+### Only sending
+
+**What it does** in the settings of a link lets it only send: over and over, every 10 minutes or every hour. It then repeats bulletins and recent posts and replies for anyone who listens, and expects no answer. Use it for a [loudspeaker](SOUND.md#one-way), or for a radio channel on which others may not send. Outposts that listen need the same shared words, and have to trust the one that sends.
+
 ### Testing a link
 
 A test sends ten messages, short and long, and every outpost that hears one sends it back. No news goes over the link meanwhile. The page shows for each outpost how much arrived, how long it took, and about how long a post would take.
@@ -151,7 +155,7 @@ Every message starts with its type, one byte, and the sender's short name, 4 byt
 | 1, offer | How many outposts are asked, their short names, and up to 8 IDs of 6 bytes |
 | 2, answer | The short name of the outpost that made the offer. Then for each ID: the ID and one byte. 255 means nothing is missing. Otherwise it is the length of a bitmap that follows, with a bit for each piece that arrived, lowest first. IDs that did not fit are left out, and offered again. |
 | 3, piece | An ID, the number of the piece from 0, how many there are, and the bytes. All pieces but the last are as long as the carrier allows. |
-| 4, hello | One byte: 1 to ask others for theirs, plus 2 if it is from the device of a runner. Then the outpost's key, 32 bytes, and its name. Repeated about once an hour for ever, for those who come into reach later. Runners send any 32 bytes instead of a key, and no name. |
+| 4, hello | One byte: 1 to ask others for theirs, plus 2 if it is from the device of a runner, plus 4 if the sender does not listen. Then the outpost's key, 32 bytes, and its name. Repeated about once an hour for ever, for those who come into reach later. Runners send any 32 bytes instead of a key, and no name. |
 | 5, test | A random name for the test, 4 bytes, the number of the message, and 1 if it is a long one. The rest is filled up at random. |
 | 6, test answer | The short name of the outpost that tests, the same 6 bytes, and how many messages of this test have arrived. Filled up to the length of the message it answers. |
 
@@ -160,6 +164,10 @@ An ID is the start of the SHA-256 of the item's type, its outpost's key, the ID 
 One outpost makes an offer. Those asked answer in turn, in the order of the list, and say what they lack. Others may answer after them. Every piece that someone lacks follows once, and then the offer is made again, until nobody lacks anything. Everyone who hears an answer learns what that outpost has.
 
 When a runner hands something over, the pieces start with the key of the outpost it was collected from, 32 bytes. Its contents are as described below, as if that outpost had sent it.
+
+A runner can also bring a [note](CARRYING.md#notes) that has no pictures. It is a byte with the value 2, and then the JSON of the note, compressed with raw DEFLATE without a dictionary. Its ID is the start of the SHA-256 of `note`, its `ref` and its `changed`, with line breaks between them.
+
+An end that only sends repeats a hello before every eighth message, and every piece of everything it has. Nobody answers it.
 
 ### Over MeshCore
 

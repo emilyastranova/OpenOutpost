@@ -19,13 +19,15 @@
   function gather() {
     return Promise.all([Carry.things(), Carry.cargo()]).then(function (x) {
       names = x[0].names; things = x[0].list;
-      $("[data-carry-count]").textContent = "You carry " + many(x[0].count, "thing", "things") + ". " + (x[1].length ? (x[1].length === x[0].count ? "All" : x[1].length) + " can also go by sound or another link." : "None of it can go by sound or another link, because that is only for short news from the last two weeks.");
-      $("[data-carry-have]").hidden = $("[data-carry-pass]").hidden = !x[0].count;
+      var waits = x[0].notes.filter(Carry.shareable).length, total = x[0].count + waits;
+      $("[data-carry-count]").textContent = "You carry " + many(x[0].count, "thing", "things") + " from outposts" + (waits ? ", and " + many(waits, "thing that is", "things that are") + " waiting to be sent" : "") + ". " + (x[1].length ? (x[1].length === total ? "All" : x[1].length) + " can also go by sound or another link." : "None of it can go by sound or another link, because that is only for short news from the last two weeks.");
+      $("[data-carry-have]").hidden = $("[data-carry-pass]").hidden = !total && !x[0].notes.length;
+      $("[data-carry-waits]").hidden = !waits;
       var from = $("[data-carry-from]"), keys = {}; from.textContent = "";
-      things.forEach(function (t) { [t].concat(t.replies).forEach(function (y) { keys[y.from.key] = (keys[y.from.key] || 0) + 1; }); });
+      things.forEach(function (t) { [t].concat(t.replies).forEach(function (y) { if (!y.note) keys[y.from.key] = (keys[y.from.key] || 0) + 1; }); });
       var u = el("ul", "", "list");
       Object.keys(keys).forEach(function (k) { var li = el("li", "", "item"); li.appendChild(el("strong", names[k])); li.appendChild(doc.createTextNode(" " + many(keys[k], "thing", "things"))); li.appendChild(el("p", Carry.code(k), "fp")); u.appendChild(li); });
-      var de = el("details"); de.appendChild(el("summary", "From " + many(Object.keys(keys).length, "outpost", "outposts") + ", and their codes")); de.appendChild(el("p", "Compare a code with the one that the operator gave you, or that you find under Carry updates at that outpost.", "hint")); de.appendChild(u); from.appendChild(de);
+      var de = el("details"); de.appendChild(el("summary", "From " + many(Object.keys(keys).length, "outpost", "outposts") + ", and their codes")); de.hidden = !Object.keys(keys).length; de.appendChild(el("p", "Compare a code with the one that the operator gave you, or that you find under Carry updates at that outpost.", "hint")); de.appendChild(u); from.appendChild(de);
       draw(true);
     });
   }
@@ -38,7 +40,7 @@
       }).catch(function () {});
     });
   }
-  function meta(t) { return (t.who && t.who !== names[t.from.key] ? t.who + ", " : "") + (names[t.from.key] || "") + ", " + day(t.first || t.time) + (t.first && t.first < t.time ? ", changed " + day(t.time) : ""); }
+  function meta(t) { if (t.note) return (t.who ? t.who + ", " : "") + "not posted yet, " + day(t.first); return (t.who && t.who !== names[t.from.key] ? t.who + ", " : "") + (names[t.from.key] || "") + ", " + day(t.first || t.time) + (t.first && t.first < t.time ? ", changed " + day(t.time) : ""); }
   function fill(t, to) {
     to.appendChild(prose(t.body)); pictures(t, to);
     if (t.geo) to.appendChild(el("p", "At " + t.geo.lat.toFixed(5) + ", " + t.geo.lon.toFixed(5), "meta"));
@@ -57,7 +59,7 @@
       var tag = KIND[t.kind] || t.tag && t.tag.charAt(0).toUpperCase() + t.tag.slice(1);
       if (tag) li.insertBefore(el("span", tag, "tag"), d);
       li.appendChild(el("p", meta(t) + (t.replies.length ? ", " + many(t.replies.length, "reply", "replies") : ""), "meta"));
-      if (t.from.ok === null) li.appendChild(el("p", "This browser cannot check the signature.", "hint"));
+      if (t.from.ok === null && !t.note) li.appendChild(el("p", "This browser cannot check the signature.", "hint"));
       d.addEventListener("toggle", function () { if (d.open && !d.full) { d.full = true; fill(t, d); } });
       list.appendChild(li);
     });
@@ -79,11 +81,9 @@
   var pack = $("[data-carry-make]"), told = $("[data-carry-made]");
   pack.onclick = function () {
     pack.disabled = true; told.textContent = "Packing.";
-    Carry.makeParcel().then(function (p) {
-      var a = el("a"), u = URL.createObjectURL(p.blob), d = new Date();
-      a.href = u; a.download = "carried-" + d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2) + ".parcel";
-      doc.body.appendChild(a); a.click(); doc.body.removeChild(a); setTimeout(function () { URL.revokeObjectURL(u); }, 60000);
-      told.textContent = "Packed " + many(p.count, "thing", "things") + (p.pictures ? " and " + many(p.pictures, "picture", "pictures") : "") + ", " + amount(p.blob.size) + ". The file is in your downloads.";
+    Carry.makeParcel({ notes: $("[data-carry-with]").checked ? null : false }).then(function (p) {
+      var saved = Carry.offer(p, "carried", $("[data-carry-out]"));
+      told.textContent = "Packed " + many(p.count + p.notes, "thing", "things") + (p.pictures ? " and " + many(p.pictures, "picture", "pictures") : "") + ", " + amount(p.blob.size) + "." + (saved ? " The file is in your downloads." : "");
     }).catch(function (e) { told.textContent = "The parcel could not be made: " + (e && e.message || "unknown problem") + "."; }).then(function () { pack.disabled = false; });
   };
 
@@ -93,8 +93,9 @@
     return Carry.openParcel(file).then(function (p) {
       return Carry.keepParcel(p).then(function (n) {
         if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
-        say((n ? many(n, "new thing", "new things") : "Nothing new") + " from the parcel of " + p.manifest.outpost + ", made " + day(p.manifest.made) + "." + (p.bad ? " " + many(p.bad, "thing was", "things were") + " changed on the way and left out." : "") + (!p.key ? " Someone's device put this parcel together." : "") + (p.checked === null || p.key === "" && p.lines.length && p.lines[0].ok === null ? " This browser cannot check signatures, so an outpost has to do that." : ""));
-        shelve();
+        say((n ? many(n, "new thing", "new things") : p.fresh ? "" : "Nothing new") + (p.fresh ? (n ? " and " : "") + many(p.fresh, "thing", "things") + " that people wrote, to pass on to an outpost," : "") + " from " + (p.key ? "the parcel of " + p.manifest.outpost : "a parcel") + ", made " + day(p.manifest.made) + "." + (p.bad ? " " + many(p.bad, "thing was", "things were") + " changed on the way and left out." : "") + (!p.key ? " Someone's device put this parcel together." : "") + (p.checked === null || p.key === "" && p.lines.length && p.lines[0].ok === null ? " This browser cannot check signatures, so an outpost has to do that." : ""));
+        shelve(); if (window.outpost.arrived) window.outpost.arrived();
+        if (p.fresh && window.outpost.flush && doc.documentElement.getAttribute("data-range") === "in") window.outpost.flush().catch(function () {});
         var out = $("[data-carry-files]"), l = p.left;
         out.textContent = "";
         if (l.length) {

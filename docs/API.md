@@ -94,6 +94,8 @@ curl http://OUTPOST:8080/api/v1/posts -H 'Content-Type: application/json' \
 | `replaces` | The ID of the one being changed. Send everything it should have, not only what is new. Only the author can change a post or reply, and the answer is the same post with its new text. `edited` says when it last changed, and `history_url` is a page with every version. |
 | `code` | The code for changing it, with `replaces` |
 | `images` | Up to 6 pictures, as `[{"id": "...", "caption": "..."}]` |
+| `ref`, `proof`, `written` | For apps that may send the same thing twice, such as after a lost answer. `ref` is 32 random hexadecimal digits and decides the ID, `proof` stands for a code that the app chose itself, and `written` says when it was written, in seconds. See [Notes](CARRYING.md#notes). If it is there already, the answer has status 200 and `known`, and `differs` if its text is not the same. With `owned`, the code of the app works. |
+| `brought` | `true` if someone else wrote it. It is then posted as a guest's, and the answer only has `ref`, `title`, `url` and `known`. |
 
 The answer is the new item, with status 201. If it has a `code`, show it to the person and ask them to write it down. It is the only way for a guest to change the item later, and it is not given again. If the status is 429, wait and try again.
 
@@ -120,4 +122,4 @@ Maps are `.pmtiles` files in the library, and can be fetched whole from `/files/
 An app can carry news between outposts. [CARRYING.md](CARRYING.md) describes the format.
 
 - `GET parcel` packs one. Add `for=KEY` for an outpost listed in `outposts`, to leave out what it already has, and `pictures=1` for pictures.
-- `POST parcels?runner=NAME` delivers one, with the file as the body. The answer counts what was `added`, `updated`, `withdrawn`, `known`, `refused` and `waiting`. `trust` says whether the operator trusts the sender, and `held` is true if the parcel waits for the operator.
+- `POST parcels?runner=NAME` delivers one, with the file as the body. The answer counts what was `added`, `updated`, `withdrawn`, `known`, `refused` and `waiting`. `trust` says whether the operator trusts the sender, and `held` is true if the parcel waits for the operator. `posted` lists what people wrote out of range: each with `ref`, `title`, and `url`, `known` or `error`.

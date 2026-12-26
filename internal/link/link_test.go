@@ -393,3 +393,43 @@ func TestLinkAlone(t *testing.T) {
 		}
 	}
 }
+
+// An end that only sends reaches someone who began late and misses a lot, and
+// who never says a word.
+func TestRepeat(t *testing.T) {
+	var items []Item
+	for i := range 6 {
+		items = append(items, Item{ID: ID{9, byte(i)}, Data: bytes.Repeat([]byte{byte(i)}, 100+90*i)})
+	}
+	tr := Traits{Size: 120, Time: func(n int) time.Duration { return time.Duration(n) * 10 * time.Millisecond }, Answer: time.Second, Pause: time.Minute, Most: 2000, Quiet: true}
+	from, to := newNode(1, items), newNode(2, nil)
+	a, b := NewLink(from, [32]byte{}, tr), NewLink(to, [32]byte{}, tr)
+	a.Repeat(func() []Item { return items }, 0)
+	now, heard := time.Unix(1e9, 0), 0
+	for range 4000 {
+		m, wait := a.Step(now)
+		if m == nil {
+			now = now.Add(max(wait, time.Millisecond))
+			continue
+		}
+		if heard++; heard > 7 && rand.IntN(3) > 0 {
+			b.Hear(slices.Clone(m), now)
+		}
+		if len(to.items) == len(items) {
+			break
+		}
+	}
+	if len(to.items) != len(items) {
+		t.Fatalf("got %d of %d", len(to.items), len(items))
+	}
+	if a.Passes() < 1 {
+		t.Error("it never came round")
+	}
+	for range 50 { // the listener does not ask someone who cannot hear it
+		if m, wait := b.Step(now); m != nil && m[0] != hello {
+			t.Fatalf("asked with %d", m[0])
+		} else {
+			now = now.Add(max(wait, time.Millisecond))
+		}
+	}
+}

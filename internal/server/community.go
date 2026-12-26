@@ -222,7 +222,7 @@ func (s *Server) contribute(r store.Record) (store.Record, error) {
 // changing what they added.
 func (s *Server) contributeAs(r store.Record, by actor) (store.Record, string, error) {
 	if !by.system {
-		if s.config().AccountsOnly && by.user == nil && !by.operator {
+		if s.config().AccountsOnly && by.user == nil && !by.operator && !by.brought {
 			return r, "", errSignIn
 		}
 		r.Member = by.user != nil || by.operator
@@ -258,7 +258,7 @@ func (s *Server) contributeAs(r store.Record, by actor) (store.Record, string, e
 }
 
 func (s *Server) check(r store.Record, by actor) (store.Record, error) {
-	in := store.Record{Member: r.Member, User: r.User,
+	in := store.Record{Member: r.Member, User: r.User, ID: r.ID, Written: r.Written,
 		Kind: r.Kind, Title: strings.Join(strings.Fields(r.Title), " "), Category: r.Category,
 		Body: strings.TrimSpace(strings.ReplaceAll(r.Body, "\r\n", "\n")), Parent: r.Parent, Replaces: r.Replaces,
 		Author: strings.Join(strings.Fields(r.Author), " "), Expires: r.Expires,
@@ -354,7 +354,7 @@ func (s *Server) check(r store.Record, by actor) (store.Record, error) {
 				return in, errors.New("that name belongs to a verified key. Sign the message, or use a different name")
 			}
 		}
-		if err := s.nameFree(in.Author, by); err != nil && !in.IsEdit() {
+		if err := s.nameFree(in.Author, by); err != nil && !in.IsEdit() && !by.brought {
 			return in, err
 		}
 	}

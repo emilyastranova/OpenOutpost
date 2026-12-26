@@ -272,6 +272,8 @@ type receipt struct {
 	Skipped   []string `json:"skipped"` // files that were not taken, and why
 	Program   string   `json:"program,omitempty"`
 	Held      bool     `json:"held"`
+	Posted    []posted `json:"posted,omitempty"` // written away from an outpost, and brought along
+	notes     notes
 }
 
 // Summary puts a receipt into words for the log.
@@ -280,7 +282,7 @@ func (r receipt) Summary() string {
 	for _, x := range []struct {
 		n    int
 		word string
-	}{{r.Added, "new"}, {r.Updated, "updated"}, {r.Withdrawn, "taken back"}, {r.Waiting, "waiting for the operator"}, {len(r.Files), "files"}} {
+	}{{r.Added, "new"}, {r.Updated, "updated"}, {r.Withdrawn, "taken back"}, {r.Waiting, "waiting for the operator"}, {len(r.Files), "files"}, {r.New(), "posted for others"}} {
 		if x.n > 0 {
 			l = append(l, fmt.Sprintf("%d %s", x.n, x.word))
 		}
@@ -299,7 +301,7 @@ var parcelID = regexp.MustCompile(`^[0-9a-f]{20}$`)
 // receive unpacks a parcel as it arrives. Everything in it is checked against
 // signatures, so it does not matter who carried it. With approved set, the
 // operator has looked at the parcel and agreed to take it in.
-func (s *Server) receive(in io.Reader, runner string, approved bool) (rc receipt, err error) {
+func (s *Server) receive(in io.Reader, runner string, approved bool, then ...func(*receipt)) (rc receipt, err error) {
 	var hold *os.File
 	head := &bytes.Buffer{}
 	tee := &switchWriter{w: head}
@@ -385,6 +387,21 @@ func (s *Server) receive(in io.Reader, runner string, approved bool) (rc receipt
 				rc.Skipped, err = append(rc.Skipped, path.Base(f.Path)+": no room for more pictures"), nil
 			}
 			pictures++
+		case carry.Notes:
+			if !rc.Runner || f.Size > carry.MaxItems {
+				break // outposts have none of these
+			}
+			b, err := io.ReadAll(r)
+			if err != nil {
+				return rc, err
+			}
+			if rc.notes.list, err = carry.DecodeNotes(b); err != nil {
+				return rc, err
+			}
+		case carry.NotePicture:
+			if rc.Runner {
+				err = rc.notes.picture(f, r)
+			}
 		case carry.Face:
 			err = s.takeFace(f, r)
 		case carry.Library:
@@ -431,6 +448,9 @@ func (s *Server) receive(in io.Reader, runner string, approved bool) (rc receipt
 			return rc, err
 		}
 		rc.Held = true
+	}
+	for _, f := range then {
+		f(&rc)
 	}
 	s.net.change(func() {
 		s.net.Log = append(s.net.Log, delivery{Time: time.Now().Unix(), Outpost: rc.Outpost, Code: rc.Code, Runner: clip(runner, 60), Size: p.Size(), Note: rc.Summary()})

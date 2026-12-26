@@ -75,9 +75,12 @@ type Record struct {
 	Expires     int64    `json:"expires,omitempty"` // when it stops being shown, or 0
 	Closed      bool     `json:"closed,omitempty"`  // collections: only the owner and helpers add pages
 	Without     []string `json:"without,omitempty"` // collections: pages taken out of it
-	Target      string   `json:"target,omitempty"`
-	Action      string   `json:"action,omitempty"`
-	From        *From    `json:"from,omitempty"` // set if another outpost sent it
+	// Written is set if it was written away from the outpost, some time before
+	// it was posted.
+	Written int64  `json:"written,omitempty"`
+	Target  string `json:"target,omitempty"`
+	Action  string `json:"action,omitempty"`
+	From    *From  `json:"from,omitempty"` // set if another outpost sent it
 }
 
 type Geo struct {
@@ -346,7 +349,15 @@ func (s *Store) apply(r Record) {
 	}
 }
 
+// ErrExists means that there is something with the chosen ID already.
+var ErrExists = errors.New("this is here already")
+
 func (s *Store) write(r Record) (Record, error) {
+	if r.ID != "" {
+		if _, gone := s.gone[r.ID]; gone || s.items[r.ID] != nil {
+			return r, ErrExists
+		}
+	}
 	r.Seq = s.seq + 1
 	r.Time = s.Now().Unix()
 	if r.IsEdit() { // the newest version wins, even if the clock was set back
@@ -361,7 +372,9 @@ func (s *Store) write(r Record) (Record, error) {
 	rand.Read(salt)
 	b, _ := json.Marshal(r)
 	sum := sha256.Sum256(append(b, salt...))
-	r.ID = hex.EncodeToString(sum[:10])
+	if r.ID == "" {
+		r.ID = hex.EncodeToString(sum[:10])
+	}
 	return r, s.append(r)
 }
 

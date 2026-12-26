@@ -19,8 +19,8 @@
       else if (m[2]) inline(p.appendChild(el("em")), m[2]);
       else if (m[3]) p.appendChild(el("code", m[3]));
       else {
-        var to = m[5] || m[6], a = /^https?:\/\//.test(to) ? el("a", m[4] || to) : el("span", m[4] || to);
-        if (a.href !== undefined) { a.href = to; a.rel = "noopener nofollow"; }
+        var to = m[5] || m[6], near = /^\/(community|board|maps\/place)\/[0-9a-f]{20}$/.test(to), a = near ? link(m[4] || to, to) : /^https?:\/\//.test(to) ? el("a", m[4] || to) : el("span", m[4] || to);
+        if (!near && a.href !== undefined) { a.href = to; a.rel = "noopener nofollow"; }
         p.appendChild(a);
       }
       s = s.slice(m.index + m[0].length);
@@ -58,15 +58,15 @@
     var known = {};
     o.trusted.forEach(function (k) { known[k] = 1; });
     return Promise.all([Carry.things(), Carry.all("files"), Carry.pictureNames(), o.cache.match("/offline").then(function (r) { return r ? Promise.all([r.text(), r]) : null; })]).then(function (x) {
-      var list = x[0].list, names = x[0].names, files = x[1], pics = {}, base = x[3], idx = o.load("saved", {}), want = {}, version = 1;
+      var list = x[0].list, names = x[0].names, files = x[1], pics = {}, base = x[3], idx = o.load("saved", {}), want = {}, version = 2;
       if (!base) return 0;
       x[2].forEach(function (n) { pics[n] = 1; });
       // Outposts that this person does not want to see stay out.
       var hide = "." + (doc.body.getAttribute("data-hide") || "") + ".", codes = {};
-      function shown(t) { var k = t.from.key; codes[k] = codes[k] || Carry.code(k); return hide.indexOf("." + codes[k] + ".") < 0; }
+      function shown(t) { if (t.note) return true; var k = t.from.key; codes[k] = codes[k] || Carry.code(k); return hide.indexOf("." + codes[k] + ".") < 0; }
       list = list.filter(shown); list.forEach(function (t) { t.replies = t.replies.filter(shown); });
-      function sure(t) { return t.from.ok === true && known[Carry.code(t.from.key)]; }
-      function from(t) { return sure(t) ? "from " + names[t.from.key] : "says it is from " + names[t.from.key]; }
+      function sure(t) { return !t.note && t.from.ok === true && known[Carry.code(t.from.key)]; }
+      function from(t) { return t.note ? "not posted yet" : sure(t) ? "from " + names[t.from.key] : "says it is from " + names[t.from.key]; }
       function headers(r) {
         var h = { "Content-Type": "text/html; charset=utf-8" };
         ["Content-Security-Policy", "X-Outpost", "X-Content-Type-Options", "Referrer-Policy"].forEach(function (k) { if (r.headers.get(k)) h[k] = r.headers.get(k); });
@@ -83,12 +83,17 @@
       function whole(t) { var p = prose(t.body); gallery(t, p); return p; }
       function byline(t) {
         var b = el("div", "", "byline"), d = b.appendChild(el("div")), p = d.appendChild(el("p", "", "by")), m = d.appendChild(el("p", "", "meta")), s = m.appendChild(el("span", "", "when"));
-        p.appendChild(el("strong", t.who || names[t.from.key]));
+        p.appendChild(el("strong", t.who || (t.note ? "Someone" : names[t.from.key])));
         s.textContent = (t.kind === "reply" ? "" : big(t.category || t.tag || t.kind) + ", ") + day(t.first || t.time) + (t.first && t.first < t.time ? ", changed " + day(t.time) : "");
         m.appendChild(doc.createTextNode(" ")); m.appendChild(el("span", from(t), "from"));
         return b;
       }
       function origin(t) {
+        if (t.note) {
+          var q = el("aside", "", "prov community"), w = el("p");
+          q.appendChild(el("p", t.note.mine ? "You wrote this on this device. No outpost has it yet." : (t.who || "Someone") + " wrote this away from an outpost, and you carry it. Nobody has checked it."));
+          w.appendChild(link("See what waits to be sent", "/write")); q.appendChild(w); return q;
+        }
         var a = el("aside", "", "prov community"), way = t.from.how === "parcel" ? "in a parcel" : "over a link";
         a.appendChild(el("p", "You carry this. It is from " + names[t.from.key] + ", and came to this device " + way + " on " + day(t.from.got / 1000) + "."));
         if (t.from.ok === null) a.appendChild(el("p", "This browser cannot check its signature. An outpost does when you hand it over."));
@@ -100,6 +105,7 @@
         var q = el("div", "", "sheet reply"); q.id = t.id; q.setAttribute("data-carried", "");
         q.appendChild(byline(t)); q.appendChild(whole(t)); return q;
       }
+      function pagesOf(t) { return list.filter(function (y) { return y.kind === "page" && y.parent === t.root && y.category !== "collection"; }).sort(function (a, b) { return titleOf(a).localeCompare(titleOf(b)); }); }
       // sheet makes a whole page in the look of this outpost.
       function sheet(title, back, name, fill) {
         var d = new DOMParser().parseFromString(base[0], "text/html"), m = d.querySelector("main"), a = el("article", "", "wrap read"), s = el("div", "", "sheet"), on = d.querySelectorAll("nav a.on");
@@ -121,11 +127,23 @@
             p.textContent = at.replace(",", ", "); s.appendChild(p);
             p = el("p"); p.appendChild(link("Show on the map", "/maps#at=" + at, "button")); s.appendChild(p);
           }
+          if (t.category === "collection") {
+            var c = el("section"), u = el("ul", "", "list"), l = pagesOf(t); c.id = "pages";
+            c.appendChild(el("h2", l.length + (l.length === 1 ? " page" : " pages"))); l.forEach(function (y) { u.appendChild(row(y)); });
+            if (l.length) c.appendChild(u); else c.appendChild(el("p", "Nothing in it yet."));
+            var add = el("p"); add.appendChild(link("Add a page", "/community/new#in=" + t.root, "button")); s.insertBefore(add, s.querySelector(".prose").nextSibling); a.appendChild(c);
+          } else if (t.kind === "page" && t.parent) list.forEach(function (y) { if (y.root === t.parent) { var up = a.querySelector(".crumb"); up.appendChild(doc.createTextNode(", ")); up.appendChild(link(titleOf(y), urlOf(y))); } });
           s.appendChild(origin(t));
           if (t.kind === "post") {
             var r = el("section"); r.id = "replies"; r.appendChild(el("h2", "Replies")); a.appendChild(r);
             t.replies.forEach(function (y) { r.appendChild(reply(y)); });
             if (!t.replies.length) r.appendChild(el("p", "You carry no replies to it."));
+            var f = el("form", "", "form"), b = el("label", "Your reply"), x = el("textarea"), w2 = el("label", "Your name"), n = el("input"), say = el("span");
+            f.setAttribute("data-outbox", "reply"); f.setAttribute("data-parent", t.root); f.id = "reply"; f.setAttribute("method", "post"); f.setAttribute("action", "/board/" + t.root);
+            x.setAttribute("name", "body"); x.setAttribute("rows", "4"); x.setAttribute("data-md", ""); b.appendChild(x);
+            w2.appendChild(doc.createTextNode(" ")); w2.appendChild(el("span", "optional", "hint")); n.setAttribute("name", "author"); n.setAttribute("maxlength", "60"); n.setAttribute("data-remember", "author"); w2.appendChild(n);
+            say.setAttribute("data-outbox-status", ""); say.setAttribute("role", "status");
+            f.appendChild(b); f.appendChild(w2); f.appendChild(el("button", "Reply")); f.appendChild(doc.createTextNode(" ")); f.appendChild(say); r.appendChild(f);
           }
         });
       }
@@ -146,9 +164,14 @@
           var d = new DOMParser().parseFromString(h, "text/html"), old = d.querySelectorAll("[data-carried]"), did = old.length, at = Number(d.body.getAttribute("data-rendered")) || 0, box = d.getElementById("replies"), body = d.querySelector(".sheet .prose") || d.querySelector(".prose"), i;
           for (i = 0; i < old.length; i++) old[i].parentNode.removeChild(old[i]);
           if (box) t.replies.forEach(function (y) { if (!d.getElementById(y.id) && y.time > at) { box.appendChild(reply(y)); did++; } });
-          if (body && t.time > at) {
+          if (body && !t.note && t.time > at) {
             var n = el("section"); n.setAttribute("data-carried", ""); n.appendChild(el("h2", "Changed since")); n.appendChild(byline(t)); n.appendChild(prose(t.body)); n.appendChild(origin(t));
             body.parentNode.insertBefore(n, body.nextSibling); did++;
+          }
+          var there = d.getElementById("pages");
+          if (there && t.category === "collection") {
+            var extra = pagesOf(t).filter(function (y) { return !d.querySelector('#pages a[href="' + urlOf(y) + '"]'); });
+            if (extra.length) { var x = section("Pages you carry", extra.map(function (y) { return row(y); })); there.appendChild(x); did++; }
           }
           if (did) return o.cache.put(urlOf(t), new Response(out(d), { headers: headers(r) }));
         });
@@ -158,7 +181,7 @@
       function row(t, to) {
         var li = el("li", "", "item"), a = link("", to || urlOf(t)), m = el("p", "", "meta");
         a.appendChild(el("strong", titleOf(t))); li.appendChild(a);
-        m.textContent = (t.who ? t.who + ", " : "") + day(t.first || t.time) + (t.replies.length ? ", " + t.replies.length + (t.replies.length === 1 ? " reply" : " replies") : "") + " "; m.appendChild(el("span", from(t), "from")); li.appendChild(m);
+        m.textContent = (t.who ? t.who + ", " : "") + day(t.first || t.time) + (t.category === "collection" ? ", " + pagesOf(t).length + (pagesOf(t).length === 1 ? " page" : " pages") : "") + (t.replies.length ? ", " + t.replies.length + (t.replies.length === 1 ? " reply" : " replies") : "") + " "; m.appendChild(el("span", from(t), "from")); li.appendChild(m);
         return li;
       }
       function section(title, nodes, cls) {
@@ -196,7 +219,7 @@
             var s = section("Posts you carry", l, "list cards"), f = d.querySelector("main .filter"); if (f) f.parentNode.insertBefore(s, f.nextSibling); else before(d, "main .downloads", s);
           },
           "/library": function (d) {
-            var l = of("page", d).map(function (t) { return row(t); }), w = d.querySelector("main .wrap");
+            var l = of("page", d).filter(function (t) { return !t.parent || !list.some(function (y) { return y.root === t.parent; }); }).map(function (t) { return row(t); }), w = d.querySelector("main .wrap");
             if (l.length) w.appendChild(section("Community pages you carry", l));
             if (files.length) w.appendChild(section("Files you carry", files.map(function (f) { var li = el("li", "", "item"), a = link("", "/carry/item/" + f.id); a.appendChild(el("strong", f.title)); li.appendChild(a); li.appendChild(el("p", "from " + f.from, "meta")); return li; })));
           },
@@ -236,8 +259,8 @@
 
       var plain = headers(base[1]); plain["X-Carried"] = "1";
       var jobs = list.map(function (t) {
-        return { url: urlOf(t), title: titleOf(t), group: GROUP[t.kind], time: t.time, ids: t.ids.concat.apply(t.ids, t.replies.map(function (r) { return r.ids; })), thing: t, more: [], extra: 0,
-          mark: [version, o.v, t.from.stamp, t.from.ok, !!known[Carry.code(t.from.key)], t.images.filter(function (i) { return pics["pictures/" + i.id + ".jpg"]; }).length].concat(t.replies.map(function (r) { return r.id + r.from.stamp; })).join() };
+        return { url: urlOf(t), title: titleOf(t), group: t.note ? "Not posted yet" : t.category === "collection" ? "Collections" : GROUP[t.kind], time: t.time, ids: t.ids.concat.apply(t.ids, t.replies.map(function (r) { return r.ids; })), thing: t, more: [], extra: 0,
+          mark: [version, o.v, t.from.stamp, t.from.ok, !t.note && !!known[Carry.code(t.from.key)], t.category === "collection" ? pagesOf(t).map(function (y) { return y.root + y.from.stamp; }).join() : t.parent && list.some(function (y) { return y.root === t.parent; }), t.images.filter(function (i) { return pics["pictures/" + i.id + ".jpg"]; }).length].concat(t.replies.map(function (r) { return r.id + r.from.stamp; })).join() };
       }).concat(files.map(function (f) { return { url: "/carry/item/" + f.id, title: f.title, group: "Files", time: f.got / 1000, ids: [f.id], file: f, more: [f.url], extra: f.size, mark: [version, o.v, f.got].join() }; }));
       jobs.forEach(function (j) { want[j.url] = j; });
       var gone = Object.keys(idx).filter(function (u) { return idx[u].parcel && !want[u]; });

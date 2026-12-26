@@ -17,10 +17,10 @@
 <label>Your name <span class="hint">optional, for the delivery log</span><input name="runner" maxlength="60" data-remember="author"></label>
 <button>Download the parcel</button></form>
 <p class="hint">On a phone it goes to your downloads. At the next outpost, join its Wi-Fi and open <strong>Carry updates</strong> there. You can also <a href="/carry/read">read what is in it</a> on the way.</p></section>
-<section id="drop"><h2>Drop off a file</h2><p>Did you bring a parcel from another outpost? Hand it over to {{.Site}} here.</p>
+<section id="drop"><h2>Drop off a file</h2><p>Did you bring a parcel from another outpost, or a file with what people wrote at home? Hand it over to {{.Site}} here.</p>
 <form method="post" action="/carry" enctype="multipart/form-data" class="form"><label>Your name <span class="hint">optional</span><input name="runner" maxlength="60" data-remember="author"></label>
-<label>Parcel <span class="hint">a file ending in .parcel, on a phone usually in your downloads</span><input type="file" name="parcel" required></label><button>Hand it over</button></form>
-<p class="hint">Anyone can do this. Everything inside is signed by the outpost it came from, so a parcel that was changed on the way is refused.</p></section>
+<label>Parcel <span class="hint">a file ending in .parcel or .parcel.txt, on a phone usually in your downloads</span><input type="file" name="parcel" required></label><button>Hand it over</button></form>
+<p class="hint">Anyone can do this. News from outposts is signed by them, so it is refused if someone changed it on the way. What people wrote at home is posted under the names they gave, as a guest would.</p></section>
 <section id="outposts"><h2>Is it genuine?</h2>
 <p>Every outpost has its own code. This one is:</p><p class="code">{{$d.Code}}</p>
 <p>Compare codes with the other operator in person, by radio or on paper. If they match, the parcel is from them.</p>

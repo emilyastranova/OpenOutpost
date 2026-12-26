@@ -1,0 +1,16 @@
+{{define "scripts"}}<script src="/static/carry.js?v={{.V}}" defer></script>
+<script src="/static/write.js?v={{.V}}" defer></script>{{end}}
+{{define "content"}}<div class="wrap read"><h1>Waiting to be sent</h1>
+<p>What you write out of range stays on this device. It is sent when you open the app near {{.Site}}. If someone else gets to an outpost first, they can take it along.</p>
+<p class="start"><a class="button" href="/board#write">Write a post</a> <a class="button" href="/community/new">Write a page</a> <a class="button" href="/community/new?collection=1">Start a collection</a></p>
+<div data-write hidden><p role="status" data-write-status></p>
+<section data-edit-box hidden><h2>Change it</h2><form class="form" data-write-edit><label data-edit-title>Title<input name="title" maxlength="140"></label><label>Text<textarea name="body" data-md rows="12"></textarea></label><label>Name <span class="hint">optional</span><input name="author" maxlength="60"></label>
+<p class="notice" data-edit-passed hidden></p><button>Save</button> <button type="button" class="quiet" data-edit-stop>Leave it as it was</button></form></section>
+<section><h2>Yours</h2><ul class="list" data-mine></ul></section>
+<section data-theirs-box hidden><h2>From others</h2><p>Others gave you these to pass on. They are sent the next time you are in range, with the names of those who wrote them.</p><ul class="list" data-theirs></ul></section>
+<p data-in-range data-send-box hidden><button type="button" data-send>Send everything now</button></p>
+<section data-give-box hidden><h2>Give it to someone</h2><p>Make a file with everything ticked above. Send it from phone to phone with AirDrop, LocalSend, Quick Share or Bluetooth, or on a USB stick.</p>
+<p><button type="button" data-give>Make a file</button></p><p role="status" data-give-status></p><p data-give-out></p>
+<p class="hint">The other person can hand the file over at any outpost under <strong>Carry updates</strong>. If they have the app, they can also <strong>load the parcel</strong> to read it, write replies and take it along. It does no harm if several people bring the same thing.</p></section></div>
+<p data-write-none>This needs scripts and a browser from 2020 or later.</p>
+<h2>Did someone give you a file?</h2><p><a class="button" href="/carry/read">Load a parcel into the app</a></p></div>{{end}}

@@ -84,6 +84,7 @@
     });
   }
 
+  var store = window.outpost;
   each("[data-remember]", function (i) {
     var k = "field." + i.getAttribute("data-remember");
     if (!i.value) i.value = load(k, "");
@@ -163,29 +164,88 @@
     pick.addEventListener("change", change); change();
   });
 
-  function flush() {
+  // What cannot be sent now is kept with what someone carries, in carry.js, so
+  // that it can also be read, changed and handed to someone else.
+  var loading = null;
+  function ready() {
+    if (window.Carry) return Promise.resolve(window.Carry);
+    if (!window.indexedDB || !window.crypto || !crypto.getRandomValues || !window.TextEncoder) return Promise.reject(new Error("this browser cannot keep it"));
+    return loading || (loading = script("carry.js").then(function () { if (!window.Carry) throw 0; return window.Carry; }));
+  }
+  if ($("form[data-outbox]")) ready().catch(function () { loading = null; });
+  function count(C) { return C.notes().then(function (l) { keep("waiting", l.filter(function (n) { return n.mine && !n.draft && n.at === me; }).length); return l; }); }
+  function noteFrom(p, pics, C) {
+    var n = C.mark(p); n.mine = true; n.at = me; n.changed = Math.floor(Date.now() / 1000);
+    return C.putNote(n, pics).then(function () { return count(C); }).then(function () { return n; });
+  }
+  // Earlier versions, and browsers in private windows, have a simple list.
+  function adopt(C) {
     var box = load("outbox", []);
-    if (!box.length) return;
-    // Take the first item, and only drop it once the outpost has answered.
-    var p = box[0], later = p.pictures || [];
-    upload(later.map(fromDataURL), false, p.caption || "").then(function (ids) {
-      var q = {}; for (var k in p) if (k !== "pictures" && k !== "caption") q[k] = p[k];
-      q.images = (p.images || []).concat(ids);
-      return send(q);
-    }, function (e) {
-      if (e instanceof Refused) return { ok: false, status: 400, json: function () { return Promise.resolve({ error: e.message }); } };
-      throw e;
-    }).then(function (r) {
-      if (r.status === 429 || r.status >= 500) return;
-      return r.json().then(function (a) {
-        var rest = load("outbox", []); rest.shift(); keep("outbox", rest);
-        note(r.ok ? "Your saved " + (box[0].kind || "post") + " was sent." : "Your saved " + (box[0].kind || "post") + " was refused: " + a.error + ". Its text: " + (box[0].title || "") + " " + box[0].body);
-        if (r.ok && a.code) { // shown until the reader closes it, because it cannot be looked up again
-          var c = load("codes", []); c.push({ title: a.title, url: a.url, code: a.code }); keep("codes", c); codes();
-        }
-        if (r.ok) flush();
+    if (!box.length) return Promise.resolve();
+    var p = box[0], pics = (p.pictures || []).map(function (s) { return { blob: fromDataURL(s), caption: p.caption || "" }; });
+    return all(pics, function (x) { return new Response(x.blob).arrayBuffer().then(function (b) { return { b: b, caption: x.caption }; }); }).then(function (l) {
+      p.pictures = []; p.use = p.code; delete p.code; delete p.caption;
+      return noteFrom(p, l, C);
+    }).then(function () { var rest = load("outbox", []); rest.shift(); keep("outbox", rest); return adopt(C); });
+  }
+  var sending = null, WAIT = 6 * 3600000;
+  function called(n) { return n.title || (n.body || "").slice(0, 40) || n.kind; }
+  // flush sends what waits, one after another. Everything has an ID already, so
+  // sending something twice does no harm.
+  function flush(now) {
+    if (sending) return sending;
+    var sent = 0, first = null, bad = [], own = [];
+    function one(n, C) {
+      var q = { ref: n.ref, proof: n.proof, written: n.written };
+      ["kind", "title", "body", "author", "category", "parent", "replaces", "adding", "lat", "lon", "days"].forEach(function (k) { q[k] = n[k] || ""; });
+      if (n.mine) q.code = n.use || load("made", {})[n.parent] || ""; else q.brought = true;
+      return all(n.pictures || [], function (p) { return C.picture("pictures/" + p.id + ".jpg").then(function (b) { if (!b) throw new Refused("a picture of it is no longer on this device"); return new Blob([b]); }); }).then(function (l) {
+        return upload(l, false, "").then(function (ids) { ids.forEach(function (x, i) { x.caption = n.pictures[i].caption; }); q.images = (n.images || []).concat(ids); return send(q); });
+      }).then(function (r) {
+        if (r.status === 429 || r.status >= 500) { setTimeout(function () { flush().catch(function () {}); }, 30000); return true; }
+        return r.json().then(function (a) {
+          if (!r.ok) throw new Refused(a.error);
+          sent++; first = first || a;
+          if (n.mine && a.differs) bad.push("“" + called(n) + "”: someone brought an earlier copy of it first, so your later changes are not in it");
+          if (n.mine && a.owned) own.push({ id: a.id, title: a.title, url: a.url, code: n.mycode });
+          else if (n.mine && a.code) own.push({ id: a.id, title: a.title, url: a.url, code: a.code });
+          return C.dropNotes([n.ref]);
+        }).then(function () { return false; });
+      }).catch(function (e) {
+        if (!(e instanceof Refused)) throw e;
+        if (n.error !== e.message) bad.push("“" + called(n) + "” was refused: " + e.message);
+        n.error = e.message; n.tried = Date.now();
+        return C.putNote(n).then(function () { return false; });
       });
-    }).catch(function () {});
+    }
+    sending = ready().then(function (C) {
+      return adopt(C).then(C.notes).then(function (l) {
+        l = l.filter(function (n) { return !n.draft && (!n.mine || n.at === me) && (now || !n.error || Date.now() - n.tried > WAIT); });
+        return l.reduce(function (p, n) { return p.then(function (stop) { return stop || one(n, C); }); }, Promise.resolve(false));
+      }).then(function () { return count(C); });
+    });
+    function done() {
+      sending = null;
+      if (own.length) {
+        var c = load("codes", []), made = load("made", {}); own.forEach(function (x) { c.push(x); made[x.id] = x.code; }); keep("codes", c); keep("made", made); codes();
+      }
+      if (!sent && !bad.length) return;
+      note((sent ? (sent === 1 ? "What was waiting on this device was sent. " : sent + " things that were waiting on this device were sent. ") : "") + (bad.length ? bad.join(". ") + ". " : ""));
+      var a = doc.createElement("a"); a.href = sent === 1 && first && !bad.length ? first.url : bad.length ? "/write" : "/new"; a.textContent = sent === 1 && !bad.length ? "Open it" : bad.length ? "See what waits" : "See what's new"; $("[data-saved-copy]").appendChild(a);
+      if (store.onsent) store.onsent();
+    }
+    sending.then(done, done);
+    return sending;
+  }
+  store.flush = flush;
+  // Something written here may have come home in a parcel, by way of others.
+  function arrived() {
+    var l = [], mine = [];
+    try { l = JSON.parse(localStorage.getItem("arrived")) || []; localStorage.removeItem("arrived"); } catch (e) {}
+    if (!l.length) return;
+    note(l.map(function (x) { return "“" + (x.title || "Your " + x.kind) + "” has reached " + x.outpost + "."; }).join(" "));
+    l.forEach(function (x) { if (x.code && x.kind !== "reply") mine.push({ title: x.title, url: (x.kind === "post" ? "/board/" : x.kind === "place" ? "/maps/place/" : "/community/") + x.id, code: x.code }); });
+    if (mine.length) { keep("codes", load("codes", []).concat(mine)); codes(); }
   }
   // A guest's code for something just added is shown on its page.
   function fresh(a) { keep("codes", load("codes", []).concat([{ title: a.title, url: a.url, code: a.code }])); if (a.url.split("#")[0] === location.pathname) location.reload(); else location.href = a.url; }
@@ -202,43 +262,71 @@
     b.onclick = function () { keep("codes", []); codes(); };
     in_.appendChild(b); main.insertBefore(box, main.firstChild);
   }
-  codes();
+  codes(); arrived(); store.arrived = arrived;
   function note(t) { var n = $("[data-saved-copy]"); n.hidden = false; n.textContent = t; }
 
+  // soon gives up on an outpost at the edge of range. Whatever was sent has an
+  // ID, so sending it again later is safe.
+  function soonOr(p, s) {
+    return Promise.race([p, new Promise(function (ok, bad) { setTimeout(function () { bad(new Error("late")); }, s * 1000); })]);
+  }
   each("form[data-outbox]", function (f) {
+    // What is typed stays if the page is closed before it is sent.
+    var spot = "draft:" + f.getAttribute("data-outbox") + ":" + location.pathname + location.search, TYPED = ["title", "body", "lat", "lon"], was = load(spot, null);
+    function typed() { var o = {}, any = false; TYPED.forEach(function (n) { var e = f.elements[n]; if (e && e.value !== e.defaultValue) { o[n] = e.value; any = any || !!e.value.trim(); } }); keep(spot, any ? o : null); }
+    if (was && !doc.querySelector(".error[role=alert]")) {
+      TYPED.forEach(function (n) { if (was[n] && f.elements[n]) f.elements[n].value = was[n]; });
+      var told = doc.createElement("p"), clear = doc.createElement("button"); told.className = "notice"; told.textContent = "Here is what you had typed before. ";
+      clear.type = "button"; clear.className = "quiet"; clear.textContent = "Start afresh"; clear.onclick = function () { f.reset(); keep(spot, null); told.hidden = true; };
+      told.appendChild(clear); f.insertBefore(told, f.firstChild); if (f.parentNode.nodeName === "DETAILS") f.parentNode.open = true;
+    }
+    var later = 0;
+    f.addEventListener("input", function () { clearTimeout(later); later = setTimeout(typed, 400); });
+    window.addEventListener("pagehide", function () { if (later) typed(); });
+    f.addEventListener("reset", function () { clearTimeout(later); later = 0; keep(spot, null); });
     f.addEventListener("submit", function (ev) {
       ev.preventDefault();
       var g = function (n) { var e = f.elements[n]; return e ? e.value : ""; };
       var p = { kind: f.getAttribute("data-outbox"), title: g("title"), body: g("body"), author: g("author"), category: g("category"), replaces: g("replaces"), code: g("code"), parent: g("parent") || f.getAttribute("data-parent") || "", adding: g("adding"), lat: g("lat"), lon: g("lon"), days: g("days") };
-      var out = f.querySelector("[data-outbox-status]"), btn = f.querySelector("button:not([type=button])");
+      var out = f.querySelector("[data-outbox-status]"), btn = f.querySelector("button:not([type=button]):not(.quiet)");
       var pick = f.querySelector("[type=file]"), files = pick ? pick.files : [], full = !!f.querySelector("[name=quality][value=full]:checked");
       p.images = [];
       Array.prototype.forEach.call(f.querySelectorAll("[name=keep]:checked"), function (k) { p.images.push({ id: k.value, caption: g("caption-" + k.value) }); });
       if (p.images.length + files.length > 6) { out.textContent = "Not posted: you can add up to 6 pictures."; return; }
       btn.disabled = true; out.textContent = files.length ? "Preparing pictures…" : "Sending…";
-      all(files, full ? original : shrink).catch(function (e) { throw new Refused(e.message); })
-        .then(function (blobs) { return upload(blobs, full, g("caption"), function (t) { out.textContent = t; }); })
-        .then(function (ids) { out.textContent = "Sending…"; var q = JSON.parse(JSON.stringify(p)); q.images = q.images.concat(ids); return send(q); })
+      if (!p.code) p.code = load("made", {})[p.parent] || "";
+      ready().then(function (C) { C.mark(p); }, function () {}).then(function () { return all(files, full ? original : shrink).catch(function (e) { throw new Refused(e.message); }); })
+        .then(function (blobs) { if (root.getAttribute("data-range") === "out") throw new Error("out of range"); return blobs.length ? soonOr(upload(blobs, full, g("caption"), function (t) { out.textContent = t; }), 60 + 60 * blobs.length) : []; })
+        .then(function (ids) { out.textContent = "Sending…"; var q = JSON.parse(JSON.stringify(p)); delete q.mycode; q.images = q.images.concat(ids); return soonOr(send(q), 25); })
         .then(function (r) {
         return r.json().then(function (a) {
           btn.disabled = false;
           if (!r.ok) { out.textContent = "Not posted: " + a.error + "."; return; }
           f.reset();
-          if (a.code) { fresh(a); return; }
+          if (a.owned) a.code = p.mycode;
+          if (a.code) { var made = load("made", {}); made[a.id] = a.code; keep("made", made); fresh(a); return; }
           if (a.url.split("#")[0] === location.pathname) { location.hash = a.id; location.reload(); } else location.href = a.url;
         });
       }).catch(function (e) {
         btn.disabled = false;
         if (e instanceof Refused) { out.textContent = "Not posted: " + e.message + "."; return; }
         // Only the smaller pictures fit in the browser's storage.
-        return all(files, shrink).then(function (l) { return all(l, dataURL); }).then(function (l) {
+        return all(files, shrink).then(function (l) {
+          return ready().then(function (C) {
+            return all(l, function (b) { return new Response(b).arrayBuffer().then(function (x) { return { b: x, caption: g("caption") }; }); }).then(function (pics) { var n = JSON.parse(JSON.stringify(p)); n.use = n.code; delete n.code; return noteFrom(n, pics, C); });
+          }).then(function () {
+            f.reset(); out.textContent = "Kept on this device, and sent the next time you open the app in range. ";
+            var a = doc.createElement("a"); a.href = "/write"; a.textContent = "Read it, change it or give it to someone"; out.appendChild(a); shelve(true).catch(function () {});
+          }, function () { return all(l, dataURL).then(keepSimply); });
+        });
+        function keepSimply(l) {
           p.pictures = l; p.caption = g("caption");
           var box = load("outbox", []); box.push(p);
           if (keep("outbox", box)) {
             f.reset(); out.textContent = "The outpost is out of range. This will be sent the next time you open the site in range." + (full && l.length ? " The smaller pictures will be sent, not the originals." : "");
           } else if (l.length) out.textContent = "The outpost is out of range, and the pictures are too large for this browser to keep. Remove some and try again, or keep this page open.";
           else out.textContent = "The outpost is out of range, and this browser cannot store your text. Copy it somewhere safe.";
-        });
+        }
       });
     });
   });
@@ -363,7 +451,7 @@
     var at = r.headers.get("X-Outpost");
     if (me && at && at !== me) return r.json().then(function (a) { clearTimeout(slow); range("out"); visiting(a.name); });
     clearTimeout(slow); range("in"); arrive();
-    flush();
+    flush().catch(function () {});
     autoSync();
   }).catch(function () {
     clearTimeout(slow); range("out");
@@ -386,7 +474,7 @@
     var b = doc.createElement("button"); b.type = "button"; b.textContent = label; b.onclick = go;
     n.textContent = text; n.appendChild(b); n.hidden = false;
   }
-  function unsent(id) { return load("outbox", [], id).length + load("later", [], id).length; }
+  function unsent(id) { return load("outbox", [], id).length + load("later", [], id).length + load("waiting", 0, id); }
   // A kept page from one outpost, opened next to another.
   function visiting(name) {
     banner("You are at " + name + " now. This is a copy from " + doc.body.getAttribute("data-name") + ", and nothing you write here is sent until you are back there.", "Go to " + name, function () { location.href = "/"; });
@@ -558,7 +646,7 @@
   function basics(cache) {
     var l = ["/", "/new", "/offline"], whole = false;
     if (Date.now() - load("menued", 0) > 10 * 60 * 1000) {
-      whole = true; l = l.concat("/library", "/carry", "/carry/read", (doc.body.getAttribute("data-keep") || "").split(" ").filter(Boolean));
+      whole = true; l = l.concat("/library", "/carry", "/carry/read", "/write", "/community/new", "/community/new?collection=1", (doc.body.getAttribute("data-keep") || "").split(" ").filter(Boolean));
       each(".top nav a,footer nav a", function (a) { var u = a.pathname + a.search; if (a.origin === location.origin && !/^\/(operator|account|kit)/.test(u) && l.indexOf(u) < 0) l.push(u); });
     }
     return l.reduce(function (p, u) {
@@ -591,6 +679,18 @@
     return shelving;
   }
   store.shelve = shelve;
+  // Collections that only this device knows can be chosen for a new page.
+  var col = $('form[data-outbox="page"] select[name=parent]') || $('form[data-outbox="page"]');
+  if (col) ready().then(function (C) { return C.things(); }).then(function (x) {
+    var want = (/^#in=([0-9a-f]{20})$/.exec(location.hash) || [])[1], l = x.list.filter(function (t) { return t.kind === "page" && t.category === "collection"; });
+    if (!l.length) return;
+    if (col.nodeName !== "SELECT") {
+      var lab = doc.createElement("label"), s = doc.createElement("select"), o = doc.createElement("option"); lab.textContent = "Collection"; s.name = "parent"; o.value = "none"; o.textContent = "None"; s.appendChild(o); lab.appendChild(s);
+      col.insertBefore(lab, col.elements.body.closest(".md") || col.elements.body.parentNode); col = s;
+    }
+    l.forEach(function (t) { if (Array.prototype.some.call(col.options, function (y) { return y.value === t.root; })) return; var y = doc.createElement("option"); y.value = t.root; y.textContent = t.title + (t.note ? " (not posted yet)" : ""); col.appendChild(y); });
+    if (want) col.value = want;
+  }).catch(function () {});
   function renew() {
     var u = load("stale", [])[0];
     if (!u) return;

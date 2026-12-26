@@ -24,6 +24,7 @@ type actor struct {
 	operator bool
 	system   bool   // the outpost itself or a plugin
 	code     string // a guest's code for something they added
+	brought  bool   // written by someone else, and brought here
 }
 
 // Browsers do not let a page without encryption replace a cookie set with it,

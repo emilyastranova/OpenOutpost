@@ -97,8 +97,9 @@ type linkState struct {
 	Kind    string            `json:"kind"`
 	On      bool              `json:"on"`
 	Set     map[string]string `json:"set"`
-	Words   string            `json:"words,omitempty"` // that all outposts on the link know
-	Minutes int               `json:"minutes"`         // of sending a day, or 0 for no limit
+	Words   string            `json:"words,omitempty"`  // that all outposts on the link know
+	Minutes int               `json:"minutes"`          // of sending a day, or 0 for no limit
+	Repeat  int               `json:"repeat,omitempty"` // 0 to talk with others, or else only send, with this many minutes between, or 1 for no break
 	Day     string            `json:"day,omitempty"`
 	Used    time.Duration     `json:"used,omitempty"` // of that day's sending time
 	Sent    int               `json:"sent,omitempty"`
@@ -113,6 +114,7 @@ type linkState struct {
 	testing bool            // or about to be tested
 	test    *linkTest       // the last one, or the one that runs
 	facts   func() [][2]string
+	passes  int // of a link that only sends
 	stop    chan struct{}
 	stopped chan struct{}
 }
@@ -270,10 +272,17 @@ func (s *Server) useLink(l *linkState, k *link.Kind, words string, set map[strin
 	if f, ok := c.(interface{ Facts() [][2]string }); ok {
 		l.facts = f.Facts
 	}
-	testing, only := l.testing, !l.On
+	testing, only, repeat := l.testing, !l.On, l.Repeat
 	n.mu.Unlock()
 	h := s.linkHost(l, traits)
 	talk := link.NewLink(h, linkSecret(words, "link messages"), traits)
+	if repeat > 0 {
+		rest := time.Duration(repeat) * time.Minute
+		if repeat == 1 {
+			rest = 0
+		}
+		talk.Repeat(func() []link.Item { return s.program(traits) }, rest)
+	}
 	friends := h.friends()
 	var testEnd time.Time
 	if testing {
@@ -311,7 +320,7 @@ func (s *Server) useLink(l *linkState, k *link.Kind, words string, set map[strin
 			continue
 		}
 		n.mu.Lock()
-		l.limited = talk.Limited
+		l.limited, l.passes = talk.Limited, talk.Passes()
 		l.reaches = map[string]bool{}
 		for p, ok := range talk.Reaches(time.Now()) {
 			l.reaches[h.keys[p]] = ok
@@ -613,6 +622,29 @@ func (s *Server) linkQueue(peer string, t link.Traits, better []link.Traits, mos
 	return list
 }
 
+// mostProgram is how many things a link that only sends repeats.
+const mostProgram = 60
+
+// program is what a link that only sends repeats: bulletins, and then the
+// newest posts and replies.
+func (s *Server) program(t link.Traits) (out []link.Item) {
+	var l []queued
+	for _, q := range s.linkQueue("", t, nil, 1<<20, nil) {
+		if q.Wait == "" {
+			l = append(l, q)
+		}
+	}
+	slices.SortStableFunc(l, func(a, b queued) int {
+		return cmp.Or(cmp.Compare(min(a.rank, 1), min(b.rank, 1)), cmp.Compare(b.time, a.time))
+	})
+	l = l[:min(len(l), mostProgram)]
+	slices.SortStableFunc(l, byRank)
+	for _, q := range l {
+		out = append(out, q.Item)
+	}
+	return out
+}
+
 // gotIt reports whether an outpost was heard to have something.
 func (s *Server) gotIt(peer string, x sending) bool {
 	s.links.mu.Lock()
@@ -743,6 +775,9 @@ func (h *linkHost) Known(id link.ID) bool {
 }
 
 func (h *linkHost) Take(p link.Peer, id link.ID, b []byte) bool {
+	if n, ok := carry.ExpandNote(b); ok && h.run[p] && link.ID(carry.NoteVersion(n)) == id {
+		return h.takeNote(id, n)
+	}
 	key := h.keys[p]
 	if h.run[p] { // it comes from the outpost named first
 		if len(b) < 32 {
@@ -778,6 +813,24 @@ func (h *linkHost) Take(p link.Peer, id link.ID, b []byte) bool {
 		return false
 	}
 	if rc.Added+rc.Updated+rc.Withdrawn > 0 {
+		h.s.links.mu.Lock()
+		h.l.Got++
+		h.s.links.mu.Unlock()
+	}
+	return true
+}
+
+// takeNote posts what a runner brought for someone who wrote it out of range.
+// If that is not possible here, the runner still has it.
+func (h *linkHost) takeNote(id link.ID, n carry.Note) bool {
+	if len(n.Pictures) > 0 || !h.s.limit.allow("note by link", 100, 20) {
+		return false
+	}
+	h.done[id] = true
+	p, err := h.s.takeNote(n, nil, actor{})
+	if err != nil {
+		log.Printf("links: a post that a runner brought was refused: %v", err)
+	} else if !p.Known {
 		h.s.links.mu.Lock()
 		h.l.Got++
 		h.s.links.mu.Unlock()
@@ -849,6 +902,9 @@ type linkPeer struct {
 	Reached    bool
 }
 
+// repeats are the choices for linkState.Repeat.
+var repeats = [][2]any{{0, "Talks with other outposts and runners"}, {1, "Only sends, over and over"}, {10, "Only sends, every 10 minutes"}, {60, "Only sends, every hour"}}
+
 type linkView struct {
 	linkState
 	Kind        *link.Kind
@@ -864,6 +920,7 @@ type linkView struct {
 	Testing     bool
 	Runner      int64
 	Facts       [][2]string
+	Passes      int
 }
 
 func (v *linkView) fill() {
@@ -903,10 +960,10 @@ func (s *Server) showLinks(w http.ResponseWriter, r *http.Request, status int, f
 			k = &link.Kind{ID: l.Kind, Name: "Link of a plugin"}
 		}
 		l.today()
-		v := &linkView{Kind: k, Traits: l.traits, Time: l.Used.Round(time.Second).String(), Problem: l.problem, Limited: l.limited, Test: l.test, Testing: l.testing, Runner: l.Runner}
+		v := &linkView{Kind: k, Traits: l.traits, Time: l.Used.Round(time.Second).String(), Problem: l.problem, Limited: l.limited, Test: l.test, Testing: l.testing, Runner: l.Runner, Passes: l.passes}
 		busy = busy || l.testing
 		facts = append(facts, l.facts)
-		v.linkState = linkState{ID: l.ID, On: l.On, Set: maps.Clone(l.Set), Words: l.Words, Minutes: l.Minutes, Sent: l.Sent, Got: l.Got, Heard: maps.Clone(l.Heard), reaches: l.reaches}
+		v.linkState = linkState{ID: l.ID, On: l.On, Set: maps.Clone(l.Set), Words: l.Words, Minutes: l.Minutes, Repeat: l.Repeat, Sent: l.Sent, Got: l.Got, Heard: maps.Clone(l.Heard), reaches: l.reaches}
 		states = append(states, l)
 		list = append(list, v)
 	}
@@ -951,7 +1008,7 @@ func (s *Server) showLinks(w http.ResponseWriter, r *http.Request, status int, f
 		}
 	}
 	s.render(w, r, status, "links", "Links", "operator", map[string]any{"List": list, "Form": form, "Kinds": s.linkKinds(), "Busy": busy, "Code": s.ownCode(),
-		"Limits": []int{5, 10, 30, 60, 0}, "Days": newsOnly, "Error": problem, "Full": len(list) >= maxLinks})
+		"Limits": []int{5, 10, 30, 60, 0}, "Repeats": repeats, "Days": newsOnly, "Error": problem, "Full": len(list) >= maxLinks})
 }
 
 func (s *Server) linksSave(w http.ResponseWriter, r *http.Request) {
@@ -1008,6 +1065,7 @@ func (s *Server) linksSave(w http.ResponseWriter, r *http.Request) {
 	}
 	x := linkState{ID: id, Kind: k.ID, Words: clip(r.FormValue("words"), 200), On: do == "on", testing: do == "test", Set: map[string]string{}}
 	x.Minutes, _ = strconv.Atoi(r.FormValue("minutes"))
+	x.Repeat, _ = strconv.Atoi(r.FormValue("repeat"))
 	problem := ""
 	for _, f := range k.Fields {
 		v := strings.TrimSpace(r.FormValue("set-" + f.ID))
@@ -1024,6 +1082,9 @@ func (s *Server) linksSave(w http.ResponseWriter, r *http.Request) {
 		case v == "" || len(v) > 200 || strings.ContainsAny(v, " \t\r\n"):
 			problem = "Fill in: " + f.Label
 		}
+	}
+	if x.Repeat < 0 || x.Repeat > 24*60 {
+		problem = "Choose whether it only sends"
 	}
 	if x.Minutes < 0 || x.Minutes > 24*60 {
 		problem = "Choose how long it may send each day"
@@ -1052,7 +1113,7 @@ func (s *Server) linksSave(w http.ResponseWriter, r *http.Request) {
 		x.ID = randomHex(4)
 		n.List = append(n.List, &x)
 	} else {
-		old.Words, old.Set, old.Minutes, old.problem = x.Words, x.Set, x.Minutes, ""
+		old.Words, old.Set, old.Minutes, old.Repeat, old.problem = x.Words, x.Set, x.Minutes, x.Repeat, ""
 		old.testing = x.testing
 		if old.On = old.On || x.On; x.testing {
 			old.test = nil

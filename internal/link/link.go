@@ -49,6 +49,7 @@ const (
 	// Flags of a hello.
 	inquiry = 1 // others should introduce themselves too
 	carried = 2 // from the device of a runner, not from an outpost
+	oneWay  = 4 // the sender does not listen, so there is no point in answering
 
 	runnerGone = 10 * time.Minute
 )
@@ -111,6 +112,7 @@ type member struct {
 	missing int       // pieces at the last answer
 	stuck   int       // answers since then without progress
 	runner  bool
+	deaf    bool // only sends
 }
 
 // round is one offer and the answers to it.
@@ -152,6 +154,9 @@ type Link struct {
 	pause   time.Time
 	others  map[ID]time.Time // what someone else is passing on, and until when to leave it to them
 
+	loop   func() []Item // what to repeat, if this end only sends
+	passes int           // how often it was all sent
+
 	test    *Test // while this end tries out the link
 	pinging map[Peer]*pinged
 	pongs   time.Time // since when ponged counts
@@ -174,6 +179,63 @@ func (l *Link) Reaches(now time.Time) map[Peer]bool {
 		out[p] = m.tries < 2 && !now.Before(m.retry)
 	}
 	return out
+}
+
+// Repeat makes this end only send: all that next gives, over and over, with a
+// break after each time. Others can listen without ever answering, and pick up
+// what they missed when it comes round again.
+func (l *Link) Repeat(next func() []Item, rest time.Duration) {
+	l.loop, l.t.Pause = next, rest
+}
+
+// Passes says how often everything was sent, for a link that only sends.
+func (l *Link) Passes() int { return l.passes }
+
+func (l *Link) repeat(now time.Time) ([]byte, time.Duration) {
+	if now.Before(l.quiet) {
+		return nil, l.quiet.Sub(now)
+	}
+	if now.Before(l.pause) {
+		return nil, min(idle, l.pause.Sub(now))
+	}
+	if len(l.queue) == 0 {
+		name := append(l.start(hello), oneWay)
+		name = append(name, l.host.Hello()...)
+		who := frame{b: l.seal(name[:min(len(name), l.t.Size-tagLen)]), urgent: true}
+		for _, it := range l.loop() {
+			size := l.t.Size - overhead
+			of := max(1, (len(it.Data)+size-1)/size)
+			if of > mostPieces {
+				continue
+			}
+			for i := range of {
+				if len(l.queue)%8 == 0 { // for those who just began to listen
+					l.queue = append(l.queue, who)
+				}
+				l.queue = append(l.queue, frame{b: l.piece1(it, i, of), urgent: it.Urgent})
+			}
+		}
+		if len(l.queue) == 0 {
+			l.queue = append(l.queue, who)
+		}
+	}
+	f := l.queue[0]
+	if !l.host.Allow(f.urgent) {
+		return nil, l.exhausted(now)
+	}
+	l.Limited = false
+	if l.queue = l.queue[1:]; len(l.queue) == 0 {
+		l.passes++
+		l.pause = now.Add(l.t.Time(len(f.b)) + max(3*time.Second, l.t.Pause))
+	}
+	return l.send(f.b, now), 0
+}
+
+func (l *Link) piece1(it Item, i, of int) []byte {
+	size := l.t.Size - overhead
+	b := append(l.start(piece), it.ID[:]...)
+	b = append(b, byte(i), byte(of))
+	return l.seal(append(b, it.Data[i*size:min(len(it.Data), (i+1)*size)]...))
 }
 
 func (l *Link) start(kind byte) []byte { return append([]byte{kind}, l.self[:]...) }
@@ -213,6 +275,9 @@ func (l *Link) patience() time.Duration {
 func (l *Link) Step(now time.Time) ([]byte, time.Duration) {
 	if now.Before(l.free) {
 		return nil, l.free.Sub(now)
+	}
+	if l.loop != nil && l.test == nil {
+		return l.repeat(now)
 	}
 	wait := idle
 	until := func(t time.Time) { wait = min(wait, max(t.Sub(now), time.Millisecond)) }
@@ -292,7 +357,7 @@ func (l *Link) Step(now time.Time) ([]byte, time.Duration) {
 			delete(l.members, p)
 			continue
 		}
-		if !l.host.Trusts(p) {
+		if m.deaf || !l.host.Trusts(p) {
 			continue
 		}
 		if now.Before(m.retry) {
@@ -394,15 +459,11 @@ func (l *Link) settle(now time.Time) {
 			m.retry = now.Add(min(most, 30*time.Second<<min(m.tries/3-1, 7)))
 		}
 	}
-	size := l.t.Size - overhead
 	for _, it := range r.items {
 		need := r.need[it.ID]
 		for i, yes := range need {
 			if yes {
-				b := append(l.start(piece), it.ID[:]...)
-				b = append(b, byte(i), byte(len(need)))
-				b = append(b, it.Data[i*size:min(len(it.Data), (i+1)*size)]...)
-				l.queue = append(l.queue, frame{l.seal(b), it.Urgent, it.ID})
+				l.queue = append(l.queue, frame{l.piece1(it, i, len(need)), it.Urgent, it.ID})
 			}
 		}
 	}
@@ -474,15 +535,16 @@ func (l *Link) Hear(b []byte, now time.Time) (from Peer, ok bool) {
 	if t := now.Add(l.t.Turn); t.After(l.free) {
 		l.free = t
 	}
-	runner := false
+	runner, deaf := false, false
 	if kind == hello && len(b) > 0 {
 		new := l.members[from] == nil
+		deaf = b[0]&oneWay != 0
 		if runner = b[0]&carried != 0; runner {
 			l.host.Runner(from, b[1:])
 		} else {
 			l.host.Met(from, b[1:])
 		}
-		if (b[0]&inquiry != 0 || new) && now.Sub(l.helloed) > 5*l.slot() {
+		if !deaf && (b[0]&inquiry != 0 || new) && now.Sub(l.helloed) > 5*l.slot() {
 			slots := 8
 			if runner { // someone is standing there and waiting
 				slots = 1
@@ -514,6 +576,9 @@ func (l *Link) Hear(b []byte, now time.Time) (from Peer, ok bool) {
 		}
 	}
 	l.Heard, m.heard, m.runner = now, now, m.runner || runner
+	if kind == hello {
+		m.deaf = deaf
+	}
 	if m.tries > 0 {
 		m.tries, m.retry = 0, time.Time{}
 	}

@@ -4,6 +4,8 @@ import (
 	"archive/tar"
 	"bytes"
 	"encoding/json"
+	"image"
+	"image/png"
 	"io"
 	"strings"
 	"testing"
@@ -12,23 +14,40 @@ import (
 	"openoutpost/internal/store"
 )
 
+var notePNG = func() []byte {
+	var b bytes.Buffer
+	png.Encode(&b, image.NewGray(image.Rect(0, 0, 40, 30)))
+	return b.Bytes()
+}()
+
 // runnerParcel packs lines the way a runner's device does: without a
 // signature on the whole.
-func runnerParcel(t *testing.T, lines []carry.Line) []byte {
+func runnerParcel(t *testing.T, lines []carry.Line, notes ...carry.Note) []byte {
 	t.Helper()
 	items, err := carry.EncodeLines(lines)
 	if err != nil {
 		t.Fatal(err)
 	}
-	m, _ := json.Marshal(carry.Manifest{Format: 1, ID: randomHex(10), Outpost: "A runner", Made: 1790000000, Count: len(lines),
-		Files: []carry.File{{Path: "items.jsonl", Kind: carry.Items, Size: int64(len(items)), SHA256: sumOf(items)}}})
+	files := []carry.File{{Path: "items.jsonl", Kind: carry.Items, Size: int64(len(items)), SHA256: sumOf(items)}}
+	var written bytes.Buffer
+	for _, n := range notes {
+		json.NewEncoder(&written).Encode(n)
+	}
+	if len(notes) > 0 {
+		files = append(files, carry.File{Path: "notes/p.png", Kind: carry.NotePicture, Size: int64(len(notePNG)), SHA256: sumOf(notePNG)},
+			carry.File{Path: "notes.jsonl", Kind: carry.Notes, Size: int64(written.Len()), SHA256: sumOf(written.Bytes())})
+	}
+	m, _ := json.Marshal(carry.Manifest{Format: 1, ID: randomHex(10), Outpost: "A runner", Made: 1790000000, Count: len(lines), Files: files})
 	head, _ := json.Marshal(carry.Signed{Data: string(m)})
 	var b bytes.Buffer
 	w := tar.NewWriter(&b)
 	for _, f := range []struct {
 		name string
 		b    []byte
-	}{{"manifest.json", head}, {"items.jsonl", items}} {
+	}{{"manifest.json", head}, {"items.jsonl", items}, {"notes/p.png", notePNG}, {"notes.jsonl", written.Bytes()}} {
+		if len(notes) == 0 && strings.HasPrefix(f.name, "notes") {
+			continue
+		}
 		w.WriteHeader(&tar.Header{Name: f.name, Size: int64(len(f.b)), Mode: 0o644})
 		w.Write(f.b)
 	}
