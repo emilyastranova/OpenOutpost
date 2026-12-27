@@ -279,6 +279,17 @@ func (s *Server) check(r store.Record, by actor) (store.Record, error) {
 		in.Parent = ""
 	case store.Place:
 		in.Parent = ""
+		if r.Line != "" {
+			var err error
+			if in.Line, r.Geo, err = tidyLine(r.Line); err != nil {
+				return in, err
+			}
+			if !isRouteKind(in.Category) {
+				in.Category = "walk"
+			}
+		} else if isRouteKind(in.Category) && in.Category != "closed" {
+			in.Category = "other"
+		}
 		if !onEarth(r.Geo) {
 			return in, errors.New("say where it is, as latitude and longitude in degrees, such as 38.57331 and -109.54984")
 		}
@@ -380,7 +391,7 @@ func (s *Server) check(r store.Record, by actor) (store.Record, error) {
 	case len(in.Body) > 100<<10:
 		return in, errors.New("that is too long. Split it into parts under 100 KB")
 	}
-	if in.IsEdit() && in.Title == before.Title && in.Body == before.Body && in.Category == before.Category && in.Signed == before.Signed && sameImages(in.Images, before.Images) {
+	if in.IsEdit() && in.Title == before.Title && in.Body == before.Body && in.Category == before.Category && in.Signed == before.Signed && sameImages(in.Images, before.Images) && samePlace(in, before.Record) {
 		return before.Record, errSame
 	}
 	out, err := s.db.Add(in)
@@ -389,6 +400,11 @@ func (s *Server) check(r store.Record, by actor) (store.Record, error) {
 		s.plug.Emit("post.created", map[string]any{"id": p.ID, "title": p.Title, "text": p.Text(), "author": p.Author, "category": p.Category, "url": p.URL})
 	}
 	return out, err
+}
+
+// samePlace reports whether a place was not moved, and ends when it did.
+func samePlace(a, b store.Record) bool {
+	return a.Line == b.Line && a.Expires == b.Expires && (a.Geo == nil) == (b.Geo == nil) && coord(a.Geo, false) == coord(b.Geo, false) && coord(a.Geo, true) == coord(b.Geo, true)
 }
 
 func (s *Server) mayPost(w http.ResponseWriter, r *http.Request) bool {
@@ -417,7 +433,7 @@ func (s *Server) memberOnly(w http.ResponseWriter, r *http.Request) bool {
 // draft carries a rejected form back so nothing typed is lost.
 type draft struct {
 	Error, Title, Body, Author, Category, Replaces string
-	Lat, Lon                                       string // places
+	Lat, Lon, Line                                 string // places
 	Images                                         []store.Image
 	Access                                         *access // when changing something
 	Collection, Closed                             bool

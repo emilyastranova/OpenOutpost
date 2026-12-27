@@ -632,7 +632,7 @@ func (s *Server) unfit(r store.Record, keys *[]string) error {
 			return bad
 		}
 	case store.Place:
-		if !onEarth(r.Geo) {
+		if !onEarth(r.Geo) || !fairLine(r.Line) {
 			return bad
 		}
 	case store.Key:

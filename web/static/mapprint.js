@@ -58,29 +58,7 @@
   }
 
   // --- The frame on the map ----------------------------------------------
-  var frame = el("div", "", { className: "print-frame", hidden: true }), grips = {};
-  var cells = el("div", "", { className: "print-cells" }); frame.appendChild(cells);
-  [["move", "Move the area"], ["nw", "Top left corner"], ["ne", "Top right corner"], ["sw", "Bottom left corner"], ["se", "Bottom right corner"]].forEach(function (g) {
-    var b = el("button", g[0] === "move" ? "✥" : "", { type: "button", className: "grip g-" + g[0] }), from = null;
-    b.setAttribute("aria-label", g[1] + ". Drag it, or use the arrow keys."); grips[g[0]] = b; frame.appendChild(b);
-    function shift(dx, dy) {
-      var s = M.SIZE * Math.pow(2, M.now().view.z), a = area, min = 40 / s; dx /= s; dy /= s;
-      if (g[0] === "move") { a.x0 += dx; a.x1 += dx; a.y0 += dy; a.y1 += dy; }
-      else {
-        if (g[0].charAt(1) === "w") a.x0 = Math.min(a.x0 + dx, a.x1 - min); else a.x1 = Math.max(a.x1 + dx, a.x0 + min);
-        if (g[0].charAt(0) === "n") a.y0 = Math.min(a.y0 + dy, a.y1 - min); else a.y1 = Math.max(a.y1 + dy, a.y0 + min);
-      }
-      a.y0 = Math.max(0, a.y0); a.y1 = Math.min(1, a.y1); show();
-    }
-    b.addEventListener("pointerdown", function (e) { e.preventDefault(); e.stopPropagation(); b.focus(); from = { x: e.clientX, y: e.clientY }; try { b.setPointerCapture(e.pointerId); } catch (x) {} });
-    b.addEventListener("pointermove", function (e) { if (!from) return; shift(e.clientX - from.x, e.clientY - from.y); from = { x: e.clientX, y: e.clientY }; });
-    ["pointerup", "pointercancel"].forEach(function (t) { b.addEventListener(t, function () { from = null; }); });
-    b.addEventListener("keydown", function (e) {
-      var d = { ArrowLeft: [-12, 0], ArrowRight: [12, 0], ArrowUp: [0, -12], ArrowDown: [0, 12] }[e.key];
-      if (d) { e.preventDefault(); shift(d[0], d[1]); }
-    });
-  });
-  box.appendChild(frame);
+  var frame = M.frame(function () { return area; }, function () { show(); }), cells = frame.cells;
   function around() {
     var n = M.now(), s = M.SIZE * Math.pow(2, n.view.z), w = Math.min(n.w * .34, Math.max(60, n.w / 2 - 80)) / s, h = n.h * .34 / s;
     area = { x0: n.view.x - w, x1: n.view.x + w, y0: Math.max(0, n.view.y - h), y1: Math.min(1, n.view.y + h) };
@@ -98,11 +76,9 @@
   }
   M.extra.push(placeFrame);
   function name(p, c, r) { return p.cols === 1 && p.rows === 1 ? "" : p.rows === 1 ? String(c + 1) : p.cols === 1 ? String(r + 1) : String.fromCharCode(65 + r) + (c + 1); }
-  function dist(m) { var k = m / 1000; return (k < 10 ? k.toFixed(1) : Math.round(k)) + " km"; }
-  function miles(m) { var k = m / 1609.344; return k < 10 ? k.toFixed(1) : String(Math.round(k)); }
   function show() {
     var p = plan(), n = p.cols * p.rows, map = M.now().map, b = map && map.box, note = [], w = p.lay.mw / 96 * .0254 * p.scale, h = p.lay.mh / 96 * .0254 * p.scale;
-    note.push((n === 1 ? "One sheet" : commas(n) + " sheets, " + p.cols + " across and " + p.rows + " down") + " at 1:" + commas(p.scale) + ". " + (n === 1 ? "It covers " : "Each covers ") + dist(w) + " by " + dist(h) + " (" + miles(w) + " by " + miles(h) + " miles).");
+    note.push((n === 1 ? "One sheet" : commas(n) + " sheets, " + p.cols + " across and " + p.rows + " down") + " at 1:" + commas(p.scale) + ". " + (n === 1 ? "It covers " : "Each covers ") + M.km(w / 1000) + " × " + M.km(h / 1000) + ".");
     if (n > MOST) note.push("That is too many. Make the area smaller, or choose a scale with a larger number.");
     if (b && (M.toLon(area.x0) < b[0] || M.toLon(area.x1) > b[2] || M.toLat(area.y0) > b[3] || M.toLat(area.y1) < b[1])) note.push("Part of this is outside the map, and will be blank or rough.");
     if (map && map.max < 14) note.push("This map was saved without trails and small streets. For those, a librarian can get it again with more detail.");
@@ -153,7 +129,7 @@
   }
   function bars(g, s, x, y) {
     var per = 96 / .0254 / s.scale; // pixels to the metre
-    [[1609.344, "miles", [.1, .25, .5, 1, 2, 5, 10, 20, 50, 100, 200]], [1000, "km", [.1, .2, .5, 1, 2, 5, 10, 20, 50, 100, 200, 500]]].forEach(function (b, i) {
+    [[1609.344, "miles", [.1, .25, .5, 1, 2, 5, 10, 20, 50, 100, 200]], [1000, "km", [.1, .2, .5, 1, 2, 5, 10, 20, 50, 100, 200, 500]]].sort(function (a, b) { return M.metric() ? a[0] - b[0] : b[0] - a[0]; }).forEach(function (b, i) {
       var n = b[2].filter(function (v) { return v * b[0] * per <= 165; }).pop() || b[2][0], w = n * b[0] * per, Y = y + i * 27;
       g.strokeStyle = "#000"; g.lineWidth = 1; g.setLineDash([]);
       for (var k = 0; k < 4; k++) { g.fillStyle = k % 2 ? "#fff" : "#000"; g.fillRect(x + w * k / 4, Y, w / 4, 5); }
@@ -190,6 +166,7 @@
     // The map
     g.save(); g.translate(X, Y); g.save(); g.beginPath(); g.rect(0, 0, W, H); g.clip();
     var z = Math.log(1 / p.u / M.SIZE) / Math.LN2, m = M.render(g, { colours: s.colours, x: s.x + p.sw / 2, y: s.y + p.sh / 2, z: z, w: W, h: H, tz: tz, trail: true, all: true });
+    if (form.elements.places.checked) M.routes(g, m, s.colours);
     g.restore();
     var info = grid(g, s, val("grid"));
     if (form.elements.places.checked) M.pins.forEach(function (q) {
@@ -221,7 +198,7 @@
     if (id) for (var i = 0; i < p.rows; i++) for (var j = 0; j < p.cols; j++) { var q = Math.min(8, 34 / p.cols, 28 / p.rows); g.strokeStyle = "#000"; g.lineWidth = .6; g.fillStyle = i === r && j === c ? "#000" : "#fff"; g.fillRect(nx - q * p.cols / 2 + j * q, y0 + 44 + i * q, q, q); g.strokeRect(nx - q * p.cols / 2 + j * q, y0 + 44 + i * q, q, q); }
     var map = M.now().map, foot = l.h - EDGE - 4;
     text(g, info + (info ? " " : "") + "WGS 84. Up is true north, so allow for the difference to magnetic north.", X, foot - 12, "8.5px");
-    text(g, "© OpenStreetMap contributors" + (map.date ? ", map downloaded " + map.date : "") + ". Printed " + new Date().toLocaleDateString(LOC) + " by " + doc.querySelector(".brand").textContent.trim() + ". Trails may have closed or moved since.", X, foot, "8.5px");
+    text(g, "© OpenStreetMap contributors" + (map.date ? ", map downloaded " + map.date : "") + ". Printed " + new Date().toLocaleDateString(LOC) + " × " + doc.querySelector(".brand").textContent.trim() + ". Trails may have closed or moved since.", X, foot, "8.5px");
     return cv;
   }
   function eachTile(s, tz, fn) {

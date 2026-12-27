@@ -61,7 +61,7 @@ Outposts can also exchange bulletins, posts and replies between visits by runner
 - **Accounts, if you want one.** A username and a passkey, or a password if you prefer, with no email or phone number. People can add a picture, a display name, pronouns, a bio and any way to reach them, from a Meshtastic node to a bench at noon on Sundays. Only you, the helpers you choose and the operator can change what you add. Guests get a code for each thing they add instead, and are marked as guests.
 - **News that travels by hand.** [Runners](#runners-carry-the-news) take signed parcels from outpost to outpost. Library files, maps and new versions of OpenOutpost can travel the same way. Runners can load a parcel into the app and read it out of range, like any saved page. A phone can also collect and hand over news [by sound](docs/SOUND.md), from speaker to microphone, with no network at all.
 - **Works away from the outpost.** Write posts, pages and whole collections [with no outpost near](#when-there-is-no-outpost-near), and pass them on as a file with AirDrop, LocalSend or Bluetooth.
-- **Maps.** Street and trail maps that work offline, with wells, clinics, shelters and hazards marked by the people nearby. Tap a trail for its name and length. Any area can be printed to scale, over several sheets if needed, with a grid, a key and scale bars. Operators cut out the area they need, and places can be exchanged with GPS units as .gpx.
+- **Maps.** Street and trail maps that work offline, with wells, clinics, shelters and hazards marked by the people nearby. Tap a trail for its name and length. Anyone can draw a trail or route, record one while walking, or bring one from a GPS as .gpx, and runners carry it to other outposts. Any area can be printed to scale, over several sheets if needed, with a grid, a key and scale bars. Operators search for a town and frame the area they need. Without Internet, smaller maps can be cut out of larger ones, and map files can be handed from phone to phone. Distances are in miles or kilometers.
 - **Video.** Plays Khan Academy, TED and other video archives from Kiwix, with subtitles.
 - **Calendar.** Events with a place, a host, a way to reach them and repeats, from every day to the last Friday of the month. People answer Going, Maybe or Can't come, with a waiting list when it is full. Events and answers travel to other outposts, and any event can be copied to a phone's own calendar.
 - **What's new.** One page with everything that was added or arrived since you last looked, ready to read from top to bottom. Each device remembers what it has read, and the outpost never knows.
@@ -209,7 +209,7 @@ Under **Outposts**, at the foot of every page, anyone can hide outposts they do 
 - Archive pages are stripped of scripts. The original layout opens in a sandbox that cannot act as the visitor.
 - Plugins are limited by permission and running time, but not by memory. Only turn on plugins you trust.
 - Where and when a photo was taken, and other details hidden in it, are removed when it is uploaded.
-- The outpost only contacts the Internet when a librarian or technician starts a download, searches Kiwix, or asks how large a map or app is. The map server learns which area you asked for. Kiwix sends large files through mirror sites run by others, so the checksum comes from Kiwix itself.
+- The outpost only contacts the Internet when a librarian or technician starts a download, searches Kiwix, opens **Get a map**, or asks how large an app is. The map server learns which area you look at and ask for, and OpenStreetMap learns which place names you search for there. Kiwix sends large files through mirror sites run by others, so the checksum comes from Kiwix itself.
 - Checksums show that a file has not changed since it was recorded. They do not show that it was right to begin with.
 
 ## Known limits
@@ -231,7 +231,10 @@ Under **Outposts**, at the foot of every page, anyone can hide outposts they do 
 - A post or reply can only be edited at the outpost where it was written. The same goes for choosing what is in a collection.
 - Guests can react once per browser, so counts of reactions are friendly, not exact.
 - Maps have no contour lines or hillshading yet. Peaks show their height where OpenStreetMap has it. Trails, their names and trailheads need a map saved with the most detail.
-- A trail's length is measured on the flat, along the lines in OpenStreetMap, and counts every branch with the same name.
+- A trail's length is measured on the flat, along the lines in OpenStreetMap, and counts every branch with the same name. Routes that people draw or record have no heights either.
+- Recording a route works while the page is open and the screen is on. Browsers stop it otherwise.
+- New streets cannot be added to the map itself. Draw them as routes, which show on top of it, also where there is no map at all.
+- Outposts with an earlier version show only where a route starts.
 - Printed maps keep their scale only at 100% in the print window. One print run is at most 30 sheets.
 - Maps are drawn by the browser and need scripts. Without them, places are still listed with their coordinates.
 - iPhones only install apps from Apple, so the app shelf is of no use to them.

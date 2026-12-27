@@ -191,6 +191,11 @@ func Around(lat, lon, km float64) Box {
 	return Box{math.Max(-180, lon-dx), math.Max(-85, lat-dy), math.Min(180, lon+dx), math.Min(85, lat+dy)}
 }
 
+// Valid reports whether the box is a real area that maps can show.
+func (b Box) Valid() bool {
+	return b.West >= -180 && b.East <= 180 && b.South >= -85.06 && b.North <= 85.06 && b.West < b.East && b.South < b.North
+}
+
 // cover gives the range of tiles that touch a box.
 func (b Box) cover(z uint32) (x0, y0, x1, y1 uint32) {
 	n := math.Exp2(float64(z))

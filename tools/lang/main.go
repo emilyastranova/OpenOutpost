@@ -36,7 +36,7 @@ var (
 
 func add(where string, texts ...string) {
 	for _, t := range texts {
-		if !have[t] && !odd.MatchString(t) {
+		if !have[t] && (where == "units" || !odd.MatchString(t)) {
 			have[t] = true
 			list = append(list, entry{t, where})
 		}
@@ -67,6 +67,7 @@ func main() {
 	}
 	add("editor help", lang.InTemplate(library.MarkdownHelp())...)
 	add("plugins", must(lang.InScript("owner.js", string(must(os.ReadFile("internal/plugins/owner.js")))))...)
+	add("units", "feet", "mile", "miles") // single words, which are left out otherwise
 	for m := time.January; m <= time.December; m++ {
 		add("dates", m.String(), m.String()[:3])
 	}

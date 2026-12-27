@@ -114,7 +114,7 @@
         var out = $("[data-carry-files]"), l = p.left;
         out.textContent = "";
         if (l.length) {
-          out.appendChild(el("h2", "Files that stay in the parcel")); out.appendChild(el("p", "Maps, archives, apps and very large files need an outpost to open them. Hand over the parcel file to bring them there, or save one here.", "hint"));
+          out.appendChild(el("h2", "Files that stay in the parcel")); out.appendChild(el("p", "Archives, apps and very large files need an outpost to open them. Hand over the parcel file to bring them there, or save one here.", "hint"));
           var u = out.appendChild(el("ul", "", "list"));
           l.forEach(function (f) { var li = el("li", "", "item"), a = el("a", f.split("/").pop()); a.href = "#"; a.onclick = function () { if (a.done) return; a.done = true; a.href = URL.createObjectURL(p.files[f]); a.download = f.split("/").pop(); }; li.appendChild(a); li.appendChild(doc.createTextNode(" " + amount(p.files[f].size))); u.appendChild(li); });
         }

@@ -89,7 +89,7 @@ func (s *Server) contentData(r *http.Request) map[string]any {
 	}
 	free, known := content.Free(s.opt.LibraryDir)
 	d := map[string]any{"Groups": groups, "Presets": content.Presets, "Preset": preset, "Total": total, "IndexTotal": index,
-		"Distances": []int{5, 10, 25, 50, 100, 200, 400}, "Free": free, "FreeKnown": known, "Jobs": s.down.Jobs(), "Pending": s.down.Pending(), "Archives": s.archiveRows(),
+		"Free": free, "FreeKnown": known, "Jobs": s.down.Jobs(), "Pending": s.down.Pending(), "Archives": s.archiveRows(),
 		"LibraryDir": s.opt.LibraryDir, "Docs": len(s.lib.Docs()), "Tight": known && total+s.down.Pending() > free}
 	busy := false
 	for _, j := range s.down.Jobs() {
@@ -101,7 +101,7 @@ func (s *Server) contentData(r *http.Request) map[string]any {
 	checking, checked, newer, failed := s.kiwix.state(d["Archives"].([]archiveRow))
 	d["Checking"], d["Checked"], d["Newer"], d["Unchecked"] = checking, checked, newer, failed
 	busy = busy || checking
-	d["Cut"], d["Map"] = s.cut.view(), mapForm{Km: 25, Detail: 14}
+	d["Cut"], d["Maps"] = s.cut.view(), s.maps()
 	d["Busy"] = busy || s.cut.view().State == "downloading"
 	return d
 }

@@ -99,11 +99,11 @@ Under **Bulletins**, an announcer can publish notices that appear at the top of 
 
 ### What travels
 
-- Bulletins, board posts, community pages and collections, places on the map, and signing keys. A page added to a collection from another outpost shows up in it there too, once a parcel has brought it.
+- Bulletins, board posts, community pages and collections, places, trails and routes on the map, and signing keys. A page added to a collection from another outpost shows up in it there too, once a parcel has brought it.
 - Events from the calendar, and the answers people gave here to events elsewhere, with the names they used. Notes to the host stay behind.
 - Listings from plugins: market, jobs, supplies and requests, and businesses and public services from the directory. People in the directory stay at home.
 - Pictures, if ticked
-- Library files, maps and apps that you choose
+- Library files, maps and apps that you choose. A map up to 300 MB also opens in the app of the person who carries it.
 - New versions of OpenOutpost, and the dev kit, if ticked
 
 Reactions travel as numbers, such as three likes, and never say who they are from. Each outpost sends its own numbers, and only those of confirmed outposts are added up. Edits travel with all earlier versions, so people elsewhere can see what changed too. When you hide or delete something, that travels as well, and other outposts stop showing it. Pins, passwords, passkeys, contact methods, codes, settings and sample content never do.
@@ -195,7 +195,7 @@ What people wrote out of range is in `notes.jsonl`, one JSON object per line, in
 | --- | --- |
 | `ref` | 32 random hexadecimal digits. The ID it gets at every outpost is the first 20 hexadecimal digits of the SHA-256 of `openoutpost note v1`, a line break and `ref`. |
 | `kind` | `post`, `reply`, `page`, `collection` or `place` |
-| `title`, `body`, `author`, `category`, `parent`, `lat`, `lon`, `days` | As in the [API](API.md), all as text. `parent` is an ID, which may be that of another note. |
+| `title`, `body`, `author`, `category`, `parent`, `lat`, `lon`, `line`, `days` | As in the [API](API.md), all as text. `parent` is an ID, which may be that of another note. |
 | `written`, `changed` | Times in seconds. A copy with a later `changed` replaces another on the way. |
 | `proof` | The SHA-256 of `thing ID`, a zero byte and the writer's code, so that the code works later |
 | `pictures` | Each with `file`, such as `notes/ID.jpg` in the parcel, and `caption` |

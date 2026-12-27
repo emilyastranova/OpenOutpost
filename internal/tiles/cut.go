@@ -10,18 +10,101 @@ import (
 	"net/http"
 	"os"
 	"sort"
+	"sync"
 	"time"
 )
 
-// Cutter copies one area out of a map on a web server that can send parts of
-// a file.
+// Cutter copies one area out of a map: a file, or one on a web server that can
+// send parts of a file.
 type Cutter struct {
 	HTTP *http.Client
 	URL  string
 	Wait time.Duration // before trying again
+	File io.ReaderAt   // instead of a server
 
-	h    head
-	root []entry
+	mu     sync.Mutex
+	h      head
+	root   []entry
+	leaves map[uint64][]entry
+}
+
+// Cutter makes smaller maps out of this one.
+func (m *Map) Cutter() *Cutter { return &Cutter{File: m.f} }
+
+// open reads the start of the map, once.
+func (c *Cutter) open(ctx context.Context) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.root != nil {
+		return nil
+	}
+	b, err := c.read(ctx, 0, headerSize)
+	if err != nil {
+		return err
+	}
+	h, err := parseHead(b)
+	if err != nil {
+		return err
+	}
+	if b, err = c.read(ctx, h.RootOff, h.RootLen); err != nil {
+		return err
+	}
+	root, err := parseDir(b, h.DirComp)
+	if err != nil {
+		return err
+	}
+	c.h, c.root, c.leaves = h, root, map[uint64][]entry{}
+	return nil
+}
+
+func (c *Cutter) leaf(ctx context.Context, e entry) ([]entry, error) {
+	c.mu.Lock()
+	l, ok := c.leaves[e.offset]
+	c.mu.Unlock()
+	if ok {
+		return l, nil
+	}
+	b, err := c.read(ctx, c.h.LeafOff+e.offset, uint64(e.length))
+	if err != nil {
+		return nil, err
+	}
+	if l, err = parseDir(b, c.h.DirComp); err != nil {
+		return nil, err
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if len(c.leaves) > 200 {
+		clear(c.leaves)
+	}
+	c.leaves[e.offset] = l
+	return l, nil
+}
+
+// Tile reads one tile, for looking around before choosing an area. It also
+// tells whether the tile is compressed.
+func (c *Cutter) Tile(ctx context.Context, z, x, y uint32) ([]byte, bool, error) {
+	if z > 24 || x>>z > 0 || y>>z > 0 {
+		return nil, false, ErrNone
+	}
+	if err := c.open(ctx); err != nil {
+		return nil, false, err
+	}
+	id, l := tileID(z, x, y), c.root
+	for range 4 {
+		e, ok := find(l, id)
+		if !ok {
+			return nil, false, ErrNone
+		}
+		if e.run > 0 {
+			b, err := c.read(ctx, c.h.DataOff+e.offset, uint64(e.length))
+			return b, c.h.TileComp == 2, err
+		}
+		var err error
+		if l, err = c.leaf(ctx, e); err != nil {
+			return nil, false, err
+		}
+	}
+	return nil, false, errFormat
 }
 
 var ErrOffline = errors.New("could not reach the map server. This needs an Internet connection")
@@ -47,6 +130,13 @@ func (c *Cutter) get(ctx context.Context, off, n uint64) (io.ReadCloser, error) 
 func (c *Cutter) read(ctx context.Context, off, n uint64) ([]byte, error) {
 	if n > maxDir {
 		return nil, errFormat
+	}
+	if c.File != nil {
+		b := make([]byte, n)
+		if _, err := c.File.ReadAt(b, int64(off)); err != nil {
+			return nil, errFormat
+		}
+		return b, ctx.Err()
 	}
 	var last error
 	for try := range 4 {
@@ -82,19 +172,9 @@ type Plan struct {
 
 const maxTiles = 400_000
 
-// Plan finds the tiles for an area. It reads only the server's index.
+// Plan finds the tiles for an area. It reads only the index of the map.
 func (c *Cutter) Plan(ctx context.Context, box Box, maxZoom int) (*Plan, error) {
-	b, err := c.read(ctx, 0, 16384)
-	if err != nil {
-		return nil, err
-	}
-	if c.h, err = parseHead(b); err != nil {
-		return nil, err
-	}
-	if c.h.RootOff+c.h.RootLen > uint64(len(b)) {
-		return nil, errFormat
-	}
-	if c.root, err = parseDir(b[c.h.RootOff:c.h.RootOff+c.h.RootLen], c.h.DirComp); err != nil {
+	if err := c.open(ctx); err != nil {
 		return nil, err
 	}
 	p := &Plan{Box: box, MaxZoom: min(maxZoom, int(c.h.MaxZoom))}
@@ -150,11 +230,7 @@ func (c *Cutter) locate(ctx context.Context, l []entry, ids []uint64, p *Plan, d
 			}
 			j++
 		}
-		b, err := c.read(ctx, c.h.LeafOff+e.offset, uint64(e.length))
-		if err != nil {
-			return err
-		}
-		next, err := parseDir(b, c.h.DirComp)
+		next, err := c.leaf(ctx, e)
 		if err != nil {
 			return err
 		}

@@ -230,7 +230,7 @@ func matched(run []piece, j int) bool {
 	return false
 }
 
-var attribute = regexp.MustCompile(`\b(title|alt|aria-label|placeholder|data-ask|data-label)="([^"{}<>]*)"`)
+var attribute = regexp.MustCompile(`\b(title|alt|aria-label|placeholder|data-ask|data-label|label)="([^"{}<>]*)"`)
 
 func attributes(t string, f find, actions bool) string {
 	t = attribute.ReplaceAllStringFunc(t, func(a string) string {

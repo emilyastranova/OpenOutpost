@@ -207,7 +207,7 @@ func (s *Server) showBranding(w http.ResponseWriter, r *http.Request, status int
 	}
 	s.render(w, r, status, "branding", "Name and contacts", "operator", map[string]any{
 		"Address": s.config().Address, "Port": s.opt.HTTPSPort, "Next": s.addressFor(handleOf(name, short)), "New": s.unnamed(), "Short": short,
-		"Name": name, "B": b, "Error": msg, "Saved": r.URL.Query().Get("saved") != "", "ImageLimit": limit, "ImageUse": s.imageUse(),
+		"Name": name, "B": b, "Error": msg, "Saved": r.URL.Query().Get("saved") != "", "ImageLimit": limit, "ImageUse": s.imageUse(), "Kilometres": s.config().Kilometres,
 	})
 }
 
@@ -292,6 +292,9 @@ func (s *Server) brandingSave(w http.ResponseWriter, r *http.Request) {
 	if err == nil {
 		err = s.update(func(c *Config) error {
 			c.Name, c.Short, c.Branding, c.ImageLimit = name, short, next, limit
+			if duty.Steward() {
+				c.Kilometres = r.FormValue("units") == "km"
+			}
 			return nil
 		})
 	}

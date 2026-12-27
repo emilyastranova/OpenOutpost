@@ -66,6 +66,7 @@ type Config struct {
 	AccountsOnly bool `json:"accounts_only,omitempty"`
 	NoSignUp     bool `json:"no_sign_up,omitempty"`
 	ImageLimit   int  `json:"image_limit_mb,omitempty"` // space for contributed pictures
+	Kilometres   bool `json:"kilometres,omitempty"`     // instead of miles, for those who did not choose
 }
 
 type Server struct {
@@ -101,6 +102,7 @@ type Server struct {
 	acc     *accounts.Store
 	tiles   openMaps
 	cut     mapCut
+	world   worldMap
 	shelf   appQueue
 	deeps   deepSearches
 	down    *content.Manager
@@ -412,6 +414,7 @@ type view struct {
 	HasMap, HasApps      bool
 	V                    string
 	Lang                 string // the code of the language of this page
+	Metric               bool   // distances in kilometres, not miles
 	Langs                []spoken
 	LangNote             string // such as that nobody has checked the translation
 	Pulse                string
@@ -432,7 +435,7 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, page
 	v := view{
 		Outpost: s.sid(), Code: s.ownCode(), Hide: strings.Join(s.hides(r).list(), "."), Unnamed: s.unnamed(),
 		Brand: c.Branding, BrandV: c.Branding.version(),
-		Site: c.Name, Title: l.text(title), Lang: l.code(), Langs: s.choices(l), LangNote: l.note(), Section: section, Here: r.URL.RequestURI(),
+		Site: c.Name, Title: l.text(title), Lang: l.code(), Metric: s.metric(r), Langs: s.choices(l), LangNote: l.note(), Section: section, Here: r.URL.RequestURI(),
 		Eink: wantsEink(r), Theme: theme(r), Duty: s.duty(r), Duties: s.duties(r), User: s.user(r), Fresh: s.takeFresh(w, r), Saved: r.URL.Query().Get("saved") != "", AccountsOnly: c.AccountsOnly, Nav: s.plug.Nav(l.language()), Ways: s.plug.Ways(), Kept: s.plug.Kept(), HasMap: s.hasMap(), HasApps: s.hasKind("app"), V: l.v,
 		Rendered: time.Now().Unix(), Data: data, Demo: s.DemoEvery(), Pulse: pulse,
 	}
@@ -542,6 +545,8 @@ func (s *Server) setView(w http.ResponseWriter, r *http.Request) {
 		keep("lang", r.FormValue("lang"))
 	case v == "light" || v == "dark":
 		keep("theme", v)
+	case r.FormValue("units") == "mi" || r.FormValue("units") == "km":
+		keep("units", r.FormValue("units"))
 	case r.FormValue("view") == "eink":
 		keep("view", "eink")
 	default:
@@ -680,9 +685,14 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("POST /maps/places", s.placeSave)
 	m.HandleFunc("GET /maps/place/{id}", s.placePage)
 	m.HandleFunc("GET /maps/places.gpx", s.placesGPX)
+	m.HandleFunc("GET /maps/gpx/{id}", s.placeGPX)
 	m.HandleFunc("GET /maps/places.geojson", s.placesGeoJSON)
 	m.HandleFunc("POST /operator/places", s.need(accounts.Librarian, s.placesImport))
-	m.HandleFunc("POST /operator/content/map", s.need(accounts.Librarian, s.contentMap))
+	m.HandleFunc("GET /operator/content/map", s.need(accounts.Librarian, s.contentMap))
+	m.HandleFunc("POST /operator/content/map", s.need(accounts.Librarian, s.contentMapSave))
+	m.HandleFunc("GET /operator/content/map/size", s.need(accounts.Librarian, s.mapSize))
+	m.HandleFunc("GET /operator/content/map/find", s.need(accounts.Librarian, s.mapFind))
+	m.HandleFunc("GET /operator/content/world/{version}/{z}/{x}/{y}", s.need(accounts.Librarian, s.worldTile))
 
 	m.HandleFunc("GET /apps", s.appsPage)
 	m.HandleFunc("GET /operator/backup", s.need(accounts.Technician, s.backupPage))

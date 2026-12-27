@@ -33,6 +33,7 @@ type Note struct {
 	Parent   string    `json:"parent,omitempty"`
 	Lat      string    `json:"lat,omitempty"`
 	Lon      string    `json:"lon,omitempty"`
+	Line     string    `json:"line,omitempty"` // places: the course of a route
 	Days     string    `json:"days,omitempty"`
 	Written  int64     `json:"written"`
 	Changed  int64     `json:"changed"`         // newer copies replace older ones on the way

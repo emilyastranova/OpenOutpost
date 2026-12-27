@@ -251,7 +251,7 @@
     var sent = 0, first = null, bad = [], own = [];
     function one(n, C) {
       var q = { ref: n.ref, proof: n.proof, written: n.written };
-      ["kind", "title", "body", "author", "category", "parent", "replaces", "adding", "lat", "lon", "days"].forEach(function (k) { q[k] = n[k] || ""; });
+      ["kind", "title", "body", "author", "category", "parent", "replaces", "adding", "lat", "lon", "line", "days"].forEach(function (k) { q[k] = n[k] || ""; });
       if (n.mine) q.code = n.use || load("made", {})[n.parent] || ""; else q.brought = true;
       return all(n.pictures || [], function (p) { return C.picture("pictures/" + p.id + ".jpg").then(function (b) { if (!b) throw new Refused("a picture of it is no longer on this device"); return new Blob([b]); }); }).then(function (l) {
         return upload(l, false, "").then(function (ids) { ids.forEach(function (x, i) { x.caption = n.pictures[i].caption; }); q.images = (n.images || []).concat(ids); return send(q); });
@@ -330,7 +330,7 @@
   }
   each("form[data-outbox]", function (f) {
     // What is typed stays if the page is closed before it is sent.
-    var spot = "draft:" + f.getAttribute("data-outbox") + ":" + location.pathname + location.search, TYPED = ["title", "body", "lat", "lon"], was = load(spot, null);
+    var spot = "draft:" + f.getAttribute("data-outbox") + ":" + location.pathname + location.search, TYPED = ["title", "body", "lat", "lon", "line"], was = load(spot, null);
     function typed() { var o = {}, any = false; TYPED.forEach(function (n) { var e = f.elements[n]; if (e && e.value !== e.defaultValue) { o[n] = e.value; any = any || !!e.value.trim(); } }); keep(spot, any ? o : null); }
     if (was && !doc.querySelector(".error[role=alert]")) {
       TYPED.forEach(function (n) { if (was[n] && f.elements[n]) f.elements[n].value = was[n]; });
@@ -345,7 +345,7 @@
     f.addEventListener("submit", function (ev) {
       ev.preventDefault();
       var g = function (n) { var e = f.elements[n]; return e ? e.value : ""; };
-      var p = { kind: f.getAttribute("data-outbox"), title: g("title"), body: g("body"), author: g("author"), category: g("category"), replaces: g("replaces"), code: g("code"), parent: g("parent") || f.getAttribute("data-parent") || "", adding: g("adding"), lat: g("lat"), lon: g("lon"), days: g("days") };
+      var p = { kind: f.getAttribute("data-outbox"), title: g("title"), body: g("body"), author: g("author"), category: g("category"), replaces: g("replaces"), code: g("code"), parent: g("parent") || f.getAttribute("data-parent") || "", adding: g("adding"), lat: g("lat"), lon: g("lon"), line: g("line"), days: g("days") };
       var out = f.querySelector("[data-outbox-status]"), btn = f.querySelector("button:not([type=button]):not(.quiet)");
       var pick = f.querySelector("[type=file]"), files = pick ? pick.files : [], full = !!f.querySelector("[name=quality][value=full]:checked");
       p.images = [];
@@ -932,6 +932,10 @@
     shelving.then(end, end);
     return shelving;
   }
+  // keepPage saves a page of the menu now, for something that needs it.
+  store.keepPage = function (u) {
+    return !can ? Promise.resolve() : worker.then(function () { return store.cache("saved"); }).then(function (c) { return savePage(c, u); }).then(function (s) { var menu = load("menu", {}); menu[u] = s.more; keep("menu", menu); return shelve(true); }).catch(function () {});
+  };
   store.shelve = shelve;
   // Collections that only this device knows can be chosen for a new page.
   var col = $('form[data-outbox="page"] select[name=parent]') || $('form[data-outbox="page"]');

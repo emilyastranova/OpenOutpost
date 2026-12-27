@@ -1,0 +1,19 @@
+{{define "scripts"}}<script src="/static/map.js?v={{.V}}" defer></script>
+<script src="/static/mapcut.js?v={{.V}}" defer></script>
+{{end}}
+{{define "content"}}{{$d := .Data}}{{$f := $d.F}}<div class="wrap"><p class="crumb"><a href="/operator/content#maps">Library content</a></p><h1>Get a map</h1>
+{{if $f.Error}}<p class="error" role="alert">{{t $f.Error}}.</p>{{end}}
+<form method="post" action="/operator/content/map" class="form wide" data-cut data-area="{{$f.Area}}" data-here="{{$d.Here}}">
+<label>Cut it out of<select name="from"><option value="">The map of the world, over the Internet</option>{{range $d.Maps}}<option value="{{.Path}}"{{if eq .Path $f.From}} selected{{end}}>{{.Title}}, which is here already</option>{{end}}</select></label>
+<label>Town, park, address or coordinates<input name="where" maxlength="200" value="{{$f.Where}}" placeholder="Moab, Utah"></label>
+<p><button name="do" value="find" data-cut-find>Search</button> <span class="hint">OpenStreetMap answers the search, and sees what you search for.</span></p>
+<div data-cut-found>{{if and $f.Searched (not $f.Found)}}<p>Nothing was found. Try a larger place nearby, or coordinates.</p>{{end}}</div>
+<div data-cut-plain>{{range $i, $x := $f.Found}}<label class="radio"><input type="radio" name="area" value="{{$x.Area}}"{{if eq $i 0}} checked{{end}}> <span>{{$x.Full}}</span></label>{{end}}{{if and $f.Area (not $f.Found)}}<label class="radio"><input type="radio" name="area" value="{{$f.Area}}" checked> <span>The area you chose</span></label>{{end}}{{if or $f.Found $f.Area}}<label class="radio"><input type="radio" name="area" value=""> <span>Around the coordinates above</span></label>{{end}}</div>
+<div data-cut-map hidden><p>Drag the frame, or its corners, around the area you want.</p><div class="map" data-map="cut" data-units="{{if .Metric}}km{{else}}mi{{end}}" data-maps="{{$d.JSON}}" hidden><canvas tabindex="0" role="application" aria-label="Map. Arrow keys move it, plus and minus zoom. Enter puts the frame in the middle."></canvas><div class="map-marks" data-map-marks></div>
+<div class="map-buttons"><button type="button" data-zoom="1" aria-label="Zoom in">+</button><button type="button" data-zoom="-1" aria-label="Zoom out">−</button><button type="button" data-locate hidden aria-label="Show where I am">◎</button></div>
+<p class="map-scale" data-map-scale></p><p class="map-credit" data-map-credit></p></div></div>
+<div class="print-options"><label>Reaching this far each way<select name="reach">{{range $d.Reach}}<option value="{{.}}"{{if eq . $f.Reach}} selected{{end}}>{{.}} {{if $.Metric}}km{{else}}miles{{end}}</option>{{end}}</select></label>
+<label>Detail<select name="detail"><option value="15"{{if eq $f.Detail 15}} selected{{end}}>Every house and footpath</option><option value="14"{{if eq $f.Detail 14}} selected{{end}}>Streets and paths</option><option value="12"{{if eq $f.Detail 12}} selected{{end}}>Main roads and towns</option></select></label>
+<label>Name<input name="name" maxlength="60" value="{{$f.Name}}"></label></div>
+<p class="cut-size" data-cut-size aria-live="polite">{{if $f.Ready}}This map is {{size $f.Bytes}}.{{if $f.Replaces}} It takes the place of the one with this name.{{end}}{{else}}The size is shown here before anything is saved.{{end}}</p>
+<p><button name="do" value="check" data-cut-check>See how large it is</button> <button name="do" value="download" class="main" data-cut-go{{if not $f.Ready}} disabled{{end}}>Make this map</button></p></form></div>{{end}}

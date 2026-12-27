@@ -209,6 +209,9 @@ func (s *Server) collect(what string, all bool, when span, h hiding) (string, []
 			if when.has(time.Unix(p.Time, 0)) {
 				x := pagePart(p, all)
 				at := p.Label + " at " + p.Lat() + ", " + p.Lon()
+				if p.IsRoute() {
+					at = p.Label + ", " + p.InMiles() + " miles (" + p.InKm() + " km), starts at " + p.Lat() + ", " + p.Lon()
+				}
 				x.HTML, x.Text = "<p>"+at+"</p>"+x.HTML, at+"\n\n"+x.Text
 				out = append(out, x)
 			}

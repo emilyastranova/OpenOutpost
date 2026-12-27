@@ -207,7 +207,7 @@
   // wire is a note as it travels.
   function wire(n) {
     var o = {};
-    ["ref", "kind", "title", "body", "author", "category", "parent", "lat", "lon", "days", "written", "changed", "proof"].forEach(function (k) { if (n[k]) o[k] = n[k]; });
+    ["ref", "kind", "title", "body", "author", "category", "parent", "lat", "lon", "line", "days", "written", "changed", "proof"].forEach(function (k) { if (n[k]) o[k] = n[k]; });
     if (n.pictures && n.pictures.length) o.pictures = n.pictures.map(function (p) { return { file: "notes/" + p.id + ".jpg", caption: p.caption || "" }; });
     return o;
   }
@@ -215,7 +215,7 @@
   function sound(o) {
     if (!o || !/^[0-9a-f]{32}$/.test(o.ref) || !(o.kind in KINDS) || o.parent && !/^([0-9a-f]{20}|none)$/.test(o.parent)) return null;
     var n = { ref: o.ref, kind: o.kind, written: Number(o.written) || 0, changed: Number(o.changed) || 0, pictures: [] };
-    ["title", "body", "author", "category", "parent", "lat", "lon", "days", "proof"].forEach(function (k) { if (typeof o[k] === "string") n[k] = o[k].slice(0, 102400); });
+    ["title", "body", "author", "category", "parent", "lat", "lon", "line", "days", "proof"].forEach(function (k) { if (typeof o[k] === "string") n[k] = o[k].slice(0, 102400); });
     (Array.isArray(o.pictures) ? o.pictures : []).slice(0, 6).forEach(function (p) { var m = /^notes\/([0-9a-f]{20})\.jpg$/.exec(p && p.file); if (m) n.pictures.push({ id: m[1], caption: String(p.caption || "").slice(0, 200) }); });
     return n;
   }
@@ -371,7 +371,7 @@
     });
   }
   // Files that a browser can open by itself, as the outpost would send them.
-  var OPENS = { pdf: "application/pdf", mp4: "video/mp4", m4v: "video/mp4", webm: "video/webm", ogv: "video/ogg", mp3: "audio/mpeg", ogg: "audio/ogg", opus: "audio/ogg", m4a: "audio/mp4", wav: "audio/wav", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", gif: "image/gif", webp: "image/webp", txt: "text/plain; charset=utf-8", md: "text/plain; charset=utf-8", epub: "application/epub+zip", html: "text/html; charset=utf-8", htm: "text/html; charset=utf-8" };
+  var OPENS = { pdf: "application/pdf", mp4: "video/mp4", m4v: "video/mp4", webm: "video/webm", ogv: "video/ogg", mp3: "audio/mpeg", ogg: "audio/ogg", opus: "audio/ogg", m4a: "audio/mp4", wav: "audio/wav", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", gif: "image/gif", webp: "image/webp", txt: "text/plain; charset=utf-8", md: "text/plain; charset=utf-8", epub: "application/epub+zip", pmtiles: "application/octet-stream", html: "text/html; charset=utf-8", htm: "text/html; charset=utf-8" };
   // keepFiles puts them with the saved pages. p.kept and p.left say which.
   function keepFiles(p) {
     p.kept = []; p.left = [];
@@ -392,6 +392,10 @@
             if (/html/.test(type)) head["Content-Security-Policy"] = "sandbox allow-scripts allow-popups allow-forms allow-modals"; // like at an outpost
             return o.cache("saved").then(function (c) { return c.put(url, new Response(b, { headers: head })); }).then(function () {
               return work(["files"], "readwrite", function (s) { s.put({ id: id, url: url, name: name, title: info.title || name.replace(/\.\w+$/, ""), origin: info.origin || "", license: info.license || "", size: f.size, type: type, key: p.key, from: p.manifest.outpost, got: Date.now() }); });
+            }).then(function () {
+              if (!/\.pmtiles$/.test(name)) return;
+              var m = { path: "own/" + id, title: (info.title || name.replace(/\.\w+$/, "")) + " (you carry it)", own: true, url: url, size: f.size, version: "own" };
+              o.keep("ownmaps", o.load("ownmaps", []).filter(function (x) { return x.path !== m.path; }).concat([m]));
             });
           });
         }).then(function () { p.kept.push(f.path); }, function () { p.left.push(f.path); });
@@ -450,7 +454,7 @@
         if (v.type === "contribution") {
           if (![r.id, r.replaces || r.id, r.parent || r.id].every(function (y) { return /^[0-9a-f]{20}$/.test(y); })) return; // it becomes part of an address
           if (r.kind === "key" || r.expires && r.expires * 1000 < Date.now()) return;
-          var t = { id: r.id, root: r.replaces || r.id, kind: r.kind, title: r.title || "", body: r.body || "", who: r.author || "", category: r.category || "", expires: r.expires, time: r.time, parent: r.parent, images: r.images || [], geo: r.geo, from: i, replies: [], first: r.time, ids: [i.id] };
+          var t = { id: r.id, root: r.replaces || r.id, kind: r.kind, title: r.title || "", body: r.body || "", who: r.author || "", category: r.category || "", expires: r.expires, time: r.time, parent: r.parent, images: r.images || [], geo: r.geo, line: r.line || "", from: i, replies: [], first: r.time, ids: [i.id] };
           var one = r.kind !== "bulletin" && !r.fingerprint && r.user && people[i.key + "/" + r.user];
           if (one && one.since <= r.time) { t.who = one.name; t.person = one; }
           var k = i.key + t.root, old = newest[k];
@@ -469,7 +473,7 @@
       x[2].forEach(function (n) {
         if (n.replaces) return; // the page it changes is at the outpost
         var id = noteId(n.ref), lat = parseFloat(n.lat), lon = parseFloat(n.lon), page = n.kind === "collection";
-        newest["note" + id] = { id: id, root: id, kind: page ? "page" : n.kind, title: n.title || "", body: n.body || "", who: n.author || "", category: page ? "collection" : n.category || "", time: n.changed || n.written, first: n.written, parent: n.parent, images: n.pictures || [], geo: isFinite(lat) && isFinite(lon) ? { lat: lat, lon: lon } : null, from: { key: "", ok: null, stamp: n.changed, got: n.got || n.written * 1000 }, replies: [], ids: [n.ref], note: n };
+        newest["note" + id] = { id: id, root: id, kind: page ? "page" : n.kind, title: n.title || "", body: n.body || "", who: n.author || "", category: page ? "collection" : n.category || "", time: n.changed || n.written, first: n.written, parent: n.parent, images: n.pictures || [], line: n.line || "", geo: isFinite(lat) && isFinite(lon) ? { lat: lat, lon: lon } : null, from: { key: "", ok: null, stamp: n.changed, got: n.got || n.written * 1000 }, replies: [], ids: [n.ref], note: n };
       });
       Object.keys(newest).forEach(function (k) { by[newest[k].root] = newest[k]; });
       Object.keys(newest).forEach(function (k) {

@@ -11,4 +11,5 @@
 {{end}}{{if .Duty.Announcer}}<label>Official contacts <span class="hint">one per line: who | phone, radio channel or place | note</span><textarea name="contacts" rows="8" placeholder="Town clinic | 555-0100 | Open day and night">{{$d.B.ContactLines}}</textarea></label>
 <label>About <span class="hint">optional, shown with the contacts</span><textarea name="about" data-md rows="6">{{$d.B.About}}</textarea></label>{{mdhelp}}
 {{end}}{{if .Duty.Steward}}<label>Space for contributed pictures, in MB <span class="hint">{{size $d.ImageUse}} used so far</span><input type="number" name="image_limit" min="1" value="{{$d.ImageLimit}}"></label>
+<label>Distances on the map in<select name="units"><option value="mi">miles</option><option value="km"{{if $d.Kilometres}} selected{{end}}>kilometers</option></select><span class="hint">Everyone can choose for themselves.</span></label>
 {{end}}<button>Save</button></form></div>{{end}}

@@ -199,6 +199,9 @@ func (p post) api() map[string]any {
 	}
 	if p.Geo != nil {
 		m["lat"], m["lon"] = p.Geo.Lat, p.Geo.Lon
+		if p.IsRoute() {
+			m["line"], m["km"] = p.Line, json.Number(p.Km())
+		}
 	}
 	if p.Collection() {
 		m["closed"] = p.Closed
@@ -450,7 +453,8 @@ func (s *Server) apiCreate(w http.ResponseWriter, r *http.Request) {
 		Brought                                                     bool   // for someone else
 		Adding                                                      string // collections: "helpers" or anything else
 		Images                                                      []store.Image
-		Lat, Lon, Days                                              any // numbers, or text from a form
+		Line                                                        string // of a route
+		Lat, Lon, Days                                              any    // numbers, or text from a form
 	}
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
 		apiError(w, r, 400, "send a JSON object")
@@ -473,7 +477,7 @@ func (s *Server) apiCreate(w http.ResponseWriter, r *http.Request) {
 		return t
 	}
 	if in.Brought {
-		p, err := s.takeNote(carry.Note{Ref: in.Ref, Kind: in.Kind, Title: in.Title, Body: in.Body, Author: in.Author, Category: in.Category, Parent: in.Parent, Lat: text(in.Lat), Lon: text(in.Lon), Days: text(in.Days), Written: in.Written, Proof: in.Proof}, in.Images, s.actor(r, ""))
+		p, err := s.takeNote(carry.Note{Ref: in.Ref, Kind: in.Kind, Title: in.Title, Body: in.Body, Author: in.Author, Category: in.Category, Parent: in.Parent, Lat: text(in.Lat), Lon: text(in.Lon), Line: in.Line, Days: text(in.Days), Written: in.Written, Proof: in.Proof}, in.Images, s.actor(r, ""))
 		if err != nil {
 			apiError(w, r, 400, err.Error())
 			return
@@ -511,7 +515,7 @@ func (s *Server) apiCreate(w http.ResponseWriter, r *http.Request) {
 	if in.Kind == collectionKind {
 		in.Kind, in.Category = store.Page, collectionKind
 	}
-	rec, code, err := s.contributeAs(store.Record{ID: carry.NoteID(in.Ref), Written: written(in.Written), Closed: in.Adding == "helpers", Kind: in.Kind, Title: in.Title, Body: in.Body, Author: in.Author, Category: in.Category, Parent: in.Parent, Replaces: in.Replaces, Images: in.Images, Geo: point(text(in.Lat), text(in.Lon)), Expires: days}, s.actor(r, in.Code))
+	rec, code, err := s.contributeAs(store.Record{ID: carry.NoteID(in.Ref), Written: written(in.Written), Closed: in.Adding == "helpers", Kind: in.Kind, Title: in.Title, Body: in.Body, Author: in.Author, Category: in.Category, Parent: in.Parent, Replaces: in.Replaces, Images: in.Images, Geo: point(text(in.Lat), text(in.Lon)), Line: in.Line, Expires: days}, s.actor(r, in.Code))
 	if err != nil {
 		apiError(w, r, 400, err.Error())
 		return

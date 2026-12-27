@@ -121,7 +121,7 @@ func (s *Server) history(w http.ResponseWriter, r *http.Request) {
 			if old.Category != x.Category {
 				v.NewKind = v.Label
 			}
-			v.Moved = old.Geo != nil && x.Geo != nil && *old.Geo != *x.Geo
+			v.Moved = old.Geo != nil && x.Geo != nil && (*old.Geo != *x.Geo || old.Line != x.Line)
 			v.Came, v.Went = without(x.Images, old.Images), without(old.Images, x.Images)
 			v.Notes = s.collectionNotes(old, x)
 			v.Unchanged = v.Notes == nil && v.NewTitle == nil && v.NewBody == nil && v.NewKind == "" && !v.Moved && len(v.Came)+len(v.Went) == 0

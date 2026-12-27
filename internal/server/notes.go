@@ -111,7 +111,7 @@ func (s *Server) takeNote(n carry.Note, images []store.Image, by actor) (posted,
 	case collectionKind:
 		rec.Kind, rec.Category = store.Page, collectionKind
 	case store.Place:
-		rec.Geo, rec.Expires = point(n.Lat, n.Lon), expiry(n.Days)
+		rec.Geo, rec.Line, rec.Expires = point(n.Lat, n.Lon), n.Line, expiry(n.Days)
 	case store.Post, store.Reply, store.Page:
 	default:
 		return out, errors.New("this cannot be posted by someone else")

@@ -1,11 +1,17 @@
 {{define "scripts"}}<script src="/static/map.js?v={{.V}}" defer></script>
 <script src="/static/mapprint.js?v={{.V}}" defer></script>
+<script src="/static/maproute.js?v={{.V}}" defer></script>
 {{end}}
 {{define "content"}}{{$d := .Data}}{{$v := .}}<div class="wrap"><h1>Map</h1>
-{{if $d.Maps}}<div class="map-tools"><label>Map<select data-map-pick>{{range $d.Maps}}<option value="{{.Path}}">{{.Title}}</option>{{end}}</select></label> <label>Show<select data-map-style><option value="street">Streets</option><option value="trail">Trails</option></select></label> <button type="button" data-map-print-open aria-expanded="false" hidden>Print a map</button> <button type="button" data-map-save hidden>Save this map on this device</button> <span data-map-status role="status"></span></div>{{else}}<p>There is no street map here yet.{{if .Duty.Librarian}} <a href="/operator/content#maps">Get one while you have Internet</a>.{{end}} Places still work, and show how far apart they are.</p>{{end}}
-<div class="map" data-map data-maps="{{$d.JSON}}" hidden><canvas tabindex="0" role="application" aria-label="Map. Arrow keys move it, plus and minus zoom. The places on it are also listed below."></canvas><div class="map-marks" data-map-marks></div>
+{{if not $d.Maps}}<p>There is no street map here yet.{{if .Duty.Librarian}} <a href="/operator/content/map">Get one while you have Internet</a>.{{end}} Places and routes still work, and show how far apart they are.</p>{{end}}
+<div class="map-tools"><label{{if not $d.Maps}} hidden{{end}}>Map<select data-map-pick>{{range $d.Maps}}<option value="{{.Path}}">{{.Title}}</option>{{end}}</select></label> <label>Show<select data-map-style><option value="street">Streets</option><option value="trail">Trails</option></select></label> <form method="post" action="/view"><input type="hidden" name="back" value="/maps"><label>Distances in<select name="units" data-map-units><option value="mi">miles</option><option value="km"{{if .Metric}} selected{{end}}>kilometers</option></select></label><noscript><button>Use</button></noscript></form> <button type="button" class="main" data-route-open aria-expanded="false" hidden>Draw a route</button> <button type="button" data-map-print-open aria-expanded="false" hidden>Print a map</button></div>
+<div class="map" data-map data-units="{{if .Metric}}km{{else}}mi{{end}}" data-maps="{{$d.JSON}}" hidden><canvas tabindex="0" role="application" aria-label="Map. Arrow keys move it, plus and minus zoom. The places on it are also listed below."></canvas><div class="map-marks" data-map-marks></div>
 <div class="map-buttons"><button type="button" data-zoom="1" aria-label="Zoom in">+</button><button type="button" data-zoom="-1" aria-label="Zoom out">−</button><button type="button" data-locate hidden aria-label="Show where I am">◎</button></div>
 <p class="map-scale" data-map-scale></p><p class="map-credit" data-map-credit></p></div>
+<div class="form route" data-route hidden><h2>Draw a trail or route</h2><p data-route-long aria-live="polite"></p>
+<label class="radio"><input type="checkbox" data-route-follow checked> <span>Follow trails and roads that are on the map</span></label>
+<p><button type="button" class="quiet" data-route-undo disabled>Undo</button> <button type="button" class="quiet" data-route-clear disabled>Clear</button> <button type="button" class="quiet" data-route-record hidden>Record where I go</button> <button type="button" class="main" data-route-done disabled>Name and save it</button> <button type="button" class="quiet" data-route-close>Close</button></p>
+<p data-route-note role="status"></p><label>Or add a track from a GPS or another app (.gpx)<input type="file" data-route-file accept=".gpx"></label></div>
 <form class="form map-print" data-map-print hidden><h2>Print a map</h2>
 <p>Drag the corners of the frame on the map around the area you want. <button type="button" class="quiet" data-print-here>Bring the frame here</button></p>
 <div class="print-options"><label>Scale<select name="scale"><option value="0">Fit it on one sheet</option><option value="12000">1:12,000, very close</option><option value="24000">1:24,000, for hiking</option><option value="50000">1:50,000, for long routes</option><option value="100000">1:100,000, for driving</option><option value="250000">1:250,000, for a whole region</option></select></label>
@@ -13,18 +19,20 @@
 <label>Direction<select name="turn"><option value="auto">Whichever fits best</option><option value="up">Upright</option><option value="across">Sideways</option></select></label>
 <label>Grid<select name="grid"><option value="utm">UTM, as on most GPS units</option><option value="degrees">Latitude and longitude</option><option value="none">None</option></select></label></div>
 <label>Title<input name="title" maxlength="60"></label>
-<label class="radio"><input type="checkbox" name="places" checked> <span>Show places marked by people here</span></label>
+<label class="radio"><input type="checkbox" name="places" checked> <span>Show places and routes marked by people here</span></label>
 <label class="radio"><input type="checkbox" name="black"> <span>Black and white</span></label>
 <p data-print-plan aria-live="polite"></p>
 <p><button class="main" data-print-make>Make the sheets</button> <button type="button" data-print-go hidden>Print</button> <span data-print-status role="status"></span></p>
 <p class="hint">In the print window, choose 100% or “Actual size”, or the scale will be off. The scale bars stay right either way. To keep a file, choose “Save as PDF” there.</p>
 <div class="print-sheets" data-print-sheets></div></form>
 <div class="map-picked" data-map-picked hidden></div>
+<details class="offmaps"><summary>Maps on this device</summary><p><button type="button" data-map-save hidden>Save this map on this device</button> <a class="button" data-map-give download hidden>Get this map as a file</a> <span data-map-status role="status"></span></p>
+<p class="hint">The file is for handing on. Another phone opens it here, and an outpost takes it into its library.</p><div class="form" data-map-open-box hidden><label>Open a map file that someone gave you (.pmtiles)<input type="file" data-map-open accept=".pmtiles"></label></div></details>
 <noscript><p class="notice">Drawing the map needs scripts. The places below work without them.</p></noscript>
-<section id="places"><h2>Places</h2>
-{{if $d.Places}}<ul class="list places" data-places>{{range $d.Places}}<li class="item" id="p-{{.ID}}" data-lat="{{.Lat}}" data-lon="{{.Lon}}" data-kind="{{.Category}}" data-letter="{{.Letter}}"><a href="{{.URL}}"><strong>{{.Title}}</strong></a>
-<p class="meta"><span class="cat">{{t .Label}}</span> <span class="coords">{{.Lat}}, {{.Lon}}</span>, {{date .Time}} {{template "tag" .Prov}}</p></li>{{end}}</ul>
-<p>Take the places to another map app: <a href="/maps/places.gpx">.gpx</a> <a href="/maps/places.geojson">.geojson</a></p>{{else}}<p>Nobody has marked a place yet.</p>{{end}}</section>
-<section id="add"><h2>Mark a place</h2><p class="hint" data-map-hint hidden>Press “Mark a place here” on the map, or hold a finger on it, to fill in the position.</p>{{template "placeform" args $d $v}}</section>
-{{if .Duty.Librarian}}<section><h2>Add places from a file</h2><form method="post" action="/operator/places" enctype="multipart/form-data" class="form"><label>Waypoints from a GPS or map app (.gpx)<input type="file" name="gpx" accept=".gpx" required></label><button>Add them</button></form></section>{{end}}
+<section id="places"><h2>Places and routes</h2>
+{{if $d.Places}}<ul class="list places" data-places>{{range $d.Places}}<li class="item" id="p-{{.ID}}" data-lat="{{.Lat}}" data-lon="{{.Lon}}" data-kind="{{.Category}}" data-letter="{{.Letter}}"{{if .IsRoute}} data-line="{{.Line}}"{{end}}><a href="{{.URL}}"><strong>{{.Title}}</strong></a>
+<p class="meta"><span class="cat">{{t .Label}}</span> {{if .IsRoute}}<span data-km="{{.Km}}">{{if $v.Metric}}{{.InKm}} km{{else}}{{.InMiles}} miles{{end}}</span>, from {{end}}<span class="coords">{{.Lat}}, {{.Lon}}</span>, {{date .Time}} {{template "tag" .Prov}}</p></li>{{end}}</ul>
+<p>Take the places and routes to another map app: <a href="/maps/places.gpx">.gpx</a> <a href="/maps/places.geojson">.geojson</a></p>{{else}}<p>Nobody has marked a place yet.</p>{{end}}</section>
+<section id="add"><h2>{{if $d.Draft.Replaces}}Change it{{else}}Mark a place{{end}}</h2><p class="hint" data-map-hint hidden>Press “Mark a place here” on the map, or hold a finger on it, to fill in the position.</p>{{template "placeform" args $d $v}}</section>
+{{if .Duty.Librarian}}<section><h2>Add places and routes from a file</h2><form method="post" action="/operator/places" enctype="multipart/form-data" class="form"><label>Waypoints, tracks and routes from a GPS or map app (.gpx)<input type="file" name="gpx" accept=".gpx" required></label><button>Add them</button></form></section>{{end}}
 </div>{{end}}

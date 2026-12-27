@@ -87,8 +87,9 @@ curl http://OUTPOST:8080/api/v1/posts -H 'Content-Type: application/json' \
 | `title` | Needed for posts and pages, up to 140 characters |
 | `body` | Markdown, or a clearsigned PGP message. For signed posts and pages, the first signed line is the title. |
 | `author` | Optional. Names that belong to an account are refused. |
-| `category` | Posts: `news`, `notice`, `need`, `offer` or `note`. Places: `water`, `food`, `health`, `shelter`, `power`, `radio`, `meeting`, `outpost`, `hazard`, `closed` or `other`. |
+| `category` | Posts: `news`, `notice`, `need`, `offer` or `note`. Places: `water`, `food`, `health`, `shelter`, `power`, `radio`, `meeting`, `outpost`, `hazard`, `closed` or `other`. Places with a `line`: `walk`, `bike`, `horse`, `drive`, `boat` or `closed`. |
 | `lat`, `lon` | Places: the position in degrees |
+| `line` | Places: the course of a trail or route, as an [encoded polyline](https://developers.google.com/maps/documentation/utilities/polylinealgorithm) with five decimals. Spaces divide separate parts. `lat` and `lon` are then taken from its start. Lines over 2,000 points are thinned out. |
 | `days` | Places: how long to show it, if not for good |
 | `parent` | Replies: the post's ID. Pages: the ID of the collection it goes in. When changing a page, leave it out to keep the page where it is, or send `none` to take it out. |
 | `adding` | Collections: `helpers` if only the person who started it and their helpers may add pages. Everyone may otherwise. |
@@ -116,7 +117,7 @@ Before signing, register a key with `POST keys` and `{"public_key": "-----BEGIN 
 
 ## Maps
 
-Maps are `.pmtiles` files in the library, and can be fetched whole from `/files/PATH`. Single tiles are at `/maps/tiles/VERSION/Z/X/Y/PATH`, as gzipped Mapbox vector tiles in the [Protomaps layout](https://docs.protomaps.com/basemaps/layers). `VERSION` can be any word and only serves to refresh caches. Places are also at `/maps/places.gpx`.
+Maps are `.pmtiles` files in the library, and can be fetched whole from `/files/PATH`. Single tiles are at `/maps/tiles/VERSION/Z/X/Y/PATH`, as gzipped Mapbox vector tiles in the [Protomaps layout](https://docs.protomaps.com/basemaps/layers). `VERSION` can be any word and only serves to refresh caches. Places and routes are also at `/maps/places.gpx`, and a single one at `/maps/gpx/ID`.
 
 ## Parcels
 

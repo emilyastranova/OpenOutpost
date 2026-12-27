@@ -72,6 +72,7 @@ type Record struct {
 	PublicKey   string   `json:"public_key,omitempty"`
 	Images      []Image  `json:"images,omitempty"`
 	Geo         *Geo     `json:"geo,omitempty"`     // places
+	Line        string   `json:"line,omitempty"`    // places: the course of a trail or route
 	Expires     int64    `json:"expires,omitempty"` // when it stops being shown, or 0
 	Closed      bool     `json:"closed,omitempty"`  // collections: only the owner and helpers add pages
 	Without     []string `json:"without,omitempty"` // collections: pages taken out of it

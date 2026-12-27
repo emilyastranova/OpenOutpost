@@ -151,7 +151,7 @@
           if (t.geo) {
             var p = el("p", "", "coords"), at = t.geo.lat.toFixed(5) + "," + t.geo.lon.toFixed(5);
             p.textContent = at.replace(",", ", "); s.appendChild(p);
-            p = el("p"); p.appendChild(link("Show on the map", "/maps#at=" + at, "button")); s.appendChild(p);
+            p = el("p"); p.appendChild(link("Show on the map", t.line ? "/maps#show=" + t.root : "/maps#at=" + at, "button")); s.appendChild(p);
           }
           if (t.category === "collection") {
             var c = el("section"), u = el("ul", "", "list"), l = pagesOf(t); c.id = "pages";
@@ -251,7 +251,7 @@
             if (files.length) w.appendChild(section("Files you carry", files.map(function (f) { var li = el("li", "", "item"), a = link("", "/carry/item/" + f.id); a.appendChild(el("strong", f.title)); li.appendChild(a); li.appendChild(el("p", "from " + f.from, "meta")); return li; })));
           },
           "/maps": function (d) {
-            var l = of("place", d).filter(function (t) { return t.geo; }).map(function (t) { var li = row(t), m = li.querySelector(".meta"); m.insertBefore(doc.createTextNode(" "), m.firstChild); m.insertBefore(el("span", big(t.category || "place"), "cat"), m.firstChild); li.id = "p-" + t.id; li.setAttribute("data-carried", ""); li.setAttribute("data-lat", t.geo.lat); li.setAttribute("data-lon", t.geo.lon); li.setAttribute("data-kind", (t.category || "other").replace(/\W/g, "")); li.setAttribute("data-letter", titleOf(t).charAt(0).toUpperCase()); return li; }), u = d.querySelector("[data-places]");
+            var l = of("place", d).filter(function (t) { return t.geo; }).map(function (t) { var li = row(t), m = li.querySelector(".meta"); m.insertBefore(doc.createTextNode(" "), m.firstChild); m.insertBefore(el("span", ({ walk: "On foot", bike: "By bike", horse: "By horse", drive: "By vehicle", boat: "By boat" })[t.category] || big(t.category || "place"), "cat"), m.firstChild); li.id = "p-" + t.id; li.setAttribute("data-carried", ""); li.setAttribute("data-lat", t.geo.lat); li.setAttribute("data-lon", t.geo.lon); if (t.line) li.setAttribute("data-line", t.line); li.setAttribute("data-kind", (t.category || "other").replace(/\W/g, "")); li.setAttribute("data-letter", t.line ? "~" : titleOf(t).charAt(0).toUpperCase()); return li; }), u = d.querySelector("[data-places]");
             if (!l.length) return;
             if (!u) { u = el("ul", "", "list places"); u.setAttribute("data-places", ""); u.setAttribute("data-carried", ""); before(d, "#places p", u); }
             l.forEach(function (li) { u.appendChild(li); });

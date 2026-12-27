@@ -171,10 +171,11 @@
 {{define "placeform"}}{{$d := index . 0}}{{$v := index . 1}}{{with $d.Draft}}{{if .Error}}<p class="error" role="alert">Not saved: {{t .Error}}.</p>{{end}}
 <form method="post" action="/maps/places" enctype="multipart/form-data" class="form" data-outbox="place" data-place-form><input type="hidden" name="replaces" value="{{.Replaces}}">
 <label>Name<input name="title" maxlength="140" required value="{{.Title}}"></label>
-<label>Kind<select name="category">{{$c := .Category}}{{range $d.Kinds}}<option value="{{.ID}}"{{if eq .ID $c}} selected{{end}}>{{t .Name}}</option>{{end}}</select></label>
-<div class="pair"><label>Latitude<input name="lat" required inputmode="text" maxlength="40" value="{{.Lat}}" placeholder="38.57331"></label><label>Longitude<input name="lon" inputmode="text" maxlength="40" value="{{.Lon}}" placeholder="-109.54984"></label></div>
-<p class="hint" data-place-hint>You can paste both numbers into the first box.</p>
+<label>Kind<select name="category">{{$c := .Category}}{{$l := .Line}}<optgroup label="Places"{{if $l}} hidden disabled{{end}}>{{range $d.Kinds}}<option value="{{.ID}}"{{if and (eq .ID $c) (not $l)}} selected{{end}}>{{t .Name}}</option>{{end}}</optgroup><optgroup label="Trails and routes"{{if not $l}} hidden disabled{{end}}>{{range $d.Routes}}<option value="{{.ID}}"{{if and (eq .ID $c) $l}} selected{{end}}>{{t .Name}}</option>{{end}}</optgroup></select></label>
+<input name="line" value="{{.Line}}" hidden><p data-line-box{{if not .Line}} hidden{{end}}>The line you drew. <span data-line-sum></span>{{if $d.JSON}} <button type="button" class="quiet" data-line-edit>Change the line</button> <button type="button" class="quiet" data-line-drop>Remove the line</button>{{else if .Replaces}} <a href="/maps?edit={{.Replaces}}">Change the line on the map</a>{{end}}</p>
+<div class="pair" data-place-pair{{if .Line}} hidden{{end}}><label>Latitude<input name="lat" required inputmode="text" maxlength="40" value="{{.Lat}}" placeholder="38.57331"></label><label>Longitude<input name="lon" inputmode="text" maxlength="40" value="{{.Lon}}" placeholder="-109.54984"></label></div>
+<p class="hint" data-place-hint{{if .Line}} hidden{{end}}>You can paste both numbers into the first box.</p>
 <label>Details <span class="hint">optional, such as opening times or what to bring</span><textarea name="body" data-md rows="4">{{.Body}}</textarea></label>{{mdhelp}}
 <label>Show it for<select name="days"><option value="0">Until someone changes it</option><option value="1">1 day</option><option value="7">1 week</option><option value="30">1 month</option></select></label>
 {{template "pictures" .Images}}{{template "author" args .Author $v}}
-<button>Save place</button> <span data-outbox-status role="status"></span></form>{{end}}{{end}}
+<button>Save</button> <span data-outbox-status role="status"></span></form>{{end}}{{end}}
