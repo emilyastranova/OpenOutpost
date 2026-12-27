@@ -1,12 +1,14 @@
 // Package card makes a finished memory card image for a Raspberry Pi: it adds
 // files to the first partition of Raspberry Pi OS while the image streams by.
 // The image is never unpacked to a file, as small computers have no space for
-// that.
+// that. The first folder can be anywhere in the partition, so the beginning is
+// read twice: once to look, and once to write.
 package card
 
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -48,6 +50,7 @@ type patch struct {
 	off, size int64
 	open      func() (io.ReadCloser, error) // nil goes on with the one before
 	last      bool
+	text      []byte // instead of a file
 }
 
 type image struct {
@@ -63,7 +66,8 @@ type image struct {
 	top     uint32 // one after the last cluster
 	next    uint32
 	root    []uint32
-	info    int64 // where the count of free clusters is, or 0
+	folder  map[uint32][]byte // what is in those
+	info    int64             // where the count of free clusters is, or 0
 	patches []patch
 }
 
@@ -141,8 +145,20 @@ func open(in io.Reader) (*image, error) {
 	if len(m.root) == 0 {
 		return nil, errors.New("the image is damaged")
 	}
-	if err := m.need(m.at(slices.Max(m.root)) + m.cluster); err != nil {
-		return nil, err
+	if int64(len(m.root))*m.cluster > 4<<20 { // 65536 names are the most there can be
+		return nil, errors.New("the image is damaged")
+	}
+	m.folder = map[uint32][]byte{}
+	pos := m.data
+	for _, c := range slices.Sorted(slices.Values(m.root)) {
+		text := make([]byte, m.cluster)
+		if _, err := io.CopyN(io.Discard, in, m.at(c)-pos); err != nil {
+			return nil, errors.New("the image is not whole")
+		}
+		if _, err := io.ReadFull(in, text); err != nil {
+			return nil, errors.New("the image is not whole")
+		}
+		m.folder[c], pos = text, m.at(c)+m.cluster
 	}
 	if info > 0 && info < reserved && le.Uint32(m.head[m.base+info*sector:]) == 0x41615252 {
 		m.info = m.base + info*sector
@@ -154,8 +170,8 @@ func open(in io.Reader) (*image, error) {
 func (m *image) slots() (l [][]byte) {
 	end := false
 	for _, c := range m.root {
-		for o := m.at(c); o < m.at(c)+m.cluster; o += 32 {
-			s := m.head[o : o+32]
+		for text := m.folder[c]; len(text) > 0; text = text[32:] {
+			s := text[:32]
 			if end = end || s[0] == 0; end {
 				clear(s) // nothing after the end counts
 			}
@@ -413,6 +429,10 @@ func (m *image) add(files []File) error {
 		m.link(m.root[len(m.root)-1], more[0])
 		m.put(more, func() (io.ReadCloser, error) { return io.NopCloser(bytes.NewReader(text)), nil })
 	}
+	for c, text := range m.folder {
+		m.patches = append(m.patches, patch{off: m.at(c), size: m.cluster, text: text})
+	}
+	slices.SortFunc(m.patches, func(a, b patch) int { return cmp.Compare(a.off, b.off) })
 	if m.info > 0 {
 		n := uint32(0)
 		for c := uint32(2); c < m.top; c++ {
@@ -431,12 +451,25 @@ func (m *image) add(files []File) error {
 }
 
 // Write copies an image from in to out and adds the files to it.
-func Write(out io.Writer, in io.Reader, files []File) error {
-	m, err := open(in)
+func Write(out io.Writer, image func() (io.ReadCloser, error), files []File) error {
+	look, err := image()
+	if err != nil {
+		return err
+	}
+	m, err := open(look)
+	look.Close()
 	if err != nil {
 		return err
 	}
 	if err := m.add(files); err != nil {
+		return err
+	}
+	in, err := image()
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	if _, err := io.CopyN(io.Discard, in, int64(len(m.head))); err != nil {
 		return err
 	}
 	from := io.MultiReader(bytes.NewReader(m.head), in)
@@ -459,13 +492,19 @@ func Write(out io.Writer, in io.Reader, files []File) error {
 		if err := copyN(out, from, p.off-pos); err != nil {
 			return err
 		}
-		if p.open != nil {
+		if p.text != nil {
+			if _, err := out.Write(p.text); err != nil {
+				return err
+			}
+		} else if p.open != nil {
 			if src, err = p.open(); err != nil {
 				return err
 			}
 		}
-		if err := copyN(out, io.MultiReader(src, zeros{}), p.size); err != nil {
-			return err
+		if p.text == nil {
+			if err := copyN(out, io.MultiReader(src, zeros{}), p.size); err != nil {
+				return err
+			}
 		}
 		if p.last {
 			src.Close()

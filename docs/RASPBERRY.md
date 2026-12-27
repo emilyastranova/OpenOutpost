@@ -69,7 +69,7 @@ Only memory cards and USB sticks are listed, and never the ones that this comput
 
 Do not copy the card of an outpost that is running. The copy would have the same identity and keys.
 
-This part was tried with a made-up system and a pretend card, and not yet with a real card or on a Pi.
+A finished image from the real Raspberry Pi OS was compared file by file. Writing was tried with a pretend card. No Pi has been started from such a card yet.
 
 ## A system that is already there
 

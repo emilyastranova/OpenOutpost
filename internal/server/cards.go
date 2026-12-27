@@ -513,12 +513,7 @@ func cardFilesFor(c host.Card, key string, programs map[string]string) ([]card.F
 
 // makeImage writes the system with these files in it.
 func makeImage(out io.Writer, system string, files []card.File) error {
-	in, err := card.Unpack(system)
-	if err != nil {
-		return err
-	}
-	defer in.Close()
-	return card.Write(out, in, files)
+	return card.Write(out, func() (io.ReadCloser, error) { return card.Unpack(system) }, files)
 }
 
 func (s *Server) sendImage(w http.ResponseWriter, r *http.Request, system *cardFile, files []card.File) {

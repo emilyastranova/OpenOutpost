@@ -80,6 +80,35 @@ func blank(t *testing.T, names ...string) []byte {
 
 var fixed = time.Date(2026, 12, 27, 12, 0, 0, 0, time.UTC)
 
+func twice(b []byte) func() (io.ReadCloser, error) {
+	return func() (io.ReadCloser, error) { return io.NopCloser(bytes.NewReader(b)), nil }
+}
+
+// scatter moves the end of the first folder to the last cluster, as on the
+// real system, where it grew after most files were there.
+func scatter(b []byte) {
+	v := b[2048*sector:]
+	data := (32 + 2*547) * sector
+	at := func(c uint32) []byte { return v[data+int(c-2)*sector:][:sector] }
+	last, before := uint32(2), uint32(0)
+	for {
+		n := le.Uint32(v[32*sector+4*last:])
+		if n == lastOne {
+			break
+		}
+		before, last = last, n
+	}
+	const far = 68000
+	copy(at(far), at(last))
+	for f := range 2 {
+		fat := v[(32+f*547)*sector:]
+		le.PutUint32(fat[4*before:], far)
+		le.PutUint32(fat[4*last:], 0)
+		le.PutUint32(fat[4*far:], lastOne)
+	}
+	clear(at(last))
+}
+
 func names32(n string, number int, first uint32, size int64) [][]byte {
 	return names(n, fmt.Sprintf("OLD%03d", number), 1, 0x20, first, size, fixed)
 }
@@ -88,9 +117,6 @@ func contents(t *testing.T, b []byte) map[string]string {
 	t.Helper()
 	m, err := open(bytes.NewReader(b))
 	if err != nil {
-		t.Fatal(err)
-	}
-	if err := m.need(int64(len(b))); err != nil {
 		t.Fatal(err)
 	}
 	if !bytes.Equal(m.head[m.fat:m.fat+m.fatSize], m.head[m.fat+m.fatSize:m.fat+2*m.fatSize]) {
@@ -115,7 +141,7 @@ func contents(t *testing.T, b []byte) map[string]string {
 					t.Errorf("%s and %s share a place", used[c], in+name)
 				}
 				used[c] = in + name
-				text = append(text, m.head[m.at(c):m.at(c)+m.cluster]...)
+				text = append(text, b[m.at(c):m.at(c)+m.cluster]...)
 			}
 			if s[11]&isFolder != 0 {
 				var sub [][]byte
@@ -135,14 +161,17 @@ func contents(t *testing.T, b []byte) map[string]string {
 func TestWrite(t *testing.T) {
 	large := strings.Repeat("A program. ", 90000)
 	files := []File{Text("user-data", "#cloud-config\n"), Text("meta-data", "x"), Text("openoutpost/settings.json", "{}"), Text("openoutpost/openoutpost-linux-arm64", large), Text("openoutpost/a-name-13.xyz", ""), Text("openoutpost/start.sh", "#!/bin/sh\n")}
-	for _, more := range []int{1, 4, 12} { // with room in the first folder, and without
+	for _, more := range []int{1, 4, 12, 40} { // with room in the first folder, and without
 		old := []string{"config.txt", "user-data", "cmdline.txt"}
 		for i := range more {
 			old = append(old, fmt.Sprintf("kernel-with-a-long-name-%d.img", i))
 		}
 		b := blank(t, old...)
+		if more == 40 {
+			scatter(b)
+		}
 		var out bytes.Buffer
-		if err := Write(&out, bytes.NewReader(b), files); err != nil {
+		if err := Write(&out, twice(b), files); err != nil {
 			t.Fatal(more, err)
 		}
 		if out.Len() != len(b) || !bytes.Equal(out.Bytes()[72048*sector:], b[72048*sector:]) {
@@ -165,7 +194,7 @@ func TestWrite(t *testing.T) {
 				t.Errorf("%s", said)
 			}
 		}
-		if err := Write(io.Discard, bytes.NewReader(out.Bytes()), files); err == nil {
+		if err := Write(io.Discard, twice(out.Bytes()), files); err == nil {
 			t.Error("a prepared image was taken as a fresh one")
 		}
 		if err := Check(bytes.NewReader(b)); err != nil {
@@ -177,11 +206,11 @@ func TestWrite(t *testing.T) {
 		t.Error("an old system was accepted")
 	}
 	for _, n := range []int{100, 2 << 20, 20 << 20} {
-		if Write(io.Discard, bytes.NewReader(b[:n]), files) == nil {
+		if Write(io.Discard, twice(b[:n]), files) == nil {
 			t.Error("half an image was accepted")
 		}
 	}
-	if Write(io.Discard, bytes.NewReader(b), []File{Text("big", strings.Repeat("x", 36<<20))}) == nil {
+	if Write(io.Discard, twice(b), []File{Text("big", strings.Repeat("x", 36<<20))}) == nil {
 		t.Error("too much was accepted")
 	}
 	if Check(bytes.NewReader(make([]byte, 1<<20))) == nil {
@@ -195,7 +224,7 @@ func FuzzWrite(f *testing.F) {
 	f.Fuzz(func(t *testing.T, at uint16, v byte) { // damaged tables must not stop the outpost
 		c := bytes.Clone(b)
 		c[2048*sector+int(at)] = v
-		Write(io.Discard, bytes.NewReader(c), []File{Text("user-data", "x"), Text("a/b", "y")})
+		Write(io.Discard, twice(c), []File{Text("user-data", "x"), Text("a/b", "y")})
 	})
 }
 
