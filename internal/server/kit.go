@@ -55,7 +55,7 @@ var guides = []guide{
 	{"TRANSLATING", "docs/TRANSLATING.md", "Translating", "Adding a language, or correcting one"},
 	{"PLUGINS", "docs/PLUGINS.md", "Writing plugins", "Small apps in JavaScript"},
 	{"API", "docs/API.md", "HTTP API", "For apps and devices that talk to an outpost"},
-	{"HOSTS", "docs/HOSTS.md", "Small and unusual hosts", "The plan for Android, ESP32, routers and others"},
+	{"HOSTS", "docs/HOSTS.md", "Small and unusual hosts", "The plan for Raspberry Pi, Android, ESP32, routers and others"},
 	{"LICENSE", "LICENSE", "License", "MIT"},
 }
 

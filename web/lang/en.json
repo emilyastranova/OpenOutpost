@@ -2865,7 +2865,7 @@
 {"text":"HTTP API","where":"server/kit.go"},
 {"text":"For apps and devices that talk to an outpost","where":"server/kit.go"},
 {"text":"Small and unusual hosts","where":"server/kit.go"},
-{"text":"The plan for Android, ESP32, routers and others","where":"server/kit.go"},
+{"text":"The plan for Raspberry Pi, Android, ESP32, routers and others","where":"server/kit.go"},
 {"text":"Guide","where":"server/kit.go"},
 {"text":"Basic","where":"server/kit.go"},
 {"text":"Most Windows computers","where":"server/kit.go"},
