@@ -133,6 +133,8 @@ Write the name and password of the Wi-Fi there first, and where people can ask f
 
 **Print with other details** changes what the sheets say for one printout and saves nothing. You can leave the password off a poster there, or make sheets for another outpost: pick it, or choose **Another one**, and fill in its name, Wi-Fi and address. The outpost does not know the Wi-Fi of others, so ask for it first. Official contacts and the sheet for keepers can only be printed at the outpost that they belong to.
 
+**Blank sheets** have lines instead of the details, to fill in with a pen or pencil. Print a stack while you have a printer and paper. They have no QR codes, and nothing about your outpost, so anyone can use them for any outpost.
+
 One sheet is for you: **For the people who look after it**. It has the codes and addresses, what to do after a power cut, and lines to write where things are. Print it before you need it, because you cannot when the outpost is down.
 
 Print the sheets again if the name, the address or the Wi-Fi changes. The address with a number changes most easily. Most Wi-Fi boxes can be told to always give the outpost the same one.

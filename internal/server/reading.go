@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"path"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -390,7 +391,35 @@ func playsAlone(page []byte) bool {
 	return false
 }
 
-// rawArticle serves archive files as they are, apart from video pages. HTML runs in a sandbox with its
+// sandboxHelp stands in for what a sandboxed page may not use: the browser's
+// storage, cookies and background workers from a file. Some courses stop at once
+// without them. Storage is only in memory and forgotten when the page is closed,
+// and workers stay inside the sandbox, so archives get no new rights.
+const sandboxHelp = `<script>(function(){
+try{window.localStorage.length;return}catch(e){}
+function put(o,n,d){d.configurable=true;try{Object.defineProperty(o,n,d)}catch(e){}}
+["localStorage","sessionStorage"].forEach(function(n){var m={},has=function(k){return Object.prototype.hasOwnProperty.call(m,k)};
+put(window,n,{value:{getItem:function(k){return has(k)?m[k]:null},setItem:function(k,v){m[k]=String(v)},removeItem:function(k){delete m[k]},clear:function(){m={}},key:function(i){var k=Object.keys(m)[i];return k===undefined?null:k},get length(){return Object.keys(m).length}}})});
+put(document,"cookie",{get:function(){return""},set:function(){}});
+var W=window.Worker;if(!W)return;
+function Worker(u,o){var a=new URL(u,document.baseURI).href;if(/^(blob|data):/.test(a))return new W(a,o);
+var s=JSON.stringify(a);s=o&&o.type==="module"?"import "+s:"importScripts("+s+")";
+return new W(URL.createObjectURL(new Blob([s],{type:"text/javascript"})),o)}
+Worker.prototype=W.prototype;put(window,"Worker",{value:Worker,writable:true})
+})()</script>`
+
+var scriptOpen = regexp.MustCompile(`(?i)<script[\s>]`)
+
+// withHelp puts it before the first script of a page.
+func withHelp(page []byte) []byte {
+	at := scriptOpen.FindIndex(page)
+	if at == nil {
+		return page
+	}
+	return slices.Concat(page[:at[0]], []byte(sandboxHelp), page[at[0]:])
+}
+
+// rawArticle serves archive files as they are, apart from pages with videos or scripts. HTML runs in a sandbox with its
 // own origin, so scripts inside an archive cannot act as the visitor.
 func (s *Server) rawArticle(w http.ResponseWriter, r *http.Request) {
 	z, e, ok := s.findArticle(r)
@@ -434,6 +463,8 @@ func (s *Server) rawArticle(w http.ResponseWriter, r *http.Request) {
 			http.ServeContent(w, r, "", changed, bytes.NewReader(page))
 			return
 		}
+		http.ServeContent(w, r, "", changed, bytes.NewReader(withHelp(page)))
+		return
 	}
 	http.ServeContent(w, r, "", changed, c)
 }

@@ -55,7 +55,7 @@ func TestResources(t *testing.T) {
 	has(t, page, join, `a:b,c\d;12`, "The desk in the library")
 	has(t, x.get("/resources/cards"), `a:b,c\d;12`)
 	_, page = guest("/resources/connect")
-	has(t, page, "Cedar; ", "Ask for the password")
+	has(t, page, "Cedar; ", "Ask for the password", `<option value="connect" selected>`)
 	hasNot(t, page, join, `a:b,c\d;12`)
 	_, page = guest("/resources")
 	hasNot(t, page, `a:b,c\d;12`)
@@ -77,7 +77,7 @@ func TestResources(t *testing.T) {
 	x.form("/resources", "wifi", "Net", "password", "secret-word", "help", "The desk")
 	before := x.s.config().Sheets
 	c, page := x.form("/resources/print", "name", "Cedar", "wifi", "Fair", "password", "one-day-only", "web", "outpost.local:8080", "sheet", "connect")
-	if has(t, page, drawing("WIFI:T:WPA;S:Fair;P:one-day-only;;"), "Change the details"); c != 200 || x.s.config().Sheets != before {
+	if has(t, page, drawing("WIFI:T:WPA;S:Fair;P:one-day-only;;"), "Change details"); c != 200 || x.s.config().Sheets != before {
 		t.Error("the settings changed", c)
 	}
 	_, page = x.form("/resources/print", "name", "Cedar", "wifi", "Net", "password", "secret-word", "ask", "1", "web", "outpost.local:8080", "sheet", "connect")
@@ -88,6 +88,20 @@ func TestResources(t *testing.T) {
 	hasNot(t, page, "secret-word")
 	r, _ := http.PostForm(x.url+"/resources/print", url.Values{"name": {"Cedar"}, "wifi": {"Net"}, "web": {"outpost.local:8080"}, "sheet": {"connect"}})
 	has(t, body(r), "Ask for the password")
+
+	// Blank sheets are for any outpost, so they say nothing about this one.
+	_, page = guest("/resources/all?blank=1")
+	page = page[strings.Index(page, "<article"):strings.LastIndex(page, "</article>")]
+	hasNot(t, page, "Cedar", "secret-word", ">Net<", "The desk", "Town clinic", "555-0100", "<svg", "<img", x.s.ownCode(), x.s.ownURL(), x.s.auth.Fingerprint())
+	if n := strings.Count(page, "<article"); n != 7 {
+		t.Error(n, "blank sheets")
+	}
+	if n := strings.Count(page, "paper-empty"); n != 8 {
+		t.Error(n, "blank cards")
+	}
+	_, page = guest("/resources/keepers?blank=1")
+	has(t, page, "paper-blank", `href="/resources/keepers"`)
+	has(t, x.get("/resources/cards"), "/resources/cards?blank=1")
 
 	// Another outpost gets nothing that belongs to this one.
 	page = x.get("/resources/print?for=other")
@@ -129,4 +143,14 @@ func body(r *http.Response) string {
 	defer r.Body.Close()
 	b, _ := io.ReadAll(r.Body)
 	return string(b)
+}
+
+func TestSandboxHelp(t *testing.T) {
+	got := string(withHelp([]byte("<html><head><SCRIPT src=a.js></SCRIPT><script>b</script>")))
+	if i, j := strings.Index(got, sandboxHelp), strings.Index(got, "<SCRIPT src"); i < 0 || i > j || strings.Count(got, sandboxHelp) != 1 {
+		t.Error(got)
+	}
+	if plain := "<p>no scripts</p>"; string(withHelp([]byte(plain))) != plain {
+		t.Error("changed a page without scripts")
+	}
 }

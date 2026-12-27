@@ -44,6 +44,7 @@ var sheets = []sheet{
 type sheetData struct {
 	List             []sheet
 	Show             []string // the ones on this page
+	ID               string   // the one that was asked for, or "all"
 	Print            string   // the title if it is one sheet
 	Name, Web        string   // Web is the address to type first
 	Number           string   // the same with a number, or "" if Web is that
@@ -65,6 +66,7 @@ type sheetData struct {
 	Error            string
 	CanEdit, Checkin bool
 	Code             string
+	Blank            bool   // lines to write on, and nothing about any outpost
 	Elsewhere        bool   // the sheets are for another outpost
 	Form             *slip  // what was changed for this printout
 	For              string // the code of the outpost, or "other", or "" for this one
@@ -229,7 +231,14 @@ func (s *Server) showResources(w http.ResponseWriter, r *http.Request, status in
 }
 
 func (s *Server) resource(w http.ResponseWriter, r *http.Request) {
-	s.showSheets(w, r, s.sheetData(r), r.PathValue("id"))
+	if r.FormValue("blank") != "" {
+		s.showSheets(w, r, sheetData{Blank: true, List: sheets, Cards: make([]int, 8)}, r.PathValue("id"))
+		return
+	}
+	d := s.sheetData(r)
+	d.Form = s.ownSlip(d)
+	d.Form.Sheet = r.PathValue("id")
+	s.showSheets(w, r, d, d.Form.Sheet)
 }
 
 func (s *Server) showSheets(w http.ResponseWriter, r *http.Request, d sheetData, id string) {
@@ -245,6 +254,7 @@ func (s *Server) showSheets(w http.ResponseWriter, r *http.Request, d sheetData,
 	if id == "all" {
 		d.Print = "Every sheet"
 	}
+	d.ID = id
 	s.showResources(w, r, 200, d)
 }
 
@@ -281,13 +291,18 @@ func webAddress(in, scheme string) (string, error) {
 	return u.Scheme + "://" + strings.ToLower(u.Host), nil
 }
 
+// ownSlip starts from what this outpost knows.
+func (s *Server) ownSlip(d sheetData) *slip {
+	return &slip{Sheets: Sheets{WiFi: d.WiFi, Password: d.Password, Help: s.config().Sheets.Help}, Name: d.Name, Web: d.Web, Number: d.Number, Own: d.Own, Ask: d.Locked, Checkin: d.Checkin}
+}
+
 // printData is what the sheets say for the outpost that was picked, before
 // anyone changes it.
 func (s *Server) printData(r *http.Request) sheetData {
 	d := s.sheetData(r)
 	d.For = r.FormValue("for")
 	if d.For == "" {
-		d.Form = &slip{Sheets: Sheets{WiFi: d.WiFi, Password: d.Password, Help: s.config().Sheets.Help}, Name: d.Name, Web: d.Web, Number: d.Number, Own: d.Own, Ask: d.Locked, Checkin: d.Checkin}
+		d.Form = s.ownSlip(d)
 		return d
 	}
 	// Nothing of this outpost may end up on the sheets of another.

@@ -18,12 +18,21 @@
 .paper table{width:100%;border-collapse:collapse;margin:0 0 3mm;font-size:11pt;display:table}.paper th,.paper td{border:0;border-top:1px solid #777;padding:1.7mm 3mm 1.7mm 0;text-align:left;vertical-align:top;background:none}.paper th{width:42mm;font-weight:700;text-transform:none;font-size:11pt}
 .paper .paper-blank{border-bottom:1px solid #000;height:8mm}.paper td.paper-blank{height:11mm;border-bottom:0}
 .paper-keepers{font-size:11pt;line-height:1.3}.paper-keepers table{font-size:10.5pt}.paper-keepers .paper-code svg{width:32mm;height:32mm}.paper-keepers .paper-code{width:35mm}.paper-keepers th{width:48mm}.paper .paper-print{overflow-wrap:anywhere}
+.paper-rows td{border-left:1px solid #777;padding-left:2mm}.paper-rows td:first-child,.paper-rows th:first-child{border-left:0;padding-left:0}.paper .paper-rows th{width:33%}
+.paper .paper-empty p{height:10mm;border-bottom:1px solid #000;margin:0 0 2.5mm;font-size:9pt}
+.paper-write{height:14mm}.paper .paper-end th{width:30mm;white-space:nowrap;border-top:0}.paper .paper-end td{border-top:0;border-bottom:1px solid #000}.paper-end td+th{padding-left:4mm}.paper .paper-end td:last-child{width:38mm}
 .paper-end{border-top:1px solid #777;margin-top:4mm;padding-top:2mm;font-size:9.5pt}.paper-end p{margin:0 0 1mm}
 .paper-cards{padding:5mm;font-size:10.5pt;line-height:1.3;overflow:hidden}
 .paper-card{box-sizing:border-box;float:left;width:50%;height:58mm;border:1px dashed #777;padding:3mm;overflow:hidden}
 .paper-card>div{display:table-cell;height:51mm}.paper-card .paper-mono{font-size:9.5pt}.paper-card .paper-code{width:37mm;padding:0}.paper-card .paper-code svg{width:37mm;height:37mm}.paper-card .paper-text{padding:0 0 0 2mm}.paper-card p{margin:0 0 1mm}
 @media screen and (max-width:40rem){.paper{padding:1.1rem;border-width:1px 0}.paper-row,.paper-code,.paper-text{display:block}.paper-code{width:auto;padding:.6rem .6rem 0}.paper-text{padding:.6rem 1rem 1rem}.paper-code:empty{display:none}.paper-code svg{margin:0 auto}.paper-card{float:none;width:auto;height:auto}.paper h1{font-size:21pt}.paper th{width:8rem}}
-.slip-for .button{margin:0 .3rem .5rem 0}.slip-for [aria-current]{outline:2px solid;outline-offset:1px}.slip-for+.hint{margin-bottom:1.5rem}.sheet-tools details{margin:0 0 1rem}
+.slip-for .button{margin:0 .3rem .5rem 0}.slip-for [aria-current]{outline:2px solid;outline-offset:1px}.slip-for+.hint{margin-bottom:1.5rem}
+/* The bar above the sheets, as wide as the paper. */
+.sheet-tools{box-sizing:border-box;max-width:186mm;padding-bottom:0}.sheet-tools .back{margin:1.25rem 0 .9rem}
+.sheet-bar>button,.sheet-bar>.button{float:left;margin:0 .5rem .5rem 0}.sheet-bar details{margin:0}
+.sheet-bar summary{display:inline-block;list-style:none;cursor:pointer;margin:0}.sheet-bar summary::-webkit-details-marker{display:none}
+.sheet-form{clear:left;padding-top:1.1rem}.sheet-bar>.hint{clear:left;margin:0;padding-top:.6rem}.sheet-bar details[open]+.hint{display:none}
+@media (min-width:46rem){.sheet-tools{padding-left:0;padding-right:0}}
 @page{margin:11mm}
 @media print{html,body{background:#fff!important;margin:0!important;padding:0!important}body>*{display:none!important}body>main{display:block!important;margin:0!important;padding:0!important}.sheet-tools{display:none!important}
 .paper{width:auto;max-width:none;margin:0;padding:0;border:0;page-break-after:always;break-after:page}.paper:last-child{page-break-after:auto;break-after:auto}}

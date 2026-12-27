@@ -195,7 +195,7 @@ To start, make an account, open **Duties** under **More**, enter the operator pa
 
 ### Sheets to print
 
-**Outpost resources**, in the library and the menu, makes one-page sheets with the details of your outpost and QR codes: a poster on how to connect, cards to hand out, the steps to set up a phone, contacts, check-in, a sheet for runners and one for the people who look after it. A steward or technician can add the name and password of the Wi-Fi there. The password is shown only to people on duty, and phones can join by scanning the code. With **Print with other details**, anyone can change what the sheets say for one printout, also for another outpost. So one printer can serve all outposts around it.
+**Outpost resources**, in the library and the menu, makes one-page sheets with the details of your outpost and QR codes: a poster on how to connect, cards to hand out, the steps to set up a phone, contacts, check-in, a sheet for runners and one for the people who look after it. A steward or technician can add the name and password of the Wi-Fi there. The password is shown only to people on duty, and phones can join by scanning the code. With **Print with other details**, anyone can change what the sheets say for one printout, also for another outpost. So one printer can serve all outposts around it. **Blank sheets** have lines to fill in by hand.
 
 ### Several outposts
 
