@@ -2,6 +2,8 @@
 
 You can repair, change and rebuild OpenOutpost on Windows, Mac or Linux with no Internet. For small additions, a [plugin](PLUGINS.md) is easier and needs only a text editor.
 
+New to code? [First steps in code](basics/CODE.md) starts from nothing. There are lessons on [Linux](basics/LINUX.md) and [networks](basics/NETWORKS.md) too.
+
 ## Get the dev kit
 
 1. Open **Dev kit and guides** under **More** at an outpost, and download the dev kit for your computer.

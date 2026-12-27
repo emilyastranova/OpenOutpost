@@ -65,6 +65,7 @@
 {{if .Brand.HasContacts}}<a href="/contacts">Official contacts</a>
 {{end}}<a href="/outposts"{{if eq .Here "/outposts"}} class="on"{{end}}>Outposts</a>
 {{if not .Demo}}<a href="/who"{{if eq .Here "/who"}} class="on"{{end}}>Who does what</a>
+<a href="/resources"{{if eq .Section "resources"}} class="on"{{end}}>Outpost resources</a>
 {{if not .OnDuty}}<a href="/operator">Duties</a>{{end}}{{end}}</div>
 <div><h2>Help</h2><a href="/kit"{{if eq .Here "/kit"}} class="on"{{end}}>Dev kit and guides</a>
 <a href="/keys"{{if eq .Here "/keys"}} class="on"{{end}}>Signing keys</a></div>{{end}}

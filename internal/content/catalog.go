@@ -88,6 +88,29 @@ var Essentials = []Group{
 		{"electronics.stackexchange.com_en_all", "", "Electronics Q&A", "Circuits, parts and faults, for people who know the basics", "", 4261 * mb, 326000},
 		{"zimgit-knots_en", "", "A Library of Knots", "Knots and rope work", "", 28 * mb, 50},
 	}},
+	{"Computers and networks", []Item{
+		{"freecodecamp_en_all", "", "freeCodeCamp", "JavaScript from the first line, with exercises. For HTML and CSS, take MDN too", "", 12 * mb, 996},
+		{"gobyexample.com_en_all", "", "Go by Example", "The language that OpenOutpost is written in, in short programs", "", 1 * mb, 87},
+		{"devdocs_en_go", "", "Go reference", "Everything that comes with Go", "", 2 * mb, 199},
+		{"devdocs_en_html", "", "HTML reference", "Every element of a web page", "", 2 * mb, 252},
+		{"devdocs_en_css", "", "CSS reference", "How web pages get their looks", "", 3 * mb, 1029},
+		{"devdocs_en_javascript", "", "JavaScript reference", "The language of web pages and plugins", "", 3 * mb, 1301},
+		{"devdocs_en_dom", "", "Browser reference", "What JavaScript can do with a page in the browser", "", 12 * mb, 8108},
+		{"devdocs_en_http", "", "HTTP reference", "How browsers and servers talk", "", 2 * mb, 377},
+		{"devdocs_en_git", "", "Git reference", "Keeping track of changes to code", "", 2 * mb, 208},
+		{"devdocs_en_bash", "", "Bash reference", "Commands and scripts in a Linux terminal", "", 1 * mb, 132},
+		{"devdocs_en_man", "", "Linux manual pages", "What each command does, with all its options", "", 30 * mb, 12626},
+		{"developer.mozilla.org_en_all", "", "MDN Web Docs", "HTML, CSS and JavaScript, from first lessons to every detail", "", 588 * mb, 15274},
+		{"archlinux_en_all", "maxi", "ArchWiki", "Setting up and repairing Linux. Most of it helps with other kinds of Linux too", full, 38 * mb, 16485},
+		{"openwrt.org_en_all", "", "OpenWrt", "Putting free software on routers, and setting up Wi-Fi and networks with it", "", 520 * mb, 29515},
+		{"cloudflare.com_en_learning-center", "", "How the Internet works", "Short lessons from Cloudflare on networks, names, security and attacks", "", 300 * mb, 692},
+		{"networkengineering.stackexchange.com_en_all", "", "Network Engineering Q&A", "Cables, switches, routers and addresses, for people who know the basics", "", 130 * mb, 31476},
+		{"raspberrypi.stackexchange.com_en_all", "", "Raspberry Pi Q&A", "Starting, storage, power and faults", "", 299 * mb, 77173},
+		{"unix.stackexchange.com_en_all", "", "Unix & Linux Q&A", "Commands, files, services and faults", "", 1316 * mb, 414242},
+		{"serverfault.com_en_all", "", "Server Fault", "Questions and answers on running servers and networks", "", 1636 * mb, 547257},
+		{"opendatastructures.org_en_all", "", "Open Data Structures", "A textbook on how programs keep and find things", "", 116 * mb, 1187},
+		{"stackoverflow.com_en_all", "", "Stack Overflow", "Millions of answers on programming. Too large for the sets. Needs a drive larger than 128 GB", "", 114856 * mb, 30594570},
+	}},
 	{"General knowledge", []Item{
 		{"wikipedia_en_top", "mini", "Best of Wikipedia", "The most-read articles", intro, 297 * mb, 100000},
 		{"wikipedia_en-simple_all", "nopic", "Wikipedia in simple English", "Shorter and easier to read", words, 1095 * mb, 400000},
@@ -118,9 +141,13 @@ type Preset struct {
 // Each set has everything in the ones before it, apart from smaller editions
 // of the same archive.
 var (
-	basics = []string{"zimgit-medicine_en", "irp.fas.org_en_military-medicine", "zimgit-water_en", "zimgit-food-preparation_en", "usda-2015_en", "cd3wdproject.org_en_all", "wikiciv_en_all:maxi", "wikivet.net_en_all:maxi", "rabbitwaves.ca_en_all", "ham.stackexchange.com_en_all", "zimgit-knots_en", "wiktionary_en-simple_all:nopic"}
-	solid  = with(basics, "wikipedia_en_medicine:maxi", "zimgit-post-disaster_en", "outdoors.stackexchange.com_en_all", "appropedia_en_all:maxi", "mechanics.stackexchange.com_en_all", "gardenology.org_en_all:full", "foss.cooking_en_all", "wikibooks_en_all:maxi")
-	town   = with(solid, "gutenberg_en_lcc-s", "gutenberg_en_lcc-t", "solar.lowtechmagazine.com_mul_all", "ifixit_en_all", "diy.stackexchange.com_en_all", "electronics.stackexchange.com_en_all", "gardening.stackexchange.com_en_all", "energypedia_en_all:maxi", "medlineplus.gov_en_all", "wikivoyage_en_all:maxi", "phet_en_all")
+	basics = []string{"zimgit-medicine_en", "irp.fas.org_en_military-medicine", "zimgit-water_en", "zimgit-food-preparation_en", "usda-2015_en", "cd3wdproject.org_en_all", "wikiciv_en_all:maxi", "wikivet.net_en_all:maxi", "rabbitwaves.ca_en_all", "ham.stackexchange.com_en_all", "zimgit-knots_en", "wiktionary_en-simple_all:nopic",
+		// Enough to repair and change an outpost, and small enough for every set.
+		"freecodecamp_en_all", "gobyexample.com_en_all", "devdocs_en_go", "devdocs_en_html", "devdocs_en_css", "devdocs_en_javascript", "devdocs_en_dom", "devdocs_en_http", "devdocs_en_git", "devdocs_en_bash", "devdocs_en_man"}
+	solid = with(basics, "wikipedia_en_medicine:maxi", "zimgit-post-disaster_en", "outdoors.stackexchange.com_en_all", "appropedia_en_all:maxi", "mechanics.stackexchange.com_en_all", "gardenology.org_en_all:full", "foss.cooking_en_all", "wikibooks_en_all:maxi",
+		"developer.mozilla.org_en_all", "archlinux_en_all:maxi", "openwrt.org_en_all", "cloudflare.com_en_learning-center", "networkengineering.stackexchange.com_en_all", "raspberrypi.stackexchange.com_en_all")
+	town = with(solid, "gutenberg_en_lcc-s", "gutenberg_en_lcc-t", "solar.lowtechmagazine.com_mul_all", "ifixit_en_all", "diy.stackexchange.com_en_all", "electronics.stackexchange.com_en_all", "gardening.stackexchange.com_en_all", "energypedia_en_all:maxi", "medlineplus.gov_en_all", "wikivoyage_en_all:maxi", "phet_en_all",
+		"unix.stackexchange.com_en_all", "serverfault.com_en_all", "opendatastructures.org_en_all")
 )
 
 func with(set []string, more ...string) []string { return append(slices.Clone(set), more...) }

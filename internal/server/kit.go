@@ -35,6 +35,9 @@ var basics = []guide{
 	{"WATER", "docs/basics/WATER.md", "Safe water", "Finding, cleaning and storing it"},
 	{"ELECTRICITY", "docs/basics/ELECTRICITY.md", "Electricity basics", "Batteries, solar panels, wires and fuses, and staying safe"},
 	{"RADIO", "docs/basics/RADIO.md", "Using a two-way radio", "Handhelds, CB and ham radio: a first call, bands, antennas and Morse code"},
+	{"NETWORKS", "docs/basics/NETWORKS.md", "Networks and Wi-Fi", "Routers, addresses and names, reaching further, and finding faults"},
+	{"LINUX", "docs/basics/LINUX.md", "Linux from the start", "The commands to look around, copy, repair and restart a computer"},
+	{"CODE", "docs/basics/CODE.md", "First steps in code", "A web page, a small Go program, and a good order to learn in"},
 	{"FISHING", "docs/basics/FISHING.md", "Catching and keeping fish", "Lines, bait, traps, cleaning and preserving"},
 	{"HUNTING", "docs/basics/HUNTING.md", "Hunting basics", "Safety, finding animals, and turning them into safe meat"},
 }

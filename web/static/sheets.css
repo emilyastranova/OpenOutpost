@@ -1,0 +1,29 @@
+/* Sheets to print, on the screen and on paper. Plain enough for old e-readers:
+   no variables, grid or flex. Always black on white, to save ink. */
+.paper{box-sizing:border-box;width:186mm;max-width:100%;margin:1.2rem auto 2.4rem;padding:9mm 10mm;background:#fff;color:#000;border:1px solid #999;font:12pt/1.38 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;color-scheme:light;overflow-wrap:anywhere}
+.paper h1,.paper h2,.paper p,.paper strong,.paper th,.paper td,.paper li{color:#000;font-family:inherit}
+.paper-top{border-bottom:3px solid #000;padding:0 0 3mm;margin:0 0 5mm;overflow:hidden}
+.paper-top img{float:right;height:17mm;width:auto;max-width:45mm;margin:0 0 0 5mm;object-fit:contain}
+.paper .paper-name{font-size:19pt;line-height:1.15;font-weight:700;margin:0}.paper .paper-line{margin:1mm 0 0;font-size:12pt}
+.paper h1{font-size:27pt;line-height:1.1;margin:0 0 3mm;border:0;padding:0;letter-spacing:0}
+.paper h2{font-size:15pt;line-height:1.2;margin:0 0 1.5mm;border:0;padding:0}
+.paper p{margin:0 0 2mm;max-width:none}.paper .paper-lead{font-size:13pt;margin-bottom:5mm}
+.paper ul,.paper ol{margin:0 0 3mm;padding-left:6mm}.paper li{margin:0 0 1mm}
+.paper-row{display:table;width:100%;margin:0 0 5mm;border:2px solid #000;border-radius:2mm;break-inside:avoid;page-break-inside:avoid}
+.paper-code,.paper-text{display:table-cell;vertical-align:middle}
+.paper-code{width:47mm;padding:1.5mm}.paper-code:empty{width:3mm;padding:0}.paper-code svg{display:block;width:44mm;height:44mm}
+.paper-text{padding:3mm 4mm 2mm 2mm}.paper-text>:last-child{margin-bottom:0}
+.paper-big{font-size:15pt;line-height:1.2}.paper .paper-mono{font-family:ui-monospace,Menlo,Consolas,"DejaVu Sans Mono",monospace}.paper .paper-print{font-size:8.5pt;line-height:1.35}
+.paper-wide h2{margin-top:4mm}
+.paper table{width:100%;border-collapse:collapse;margin:0 0 3mm;font-size:11pt;display:table}.paper th,.paper td{border:0;border-top:1px solid #777;padding:1.7mm 3mm 1.7mm 0;text-align:left;vertical-align:top;background:none}.paper th{width:42mm;font-weight:700;text-transform:none;font-size:11pt}
+.paper .paper-blank{border-bottom:1px solid #000;height:8mm}.paper td.paper-blank{height:11mm;border-bottom:0}
+.paper-keepers{font-size:11pt;line-height:1.3}.paper-keepers table{font-size:10.5pt}.paper-keepers .paper-code svg{width:32mm;height:32mm}.paper-keepers .paper-code{width:35mm}.paper-keepers th{width:48mm}.paper .paper-print{overflow-wrap:anywhere}
+.paper-end{border-top:1px solid #777;margin-top:4mm;padding-top:2mm;font-size:9.5pt}.paper-end p{margin:0 0 1mm}
+.paper-cards{padding:5mm;font-size:10.5pt;line-height:1.3;overflow:hidden}
+.paper-card{box-sizing:border-box;float:left;width:50%;height:58mm;border:1px dashed #777;padding:3mm;overflow:hidden}
+.paper-card>div{display:table-cell;height:51mm}.paper-card .paper-mono{font-size:9.5pt}.paper-card .paper-code{width:37mm;padding:0}.paper-card .paper-code svg{width:37mm;height:37mm}.paper-card .paper-text{padding:0 0 0 2mm}.paper-card p{margin:0 0 1mm}
+@media screen and (max-width:40rem){.paper{padding:1.1rem;border-width:1px 0}.paper-row,.paper-code,.paper-text{display:block}.paper-code{width:auto;padding:.6rem .6rem 0}.paper-text{padding:.6rem 1rem 1rem}.paper-code:empty{display:none}.paper-code svg{margin:0 auto}.paper-card{float:none;width:auto;height:auto}.paper h1{font-size:21pt}.paper th{width:8rem}}
+.slip-for .button{margin:0 .3rem .5rem 0}.slip-for [aria-current]{outline:2px solid;outline-offset:1px}.slip-for+.hint{margin-bottom:1.5rem}.sheet-tools details{margin:0 0 1rem}
+@page{margin:11mm}
+@media print{html,body{background:#fff!important;margin:0!important;padding:0!important}body>*{display:none!important}body>main{display:block!important;margin:0!important;padding:0!important}.sheet-tools{display:none!important}
+.paper{width:auto;max-width:none;margin:0;padding:0;border:0;page-break-after:always;break-after:page}.paper:last-child{page-break-after:auto;break-after:auto}}

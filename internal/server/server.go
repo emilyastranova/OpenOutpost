@@ -44,6 +44,7 @@ type Options struct {
 	PluginDirs []string
 	Name       string // overrides the saved name when set
 	Version    string
+	HTTPPort   string
 	HTTPSPort  string               // "" when HTTPS is off
 	Unlisted   bool                 // nothing on the network looks up its names
 	Named      func(names []string) // called when the operator changes the added names
@@ -62,6 +63,7 @@ type Config struct {
 	SessionKey string          `json:"session_key"`
 	Plugins    map[string]bool `json:"plugins"`
 	Branding   Branding        `json:"branding"`
+	Sheets     Sheets          `json:"sheets"`
 	// Who may contribute, and whether people can make their own accounts.
 	AccountsOnly bool `json:"accounts_only,omitempty"`
 	NoSignUp     bool `json:"no_sign_up,omitempty"`
@@ -498,7 +500,7 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, page
 	h.Set("Cache-Control", "no-cache")
 	h.Set("Content-Language", l.code())
 	h.Add("Vary", "Accept-Language")
-	if section == "account" || section == "people" || v.Fresh != "" {
+	if section == "account" || section == "people" || section == "resources" || v.Fresh != "" {
 		h.Set("Cache-Control", "no-store")
 	}
 	send(w, r, status, buf.Bytes())
@@ -752,6 +754,11 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("GET /export", s.export)
 	m.HandleFunc("GET /outpost-ca.crt", s.caCert)
 	m.HandleFunc("GET /setup", s.setup)
+	m.HandleFunc("GET /resources", s.resources)
+	m.HandleFunc("GET /resources/{id}", s.resource)
+	m.HandleFunc("GET /resources/print", s.printPage)
+	m.HandleFunc("POST /resources/print", s.printOut)
+	m.HandleFunc("POST /resources", s.need(accounts.Steward|accounts.Technician, s.resourcesSave))
 	m.HandleFunc("GET /docs/{name}", s.guidePage)
 	m.HandleFunc("GET /docs/images/{name}", s.guidePicture)
 	m.HandleFunc("GET /docs", func(w http.ResponseWriter, r *http.Request) { http.Redirect(w, r, "/kit", http.StatusSeeOther) })

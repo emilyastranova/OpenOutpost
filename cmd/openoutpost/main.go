@@ -291,6 +291,7 @@ func serve(data, libDir, httpAddr, httpsAddr, name string, tell bool, every time
 		}
 		tell = false
 	}
+	_, webPort, _ := net.SplitHostPort(httpAddr)
 	port := ""
 	if httpsAddr != "" {
 		_, p, err := net.SplitHostPort(httpsAddr)
@@ -302,7 +303,7 @@ func serve(data, libDir, httpAddr, httpsAddr, name string, tell bool, every time
 	restart := make(chan bool, 1)
 	names := &answering{on: map[string]*announce.Responder{}}
 	defer names.set(nil)
-	s, err := server.New(server.Options{DataDir: data, LibraryDir: libDir, PluginDirs: pluginDirs(data), Name: name, Version: version, HTTPSPort: port, Unlisted: !tell,
+	s, err := server.New(server.Options{DataDir: data, LibraryDir: libDir, PluginDirs: pluginDirs(data), Name: name, Version: version, HTTPPort: webPort, HTTPSPort: port, Unlisted: !tell,
 		Restart: func() { restart <- true }, Named: names.also, Proxies: proxies, Demo: every, Idle: every != 0})
 	if err != nil {
 		return err

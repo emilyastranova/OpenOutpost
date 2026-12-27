@@ -26,6 +26,7 @@ Give this part to someone who has never seen it, with only the README. Do not he
 | The certificate can be accepted, following **Set up this device** | | | |
 | At a second outpost that shares the certificate, step 1 of **Set up this device** is already done | | | |
 | The app can be put on the home screen | | | |
+| The codes on the printed poster join the Wi-Fi and open the outpost | | | |
 | An account with a passkey works | | | |
 | Writing a post with a photo from the camera works | | | |
 | A post from another phone appears without a refresh | | | |

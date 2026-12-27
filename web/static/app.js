@@ -652,6 +652,8 @@
   var live = window.outpostLive;
   if (!live) fetch("/api/v1/status", { cache: "no-store" }).then(function (r) { range(r.ok ? "in" : "out"); }, function () { range("out"); });
 
+  each("[data-print]", function (b) { b.hidden = false; b.onclick = function () { window.print(); }; });
+
   // --- A better address ---------------------------------------------------
   // Asking for the secure address fails quietly unless this device trusts the
   // certificate. So people are led to the certificate first, and to the address

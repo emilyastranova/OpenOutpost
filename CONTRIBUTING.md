@@ -6,7 +6,7 @@ Thank you for helping. OpenOutpost is meant for places where the Internet is dow
 
 - **Try it on real devices.** Links by radio and cable, news by sound, and Safari and Firefox have hardly been tried outside of tests. The [field test](docs/FIELD-TEST.md) is a checklist you can follow and send back.
 - **Read a translation, or add one.** Nobody who speaks Spanish as a first language has checked it yet. [Translating](docs/TRANSLATING.md) needs only a text editor.
-- **Check the lessons** in `docs/basics/`. If you know about water, electricity, radio, fishing or hunting, tell us what is wrong or missing, and name a source.
+- **Check the lessons** in `docs/basics/`. If you know about water, electricity, radio, fishing, hunting, networks, Linux or code, tell us what is wrong or missing, and name a source.
 - **Write a plugin.** [Plugins](docs/PLUGINS.md) are small apps in JavaScript. They can be shared as a zip file without being part of this project.
 - **Report a problem, or suggest something**, as an [issue](https://github.com/emilyastranova/OpenOutpost/issues).
 - **Change the code.** See below.

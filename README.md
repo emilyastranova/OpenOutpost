@@ -103,17 +103,19 @@ To look around with something in it, run `./openoutpost demo` before starting. I
 
 ## Fill the library
 
-Every outpost starts with five short lessons for beginners: [safe water](docs/basics/WATER.md), [electricity](docs/basics/ELECTRICITY.md), [two-way radio](docs/basics/RADIO.md), [fishing](docs/basics/FISHING.md) and [hunting](docs/basics/HUNTING.md). For more, download archives while you have Internet.
+Every outpost starts with short lessons for beginners: [safe water](docs/basics/WATER.md), [electricity](docs/basics/ELECTRICITY.md), [two-way radio](docs/basics/RADIO.md), [fishing](docs/basics/FISHING.md), [hunting](docs/basics/HUNTING.md), [networks](docs/basics/NETWORKS.md), [Linux](docs/basics/LINUX.md) and [first steps in code](docs/basics/CODE.md). For more, download archives while you have Internet.
 
 Go on duty as a librarian and open **Library content**. Pick a set that fits your drive, or tick items one by one. Downloads can be paused, continue after a restart, and are checked against the publisher's checksums. The same page can check for newer editions, download a damaged archive again, and remove archives.
 
 | Set | Download | Fits |
 | --- | --- | --- |
-| Bare essentials | 1.6 GB | A 2 GB card or an old phone |
-| Solid start | 11 GB | A 16 GB card |
-| Town library, with all of Wikipedia's text | 91 GB | A 128 GB drive |
-| Everything but the videos, with Wikipedia's pictures | 172 GB | A 256 GB drive |
-| Town library and Khan Academy on video | 272 GB | A 512 GB drive |
+| Bare essentials | 1.7 GB | A 2 GB card or an old phone |
+| Solid start | 13 GB | A 16 GB card |
+| Town library, with all of Wikipedia's text | 97 GB | A 128 GB drive |
+| Everything but the videos, with Wikipedia's pictures | 177 GB | A 256 GB drive |
+| Town library and Khan Academy on video | 277 GB | A 512 GB drive |
+
+Every set can teach people to repair and change the outpost itself. Even the smallest has JavaScript lessons, Go by Example, the Linux manual pages, and references for HTML, CSS, JavaScript, Go and Git. From **Solid start** on there are full lessons for the web, and guides to Linux, routers and the Raspberry Pi. The larger sets add questions and answers on Linux and servers. Together with the dev kit, that is all it takes to keep OpenOutpost going without Internet.
 
 On a machine without a screen, `openoutpost get` lists the same choices and `openoutpost get small` downloads a set. You can also add files of any kind from a browser, with **Add files** in the library or on a collection, or copy them into the library folder yourself. E-books (.epub) open chapter by chapter, and a search looks inside them.
 
@@ -190,6 +192,10 @@ Several people can look after an outpost, each with their own part of the work. 
 | **Technician** | Backups, the certificate, plugins and the app shelf |
 
 To start, make an account, open **Duties** under **More**, enter the operator password once and tick **Make my account an operator**. Then share the work under Duties, **Accounts and roles**: tick what someone may do, or make them an operator too. What people decide is signed and listed for everyone under **Who does what**. [Sharing the work](docs/ROLES.md) explains second looks, what takes two stewards, and what the password is for.
+
+### Sheets to print
+
+**Outpost resources**, in the library and the menu, makes one-page sheets with the details of your outpost and QR codes: a poster on how to connect, cards to hand out, the steps to set up a phone, contacts, check-in, a sheet for runners and one for the people who look after it. A steward or technician can add the name and password of the Wi-Fi there. The password is shown only to people on duty, and phones can join by scanning the code. With **Print with other details**, anyone can change what the sheets say for one printout, also for another outpost. So one printer can serve all outposts around it.
 
 ### Several outposts
 

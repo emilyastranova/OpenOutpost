@@ -17,7 +17,7 @@ func TestMenu(t *testing.T) {
 	has(t, bar, `href="/library"`, `href="/board"`, `href="/apps"`, `href="/carry"`)
 	hasNot(t, bar, "/x/market/", `href="/offline"`)
 	rest, foot, _ := strings.Cut(rest, "<footer>")
-	all := []string{"/x/market/", "/offline", "/write", "/bulletins", "/outposts", "/who", "/kit", "/keys"}
+	all := []string{"/x/market/", "/offline", "/write", "/bulletins", "/outposts", "/who", "/kit", "/keys", "/resources"}
 	for _, u := range all {
 		has(t, rest, `href="`+u+`"`)
 		has(t, x.get("/menu"), `href="`+u+`"`)

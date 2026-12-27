@@ -125,6 +125,18 @@ Devices that accepted an outpost's own certificate before keep working. An outpo
 
 Whoever looks after the certificate could pretend to be any outpost in the town, but not a site on the Internet.
 
+## Print sheets
+
+Open **Outpost resources** in the library or the menu. It has a poster for the wall, cards to hand out, and sheets on setting up a phone, contacts, checking in and carrying news. All of them are filled in with the outpost's own addresses and QR codes.
+
+Write the name and password of the Wi-Fi there first, and where people can ask for help. Only people on duty see the password, so go on duty before you print.
+
+**Print with other details** changes what the sheets say for one printout and saves nothing. You can leave the password off a poster there, or make sheets for another outpost: pick it, or choose **Another one**, and fill in its name, Wi-Fi and address. The outpost does not know the Wi-Fi of others, so ask for it first. Official contacts and the sheet for keepers can only be printed at the outpost that they belong to.
+
+One sheet is for you: **For the people who look after it**. It has the codes and addresses, what to do after a power cut, and lines to write where things are. Print it before you need it, because you cannot when the outpost is down.
+
+Print the sheets again if the name, the address or the Wi-Fi changes. The address with a number changes most easily. Most Wi-Fi boxes can be told to always give the outpost the same one.
+
 ## Back it up
 
 **In the app.** Under Duties, **Backup**, press **Download a backup**. The outpost keeps running. Give the file a password, because it holds the key the outpost signs with, its certificate key and everyone's accounts. Write the password down. Without it nobody can open the file.
