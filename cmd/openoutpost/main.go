@@ -26,6 +26,7 @@ import (
 
 	"openoutpost/internal/announce"
 	"openoutpost/internal/carry"
+	"openoutpost/internal/host"
 	"openoutpost/internal/library"
 	_ "openoutpost/internal/names"
 	"openoutpost/internal/plugins"
@@ -41,6 +42,8 @@ const announceName = "outpost.local" // the certificate has it too
 const usage = `OpenOutpost, an offline knowledge hub
 
   openoutpost [serve]              start the outpost
+  openoutpost setup                make this Raspberry Pi or Linux computer an outpost
+                                   that starts by itself (with sudo)
   openoutpost password             set the operator password
   openoutpost get [NAME...]        list or download Wikipedia and other references
   openoutpost index [NAME...]      make archives searchable word by word
@@ -89,6 +92,7 @@ func main() {
 	proxies := fl.String("proxy", "", "")
 	secret := fl.String("secret", "", "")
 	withLib := fl.Bool("with-library", false, "")
+	card := fl.String("card", "", "")
 	fl.Parse(args)
 	if *libDir == "" {
 		*libDir = filepath.Join(*data, "library")
@@ -103,6 +107,10 @@ func main() {
 			break
 		}
 		err = serve(*data, *libDir, *httpAddr, *httpsAddr, *name, *tell, *every, known)
+	case "setup":
+		err = setup(*card)
+	case "host":
+		err = helper()
 	case "password":
 		err = password(*data)
 	case "source":
@@ -301,10 +309,14 @@ func serve(data, libDir, httpAddr, httpsAddr, name string, tell bool, every time
 		port = p
 	}
 	restart := make(chan bool, 1)
+	var askHost func(host.Request) (host.Reply, error)
+	if os.Getenv("OPENOUTPOST_HOST") != "" && every == 0 {
+		askHost = host.Ask
+	}
 	names := &answering{on: map[string]*announce.Responder{}}
 	defer names.set(nil)
 	s, err := server.New(server.Options{DataDir: data, LibraryDir: libDir, PluginDirs: pluginDirs(data), Name: name, Version: version, HTTPPort: webPort, HTTPSPort: port, Unlisted: !tell,
-		Restart: func() { restart <- true }, Named: names.also, Proxies: proxies, Demo: every, Idle: every != 0})
+		Restart: func() { restart <- true }, Host: askHost, Named: names.also, Proxies: proxies, Demo: every, Idle: every != 0})
 	if err != nil {
 		return err
 	}
@@ -348,7 +360,7 @@ func serve(data, libDir, httpAddr, httpsAddr, name string, tell bool, every time
 
 	fmt.Println("OpenOutpost is running. Open one of these:")
 	_, p, _ := net.SplitHostPort(l.Addr().String())
-	fmt.Printf("  http://localhost:%s\n", p)
+	fmt.Printf("  http://localhost%s\n", tail(p, "80"))
 	host, _, _ := net.SplitHostPort(httpAddr)
 	ip := net.ParseIP(host)
 	if everywhere := host == "" || ip != nil && ip.IsUnspecified(); everywhere {
@@ -357,9 +369,9 @@ func serve(data, libDir, httpAddr, httpsAddr, name string, tell bool, every time
 		if len(addrs) == 0 { // Android keeps the list to itself
 			tell = false // which also takes the list
 			if ip := ownAddress(); ip != nil {
-				fmt.Printf("  http://%s:%s\n", ip, p)
+				fmt.Printf("  http://%s%s\n", ip, tail(p, "80"))
 				if httpsAddr != "" {
-					fmt.Printf("  https://%s:%s (for the app and passkeys)\n", ip, port)
+					fmt.Printf("  https://%s%s (for the app and passkeys)\n", ip, tail(port, "443"))
 				}
 			}
 		}
@@ -372,8 +384,8 @@ func serve(data, libDir, httpAddr, httpsAddr, name string, tell bool, every time
 	if tell && httpsAddr != "" && (ip == nil && host != "localhost" || ip != nil && !ip.IsLoopback()) {
 		names.start(ip)
 		names.also(extra)
-		fmt.Printf("  http://%s:%s (open this first on every device)\n", announceName, p)
-		fmt.Printf("  https://%s:%s (for the app and passkeys, once a device is set up)\n", s.Address(), port)
+		fmt.Printf("  http://%s%s (open this first on every device)\n", announceName, tail(p, "80"))
+		fmt.Printf("  https://%s%s (for the app and passkeys, once a device is set up)\n", s.Address(), tail(port, "443"))
 	}
 	if every != 0 {
 		fmt.Printf("\nThis is a public demo. It starts over every %s, and also when you restart it.\n", s.DemoEvery())
@@ -555,4 +567,12 @@ func ownAddress() net.IP {
 		return a.IP
 	}
 	return nil
+}
+
+// tail is a port at the end of an address, unless it is the usual one.
+func tail(port, usual string) string {
+	if port == usual {
+		return ""
+	}
+	return ":" + port
 }

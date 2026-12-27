@@ -47,6 +47,7 @@ func allGuides() []guide { return append(slices.Clone(guides), basics...) }
 var guides = []guide{
 	{"README", "README.md", "Overview", "What OpenOutpost does, and how to run and fill one"},
 	{"MAINTAINING", "docs/MAINTAINING.md", "Looking after an outpost", "Starting with the computer, backups, moving, updates, and what to do when it breaks"},
+	{"RASPBERRY", "docs/RASPBERRY.md", "Outpost on a Raspberry Pi", "A card that sets itself up, its own Wi-Fi, a USB cable, and getting back in"},
 	{"CARRYING", "docs/CARRYING.md", "Carrying updates", "Runners, parcels and trust between outposts"},
 	{"SOUND", "docs/SOUND.md", "News by sound", "From a speaker to a microphone, for runners and outposts"},
 	{"LINKS", "docs/LINKS.md", "Links between outposts", "News by radio or cable, and how to add other ways"},
@@ -59,7 +60,7 @@ var guides = []guide{
 	{"TRANSLATING", "docs/TRANSLATING.md", "Translating", "Adding a language, or correcting one"},
 	{"PLUGINS", "docs/PLUGINS.md", "Writing plugins", "Small apps in JavaScript"},
 	{"API", "docs/API.md", "HTTP API", "For apps and devices that talk to an outpost"},
-	{"HOSTS", "docs/HOSTS.md", "Small and unusual hosts", "The plan for Raspberry Pi, Android, ESP32, routers and others"},
+	{"HOSTS", "docs/HOSTS.md", "Small and unusual hosts", "What works, and the plan for Android, ESP32, routers and others"},
 	{"LICENSE", "LICENSE", "License", "MIT"},
 }
 

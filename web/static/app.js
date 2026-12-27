@@ -433,6 +433,7 @@
   each("textarea[data-md]", function (t, i) {
     var label = t.parentNode, div = function (c) { var d = doc.createElement("div"); d.className = c; return d; }, box = div("md"), top = div("md-top"), card = div("md-card"), bar = div("md-bar"), look = div("md-look prose"), see, people = mentions(t, card);
     function button(m, f) {
+      if (i.value.charAt(0) === "\u2022") return; // dots stand for a password that only the outpost knows
       var b = doc.createElement("button"); b.type = "button"; b.className = "quiet";
       if (eink || !m[4]) b.textContent = m[0]; else b.appendChild(icon(m[4]));
       if (m[1] !== m[0] || !eink) { b.title = m[1] + (m[3] ? " (" + (/Mac|iP/.test(navigator.platform) ? "\u2318" : "Ctrl+") + m[3].toUpperCase() + ")" : ""); b.setAttribute("aria-label", m[1]); }
@@ -1436,4 +1437,45 @@
     if (!p) { p = doc.createElement("span"); p.setAttribute("role", "status"); p.className = "hint"; box.appendChild(p); }
     p.textContent = t;
   }
+})();
+
+/* Settings of a small computer that runs an outpost. */
+(function () {
+  "use strict";
+  var doc = document;
+  function each(s, f, at) { Array.prototype.forEach.call((at || doc).querySelectorAll(s), f); }
+  var here = "";
+  try { here = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (e) { /* the outpost keeps its own */ }
+  each("[data-zone]", function (i) { if (here) i.value = here; });
+
+  // Only ask for what belongs to the choice above.
+  each("form[data-net]", function (f) {
+    function pick() {
+      var on = f.querySelector("input[name=mode]:checked"), v = on ? on.value : "";
+      each("[data-when]", function (d) { d.hidden = d.getAttribute("data-when").split(" ").indexOf(v) < 0; }, f);
+    }
+    f.addEventListener("change", pick); pick();
+    each("input[data-show]", function (i) {
+      if (i.value.charAt(0) === "\u2022") return; // dots stand for a password that only the outpost knows
+      var b = doc.createElement("button"); b.type = "button"; b.className = "quiet"; b.textContent = "Show the password";
+      b.onclick = function () { var see = i.type === "password"; i.type = see ? "text" : "password"; b.textContent = see ? "Hide the password" : "Show the password"; };
+      i.parentNode.parentNode.insertBefore(b, i.parentNode.nextSibling);
+    }, f);
+    // Country names in the language of the page.
+    var c = f.elements.country;
+    if (c && doc.documentElement.lang !== "en" && window.Intl && Intl.DisplayNames) try {
+      var names = new Intl.DisplayNames([doc.documentElement.lang], { type: "region" });
+      each("option", function (o) { if (o.value) o.textContent = names.of(o.value); }, c);
+    } catch (e) { /* English is fine */ }
+  });
+
+  // One button takes the time from this device.
+  each("form[data-clock]", function (f) {
+    f.querySelector("[data-clock-hand]").hidden = true;
+    var go = f.querySelector("[data-clock-go]"), now = new Date();
+    go.textContent = "Use the time of this device";
+    var p = doc.createElement("p"); p.textContent = "This device says that it is " + now.toLocaleString(doc.documentElement.lang || undefined) + (here ? ", in " + here : "") + ".";
+    f.insertBefore(p, go);
+    f.addEventListener("submit", function () { f.elements.time.value = Date.now(); });
+  });
 })();

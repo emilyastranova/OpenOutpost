@@ -29,6 +29,8 @@ The second line removes the mark macOS puts on downloads. If it says there is no
 
 ### Linux and Raspberry Pi
 
+A Raspberry Pi can set itself up from a memory card, with its own Wi-Fi. See [Outpost on a Raspberry Pi](RASPBERRY.md). To only try it on any Linux computer:
+
 ```
 chmod +x openoutpost
 ./openoutpost
@@ -53,7 +55,9 @@ The copy is needed, because Android does not run programs from Downloads. `outpo
 
 ### Linux
 
-Save this as `/etc/systemd/system/openoutpost.service`, with your own user name and folder:
+`sudo ./openoutpost setup` does it all: the outpost starts with the computer, as a user of its own, at the usual web addresses. On a Raspberry Pi it also [looks after the Wi-Fi](RASPBERRY.md).
+
+To do it by hand instead, save this as `/etc/systemd/system/openoutpost.service`, with your own user name and folder:
 
 ```
 [Unit]
@@ -197,6 +201,6 @@ Drives formatted as FAT32 cannot hold files over 4 GB, which many archives are. 
 | Search is odd or fails | Delete `data/index` and build the indexes again under Library content |
 | The drive is full | Remove archives under Library content, delete other files in `data/library` yourself, and look for old parcels in `data/incoming` |
 | It stops after a power cut | Start it from a terminal and read the message. Take the file it names from a [backup](#back-it-up), or restore all of it. |
-| Certificate warnings on every device | The clock may be wrong. A Raspberry Pi has no clock battery, so set the time after a power cut. |
+| Certificate warnings on every device | The clock may be wrong. A Raspberry Pi has no clock battery, so set the time after a power cut, under Duties, **This computer**. |
 
 `data/community/log.jsonl` holds every contribution as readable text, one per line. If all else fails, any text editor can open it.

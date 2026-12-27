@@ -1,0 +1,7 @@
+{{define "content"}}{{$d := .Data}}{{$n := $d.N}}<div class="wrap read"><h1>The network is changing</h1><p>This page may lose its connection in a few seconds. That is normal.</p>
+<ol class="steps">{{if eq $n.Mode "own"}}<li>Join the Wi-Fi <strong>{{$n.Own.Name}}</strong> on this device.{{if $n.Own.Password}} It has the password that you chose.{{end}}</li><li>Open <a href="{{$d.Any}}/operator/host">{{$d.Any}}</a>{{with $d.Own}} or <a href="{{.}}/operator/host">{{.}}</a>{{end}}.</li>
+{{else if eq $n.Mode "join"}}<li>Join the Wi-Fi <strong>{{$n.Join.Name}}</strong> on this device.</li><li>Open <a href="{{$d.Plain}}/operator/host">{{$d.Plain}}</a>{{with $d.Own}} or <a href="{{.}}/operator/host">{{.}}</a>{{end}}.</li>
+<li>If the outpost is not there after 4 minutes, it could not join.{{if $n.Own.Name}} Then it makes its own Wi-Fi, <strong>{{$n.Own.Name}}</strong>. Join that, open <strong>{{$d.Any}}</strong>, and check the name and the password.{{end}}</li>
+{{else}}<li>The Wi-Fi is off now. Use the cable, and open <a href="{{$d.Plain}}/operator/host">{{$d.Plain}}</a>.</li>{{end}}</ol>
+{{if $n.USB}}<p>The USB cable may need a restart first. The page <strong>This computer</strong> says so.</p>{{end}}
+{{if $d.First}}<p><a class="button" href="/operator/first">Go on with the setup</a></p>{{end}}</div>{{end}}

@@ -1,0 +1,23 @@
+{{define "content"}}{{$d := .Data}}<div class="wrap read" data-first><h1>Set up this outpost</h1>
+{{if $d.Error}}<p class="error" role="alert">{{t $d.Error}}</p>{{end}}
+<p>It takes about 10 minutes. You can stop at any time and go on later, under Duties.</p>
+<ol class="steps">
+<li><h2>Give it a name{{if not .Unnamed}} <span class="tag signed">Done</span>{{end}}</h2>
+{{if .Unnamed}}<p>Do this first. The name makes the address of the outpost, which stays the same from then on.</p>
+<form method="post" action="/operator/first" class="form"><label>Name <span class="hint">such as the place or the group it serves, like “Moab Library”</span><input name="name" maxlength="80" required value="{{$d.Name}}"></label>
+<label>Short name <span class="hint">optional, for usernames at other outposts, as in ana@moab</span><input name="short" maxlength="30" value="{{$d.Short}}" autocapitalize="none" autocomplete="off" spellcheck="false"></label><button name="do" value="name" class="main">Save the name</button></form>
+{{else}}<p>This is <strong>{{.Site}}</strong>.{{with $d.Own}} Its own address is <strong>{{.}}</strong>.{{end}} <a href="/operator/branding">Add a logo and contacts</a></p>{{end}}</li>
+{{if $d.Host}}<li id="clock"><h2>Set the clock{{if and (not $d.BadClock) $d.S}}{{if $d.S.Synced}} <span class="tag signed">Done</span>{{end}}{{end}}</h2>
+{{if and $d.S $d.S.Synced}}<p>It follows a clock on the Internet.</p>{{else}}<p>Most Raspberry Pis forget the time when they have no power. The outpost says that it is <strong data-clock-here>{{date $d.Now}}</strong>.</p>{{template "clock" "/operator/first"}}{{end}}</li>
+<li><h2>Choose how people reach it</h2><p>{{if $d.S}}{{if eq $d.S.Now "own"}}It makes its own Wi-Fi, <strong>{{$d.S.Network.Own.Name}}</strong>.{{else if eq $d.S.Now "join"}}It is in the network <strong>{{$d.S.Network.Join.Name}}</strong>.{{else}}It uses no Wi-Fi right now.{{end}}{{end}}</p><p><a class="button" href="/operator/host?first=1#wifi">Look at the Wi-Fi settings</a></p></li>
+{{end}}<li><h2>Set up your own phone or computer{{if $d.Home}} <span class="tag signed">Done</span>{{end}}</h2>
+{{if .Unnamed}}<p>Do this after the name, because it depends on the address.</p>{{else if $d.Home}}<p>You are at the secure address.</p>{{else}}<p>Accept the certificate of the outpost, and open its secure address. Then sign in there with the code again, and go on with this list.</p><p><a class="button" href="/setup">Set up this device</a></p>{{end}}</li>
+<li><h2>Make your account{{if $d.Mine}} <span class="tag signed">Done</span>{{end}}</h2>
+{{if $d.Mine}}<p>You are an operator, with every role. From now on you go on duty from the menu, without the code.</p>
+{{else if .User}}<p>You are signed in as {{.User.Shown}}.</p><form method="post" action="/operator/first"><button name="do" value="mine" class="main">Make me an operator</button></form><p class="hint">You get every role. From then on you go on duty from the menu, without the code.</p>
+{{else}}<p>With it you look after the outpost, without the code.</p><p><a class="button" href="/account?new=1&amp;back=/operator/first">Make an account</a></p>{{end}}</li>
+<li><h2>Fill the library</h2><p>{{if $d.Host}}A large library needs a USB drive. <a href="/operator/host#library">Choose the drive first</a>, then add content.{{else}}Add books, maps and lessons while there is Internet.{{end}}</p><p><a class="button" href="/operator/content">Library content</a></p></li>
+<li><h2>Tell people about it</h2><p>Print a poster with QR codes for the Wi-Fi and the address, and cards to hand out.</p><p><a class="button" href="/resources">Print sheets</a></p></li>
+<li><h2>Make a backup</h2><p>Memory cards wear out. A backup on another device brings everything back.</p><p><a class="button" href="/operator/backup">Backup</a></p></li></ol>
+{{if and .New (not .Unnamed)}}<form method="post" action="/operator/first"><button name="do" value="done">I am done here</button></form>{{end}}
+<p>Later, name a second person who can look after the outpost, under <a href="/operator/accounts">Accounts and roles</a>.</p></div>{{end}}

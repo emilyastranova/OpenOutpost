@@ -116,7 +116,7 @@ func (s *Server) offline(w http.ResponseWriter, r *http.Request) {
 	d := map[string]any{"Packs": s.packs(s.hides(r), tongueOf(r)), "Archives": s.lib.Archives(), "What": r.URL.Query().Get("what"), "Categories": Categories}
 	if s.opt.HTTPSPort != "" {
 		d["Own"] = s.ownURL()
-		d["Secure"] = "https://" + net.JoinHostPort(strings.Trim(host, "[]"), s.opt.HTTPSPort) + "/offline"
+		d["Secure"] = s.secureURL(strings.Trim(host, "[]")) + "/offline"
 	}
 	if s.auth != nil {
 		d["Names"] = append(slices.Clone(s.auth.Base()), s.auth.Extra()...)

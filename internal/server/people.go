@@ -405,7 +405,7 @@ func (s *Server) showAccount(w http.ResponseWriter, r *http.Request, status int,
 	d.Secure, d.NoSignUp = r.TLS != nil || strings.HasPrefix(r.Host, "localhost"), s.config().NoSignUp
 	if s.opt.HTTPSPort != "" {
 		if d.KeyAddress = s.ownURL(); d.KeyAddress == "" {
-			d.KeyAddress = "https://outpost.local:" + s.opt.HTTPSPort
+			d.KeyAddress = s.secureURL("outpost.local")
 		}
 	}
 	if d.Home = s.config().handle(); s.sharedAddress(r) {

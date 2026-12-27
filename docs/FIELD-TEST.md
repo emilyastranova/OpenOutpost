@@ -67,6 +67,12 @@ Which step was hardest? ________________________________________
 
 ## 7. If you have them
 
+- [ ] A Raspberry Pi, set up from a [card made on the page](RASPBERRY.md). Model: ______ Minutes until the light beats like a heart: ______
+- [ ] Its welcome page opens by itself on an iPhone, and on an Android phone
+- [ ] Phones on its own Wi-Fi at the same time, until one is thrown off: ______
+- [ ] The Pi joins a router. After the router is unplugged, its own Wi-Fi comes back within 3 minutes
+- [ ] The Pi at a USB cable, from Windows and from a Mac
+- [ ] `rescue.txt` on the card brings back an open Wi-Fi
 - [ ] News by sound, one metre apart in a quiet room. Seconds: ______ In a noisy one: ______
 - [ ] A link with two real MeshCore radios. Distance: ______
 - [ ] A link by serial cable

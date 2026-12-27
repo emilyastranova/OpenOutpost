@@ -150,6 +150,10 @@ Everything it saves goes in `data/`. Back up that folder and you have backed up 
 
 To use files on another drive, pass `-library /path/to/files`.
 
+## On a Raspberry Pi
+
+Any model works, back to the first. A page under **Dev kit and guides** prepares a memory card, and the Pi then sets itself up with no screen, keyboard or Internet. It can make its own Wi-Fi with a welcome page, join one that is there, or be reached through a USB cable. See [Outpost on a Raspberry Pi](docs/RASPBERRY.md). On other computers with Linux, `sudo ./openoutpost setup` starts an outpost with the computer. This has been tried with the real Raspberry Pi OS on simulated hardware, and not yet on every model.
+
 ## Rebuild it without the Internet
 
 Every outpost can hold a dev kit: programs for 16 platforms, the source with all libraries, and Go for Windows, Mac and Linux. Visitors find it under **Dev kit and guides**, along with these guides, and need nothing else to repair or change OpenOutpost. Make one with:
@@ -160,7 +164,7 @@ Every outpost can hold a dev kit: programs for 16 platforms, the source with all
 
 Then copy what is in `dist/` to `data/kit/`. No downloads are needed, because Go can build itself for the other systems. See [Changing OpenOutpost](docs/DEVELOPING.md).
 
-[Looking after an outpost](docs/MAINTAINING.md) covers starting with the computer, backups, moving, updates and repairs. Before you rely on an outpost, go through the [field test](docs/FIELD-TEST.md) with your own devices. To put a demo on the Internet, or run behind a web server, read [On the Internet](docs/DEMO.md) first. The plan for easy setup on a Raspberry Pi, and for phones, ESP32 boards and routers, is in [Small and unusual hosts](docs/HOSTS.md).
+[Looking after an outpost](docs/MAINTAINING.md) covers starting with the computer, backups, moving, updates and repairs. Before you rely on an outpost, go through the [field test](docs/FIELD-TEST.md) with your own devices. To put a demo on the Internet, or run behind a web server, read [On the Internet](docs/DEMO.md) first. The plan for phones, ESP32 boards and routers is in [Small and unusual hosts](docs/HOSTS.md).
 
 ## Offline use in browsers needs HTTPS
 

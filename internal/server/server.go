@@ -30,6 +30,7 @@ import (
 	"openoutpost/internal/backup"
 	"openoutpost/internal/certs"
 	"openoutpost/internal/content"
+	"openoutpost/internal/host"
 	"openoutpost/internal/lang"
 	"openoutpost/internal/library"
 	"openoutpost/internal/plugins"
@@ -45,13 +46,14 @@ type Options struct {
 	Name       string // overrides the saved name when set
 	Version    string
 	HTTPPort   string
-	HTTPSPort  string               // "" when HTTPS is off
-	Unlisted   bool                 // nothing on the network looks up its names
-	Named      func(names []string) // called when the operator changes the added names
-	Idle       bool                 // do not continue downloads
-	Restart    func()               // starts the program again after an update, or nil
-	Proxies    []netip.Prefix       // in front of the outpost, believed about who is visiting
-	Demo       time.Duration        // a public demo that starts over this often, or 0
+	HTTPSPort  string                                 // "" when HTTPS is off
+	Unlisted   bool                                   // nothing on the network looks up its names
+	Named      func(names []string)                   // called when the operator changes the added names
+	Idle       bool                                   // do not continue downloads
+	Restart    func()                                 // starts the program again after an update, or nil
+	Proxies    []netip.Prefix                         // in front of the outpost, believed about who is visiting
+	Host       func(host.Request) (host.Reply, error) // looks after the computer this runs on, or nil
+	Demo       time.Duration                          // a public demo that starts over this often, or 0
 }
 
 // Config is saved as config.json in the data folder.
@@ -60,6 +62,7 @@ type Config struct {
 	Short      string          `json:"short_name,omitempty"` // follows the @ in usernames, instead of the whole name
 	Address    string          `json:"address,omitempty"`    // a name on the network that no other outpost has
 	Password   string          `json:"operator_password"`    // salted hash
+	Fresh      bool            `json:"fresh,omitempty"`      // still being set up, on a computer that set itself up
 	SessionKey string          `json:"session_key"`
 	Plugins    map[string]bool `json:"plugins"`
 	Branding   Branding        `json:"branding"`
@@ -101,17 +104,19 @@ type Server struct {
 		sync.Mutex
 		m map[string]heldParcel
 	}
-	acc     *accounts.Store
-	tiles   openMaps
-	cut     mapCut
-	world   worldMap
-	shelf   appQueue
-	deeps   deepSearches
-	down    *content.Manager
-	kiwix   editions
-	packing sync.Mutex // large downloads are put together one at a time
-	quit    chan struct{}
-	tidying sync.WaitGroup // of old pictures and reports
+	acc      *accounts.Store
+	tiles    openMaps
+	cut      mapCut
+	world    worldMap
+	shelf    appQueue
+	deeps    deepSearches
+	down     *content.Manager
+	kiwix    editions
+	welcomed welcomed
+	getting  getting    // programs for a Raspberry Pi
+	packing  sync.Mutex // large downloads are put together one at a time
+	quit     chan struct{}
+	tidying  sync.WaitGroup // of old pictures and reports
 
 	mu  sync.RWMutex
 	cfg Config
@@ -425,6 +430,7 @@ type view struct {
 	BrandV               string
 	Data                 any
 	Demo                 string // how often a public demo starts over, or ""
+	New                  bool   // a Raspberry Pi or similar that nobody has set up yet
 	Better, Near         string // secure addresses that would serve this visitor better, or ""
 }
 
@@ -454,6 +460,7 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, page
 			v.Kept = append(v.Kept, "/contacts")
 		}
 	}
+	v.New = s.fresh()
 	v.Better, v.Near = s.betterURL(r)
 	v.Face = faceURL(v.User)
 	v.OnDuty, v.Serves = v.Duty != 0, v.Demo == "" && v.User.Duty() != 0
@@ -754,6 +761,15 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("GET /export", s.export)
 	m.HandleFunc("GET /outpost-ca.crt", s.caCert)
 	m.HandleFunc("GET /setup", s.setup)
+	m.HandleFunc("GET /welcome", s.welcome)
+	m.HandleFunc("POST /welcome", s.welcome)
+	m.HandleFunc("GET /pi", s.piPage)
+	m.HandleFunc("POST /pi", s.piCard)
+	m.HandleFunc("POST /operator/pi", s.need(accounts.Technician, s.piFetch))
+	m.HandleFunc("GET /operator/first", s.need(accounts.Steward, s.first))
+	m.HandleFunc("POST /operator/first", s.need(accounts.Steward, s.firstSave))
+	m.HandleFunc("GET /operator/host", s.need(accounts.Technician, s.hostPage))
+	m.HandleFunc("POST /operator/host", s.need(accounts.Technician, s.hostSave))
 	m.HandleFunc("GET /resources", s.resources)
 	m.HandleFunc("GET /resources/{id}", s.resource)
 	m.HandleFunc("GET /resources/print", s.printPage)
@@ -805,6 +821,9 @@ func (s *Server) Handler() http.Handler {
 	})
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		r = s.behindProxy(r)
+		if s.probe(w, r) {
+			return
+		}
 		r = s.withTongue(r)
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Referrer-Policy", "same-origin")

@@ -5,9 +5,9 @@
 {{if eq $d.Done "renew"}}<p class="notice" role="status">The outpost has a new certificate. {{if $d.Town}}Devices that accepted the certificate of <strong>{{$d.Town}}</strong> keep working. All others have to{{else}}Every device has to{{end}} <a href="/setup">accept it</a>.</p>{{end}}
 <p>The certificate lets browsers open this outpost securely, which the offline app and passkeys need. It only works for the names below, anything under them, and private network addresses.</p>
 <section><h2>Several outposts</h2>{{if $d.Town}}<p>This outpost shares the certificate of <strong>{{$d.Town}}</strong>, which new devices accept instead of the one on this page.</p>{{else}}<p>The outposts of a town can share one certificate, so that people accept it only once.</p>{{end}}<p><a class="button" href="/operator/town">One certificate for the town</a></p></section>
-<section><h2>Names</h2><p>These always work:</p><ul>{{range $d.Base}}<li>https://{{.}}:{{$d.Port}}</li>{{end}}</ul>
-{{with $d.Own}}<p>This one belongs only to this outpost, and follows its name:</p><ul><li><a href="https://{{.}}:{{$d.Port}}/">https://{{.}}:{{$d.Port}}</a></li></ul>{{end}}
-{{if $d.Extra}}<p>You added:</p><ul>{{range $d.Extra}}<li><a href="https://{{.}}:{{$d.Port}}/">https://{{.}}:{{$d.Port}}</a></li>{{end}}</ul>{{end}}
+<section><h2>Names</h2><p>These always work:</p><ul>{{range $d.Base}}<li>https://{{.}}{{$d.Port}}</li>{{end}}</ul>
+{{with $d.Own}}<p>This one belongs only to this outpost, and follows its name:</p><ul><li><a href="https://{{.}}{{$d.Port}}/">https://{{.}}{{$d.Port}}</a></li></ul>{{end}}
+{{if $d.Extra}}<p>You added:</p><ul>{{range $d.Extra}}<li><a href="https://{{.}}{{$d.Port}}/">https://{{.}}{{$d.Port}}</a></li>{{end}}</ul>{{end}}
 <form method="post" action="/operator/certificate" class="form"><label>Other names for this outpost <span class="hint">one per line, such as library.lan</span><textarea name="names" rows="5" maxlength="6000" spellcheck="false" autocapitalize="none">{{$d.Text}}</textarea></label>
 <p class="hint">The outpost answers to names ending in .local by itself. For any other name, set your router or DNS server to point it here. Only add names that belong to this outpost, because everyone who accepts the certificate trusts it for them.</p>
 <button name="do" value="names">Save names</button></form></section>

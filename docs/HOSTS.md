@@ -20,7 +20,7 @@ So there are two kinds of device. Those that run Linux, Android or similar can *
 
 | Device | Role | State |
 | --- | --- | --- |
-| Raspberry Pi, any model | Host | The program is built, for 32 and 64 bits, but not tried on a Pi yet. An easy setup is [planned](#raspberry-pi). |
+| Raspberry Pi, any model | Host | [Sets itself up](RASPBERRY.md) from a card. Tried with its real system in a virtual machine, and not yet on every model. |
 | Old laptop, mini PC, NAS with Linux | Host | Works |
 | Android phone or tablet | Host | Runs in Termux. An app is planned. |
 | Router with OpenWrt | Host | Built for one kind. Needs 128 MB of memory and a USB drive. Not tested. |
@@ -30,72 +30,14 @@ So there are two kinds of device. Those that run Linux, Android or similar can *
 
 ## Raspberry Pi
 
-**This is a plan. Nothing in this section is built yet.** Today, [start it with the computer](MAINTAINING.md#start-it-with-the-computer) by hand.
+Built. See [Outpost on a Raspberry Pi](RASPBERRY.md) for the setup, the three ways to reach it, and how it works inside.
 
-The aim: put a card in a Pi, plug it in, and a few minutes later a phone can join its Wi-Fi and finish the setup. No screen, keyboard or Internet is needed.
+Still to do:
 
-### Steps to get there
-
-1. **A setup command.** `sudo openoutpost setup`, on the normal Raspberry Pi OS, starts the outpost with the computer, sets up the network, and moves it to the usual web ports, so that nobody types `:8080`.
-2. **A guided first setup** in the browser, described below.
-3. **Preparing a card on any computer.** Someone writes the normal system to a card, and OpenOutpost adds itself and their answers. Raspberry Pi OS reads settings for its first start from files on the small partition of the card, called `user-data` and `network-config`, so this can work with no Internet. Everything it needs has to be on the card, because it cannot download packages.
-4. **A ready-made image**, only if step 3 is still too hard for people. It would have to be made again for every update of the system.
-
-### What it sets up
-
-| Setting | Plan |
-| --- | --- |
-| Wi-Fi | **Own network**, which is the default, **Join a network**, or **Join, and fall back to its own** |
-| Cable | Always on, so there is a way in if the Wi-Fi settings are wrong |
-| Wi-Fi country | Asked first. It decides which channels are allowed. |
-| SSH | Off. Turning it on takes a key, or a password that someone chose. There is never a usual password. |
-| Time and time zone | Taken from a steward's device with one button. Most models lose the time without power. |
-| First sign-in | A code that works once and was made with the card, so that a stranger on the Wi-Fi cannot claim the outpost first |
-| Storage | The library on a USB drive if there is one, and few writes to the card |
-| Power | A button to shut down, and a restart by itself if the system hangs |
-| Rescue | A file put on the card brings its own Wi-Fi back. It touches no data. |
-
-Technicians change these later under **Duties**. The outpost does not get full rights over the system. A small separate helper does only these tasks, from a fixed list.
-
-### Finding a new outpost
-
-Nobody should have to find out a hostname.
-
-1. People join its Wi-Fi, which has the name of the outpost, such as `Outpost JNHRL`. A printed QR code can do it for them.
-2. A welcome page opens by itself, as in a hotel. It shows the name of the outpost, its address, and a button to copy the address. It asks people to go on in their usual browser, because the small window that opens may not allow passkeys or installing the app.
-3. If nothing opens, `outpost.internal` works at every outpost with its own Wi-Fi, because the Pi answers for that name itself. The certificate already has it. Some Android devices cannot find names that end in `.local`.
-
-On a network that was there before, `outpost.local` works as it does today, for one outpost at a time.
-
-The name of the outpost makes its address, such as `longmont-jnhr.local`. That is built already. The name of the Pi in its own system is something else, and matters only for SSH.
-
-### The guided first setup
-
-The order matters. The first real name changes the address, and passkeys and the certificate depend on the address.
-
-1. Enter the code that came with the card.
-2. Name the outpost.
-3. Set the clock and the time zone from the device in your hand.
-4. Choose its own Wi-Fi or a network that is there.
-5. Accept the certificate, and make an account. It gets every role.
-6. Print a page with QR codes for the Wi-Fi and the address.
-
-Changing the Wi-Fi cuts off the person doing it. So the page first shows where the outpost will be found next, and changes the network last. If the Pi cannot join within a few minutes, its own Wi-Fi comes back.
-
-### What to watch for
-
-- **Falling back.** The built-in Wi-Fi generally cannot join one network and offer another at once. It waits about two minutes before it falls back, and looks for the old network again only while nobody is connected.
-- **Number of people.** Users report that the built-in Wi-Fi takes about 8 devices at once on many models, and sometimes more. Measure it. Busy places need a separate access point.
-- **Phones leave networks without Internet.** iPhone and Android treat them differently. Try the welcome page on both.
-- **The first start is slow.** On a Pi Zero W it takes well over three minutes, and the system may restart once by itself. Someone who unplugs it too early has a half-finished system. There has to be a clear sign, such as a pattern of the green light, for “still setting up” and for “ready”.
-- **Old models.** The Pi 1, the Pi 2 and the first Zero have no Wi-Fi, and need a cable or an adapter. The Zero W can only use 2.4 GHz.
-- **Memory.** The first models have 256 or 512 MB. Try large archives, and archives over 4 GB, on a 32-bit system.
-- **Networks that keep devices apart**, as those for guests and smart devices often do. The Pi runs, but nobody can reach it.
-
-### Still to decide
-
-- If its own Wi-Fi is open, or has a password. The suggestion is open, so that anyone can walk up and read, with a password as a choice. People then sign in only at the secure address.
-- Which models to test on. A Pi Zero W is there.
+- **Try it on real ones.** Start with a Zero W, which is the slowest with Wi-Fi, then a 3, a 4 and a 5. Measure the time to the first page, how many phones the built-in Wi-Fi takes, and archives over 4 GB on a 32-bit system.
+- **The welcome page on real phones.** iPhone and Android treat networks without Internet differently.
+- **The USB cable with Windows and Mac.** The simulated port worked with both kinds of adapter that it offers.
+- **A ready-made image**, only if copying files to a card is still too hard for people. It would have to be made again for every update of the system.
 
 ## Android
 
@@ -165,7 +107,7 @@ On 32-bit systems, archives over 4 GB and long uptimes need a test. Some routers
 
 1. **Try step 1 for Android on real phones.** It costs nothing, and shows if an app is worth making.
 2. **The pocket copy.** It helps USB sticks today, and is the ground for the ESP32.
-3. **The setup command and the guided first setup for the Raspberry Pi.**
+3. **Trying the Raspberry Pi setup on real models.**
 4. **The Android app**, if step 1 went well.
 5. **The ESP32 reader**, then the writer.
 6. **Radio notices.**

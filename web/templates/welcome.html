@@ -1,0 +1,9 @@
+{{define "content"}}{{$d := .Data}}<div class="wrap read"><h1>Welcome to {{.Site}}</h1>
+{{if $d.In}}<p>This device stays connected now. Open the browser that you always use, and type this address:</p><p class="address">{{$d.Any}}</p>
+<p>If this window has a button such as <strong>Done</strong>, press it first. If the device asks, stay connected without Internet.</p><p><a href="/">Or look around in this window</a></p>
+{{else}}{{with .Brand.Tagline}}<p>{{.}}</p>{{end}}
+<p>You are on the Wi-Fi of this outpost. It works without the Internet, and has a library, maps and a board for messages.</p>
+<form method="post" action="/welcome"><button class="main">Stay connected</button></form>
+<p>The address to use in your browser:</p><p class="address">{{$d.Any}}</p>
+<p class="hint">This Wi-Fi has no Internet. While you are on it, your phone may not use mobile data. Leave the Wi-Fi when you are done.</p>
+{{if .New}}<p class="notice">This outpost is new, and not set up yet. Do you have its code? <a href="/operator">Set it up</a></p>{{end}}{{end}}</div>{{end}}

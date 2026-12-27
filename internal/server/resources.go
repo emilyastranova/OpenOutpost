@@ -143,7 +143,7 @@ func (s *Server) sheetData(r *http.Request) sheetData {
 		}
 		d.Number = plainURL(d.At, port)
 		if s.opt.HTTPSPort != "" {
-			d.NearOwn = "https://" + net.JoinHostPort(d.At, s.opt.HTTPSPort)
+			d.NearOwn = s.secureURL(d.At)
 		}
 	}
 	if d.Web, d.Number = d.Number, ""; !s.opt.Unlisted && s.opt.HTTPSPort != "" {

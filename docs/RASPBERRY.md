@@ -1,0 +1,99 @@
+# Outpost on a Raspberry Pi
+
+A Raspberry Pi is a small, cheap computer that can run an outpost day and night on little power. You prepare a memory card, plug the Pi in, and finish the setup with a phone. It needs no screen, keyboard or Internet.
+
+This needs OpenOutpost 0.1.4 or newer. It was tried with the real Raspberry Pi OS and simulated Wi-Fi and USB, and not yet on every model. If something is different on yours, please [tell the project](../CONTRIBUTING.md).
+
+## What you need
+
+- **A Raspberry Pi**, any model back to the first. The Pico is something else and does not work.
+- **A memory card** of 16 GB or more, and a computer that can write to it.
+- **The power supply made for that model.** Weak ones damage cards.
+- **Raspberry Pi OS Lite (32-bit)**, from December 2025 or later. It works on every model. The 64-bit one works from the Zero 2 W and the 3 on.
+- For a large library, a USB drive.
+
+| Model | Wi-Fi | USB cable to a computer |
+| --- | --- | --- |
+| 5, 500, 4 | Yes | Yes, at the USB-C port |
+| 3 A+ | Yes | Yes, with a cable that has the large plug on both ends |
+| 3 B, 3 B+ | Yes | No |
+| Zero 2 W, Zero W | Yes | Yes, at the port marked USB |
+| Zero | With an adapter | Yes, at the port marked USB |
+| 2, 1 | With an adapter | No |
+
+A network cable works with every model that has a socket for it.
+
+## Three ways to reach it
+
+| Way | Good for | Address |
+| --- | --- | --- |
+| **Its own Wi-Fi** | Anywhere, without a router. People join it with their phones. | `http://outpost.internal` |
+| **Join a Wi-Fi** | A home, a school or a library that has one | `http://outpost.local` |
+| **USB cable** | One computer, or repairs. The Pi gets its power from the same cable. | `http://10.73.1.1` |
+
+The USB cable works next to either kind of Wi-Fi. If the network that it joined is gone for two minutes, the outpost makes its own Wi-Fi. It looks for the other one again every 10 minutes, while nobody is connected to its own.
+
+People on its own Wi-Fi reach only the outpost. They cannot go on to the Internet or to the network at its cable.
+
+## A new card
+
+1. At any outpost, or in OpenOutpost on your own computer, open **Dev kit and guides**, then **Set up a Raspberry Pi**.
+2. Write Raspberry Pi OS Lite to the card, for example with Raspberry Pi Imager. Skip its settings.
+3. Fill in the page, **write down the code**, and download `outpost-card.zip`.
+4. Take the card out and put it back in. Copy everything in the zip to the small drive called `bootfs`, and replace the files that are there.
+5. Put the card in the Pi and plug it in. The green light blinks quickly while it works, and beats like a heart when it is ready. The oldest models take about 10 minutes.
+6. Join its Wi-Fi. A welcome page opens. Choose **Set it up** and type the code.
+
+A list then leads through the rest: name, clock, Wi-Fi, certificate, your account, library, sheets to print, and backup.
+
+If that page says that it has no copy of the program, a technician can download it there. Without Internet, put the files `openoutpost-…-linux-arm` and `openoutpost-…-linux-arm64` in the folder `data/kit`.
+
+## A system that is already there
+
+On a Raspberry Pi with a system that you want to keep, or on another computer with Linux and systemd, run this in the folder with the program:
+
+```
+chmod +x openoutpost
+sudo ./openoutpost setup
+```
+
+It starts the outpost with the computer, at the usual web addresses, and shows the code to set it up with. If the Wi-Fi is not in use, it asks what to do with it. The Wi-Fi can be changed only if NetworkManager looks after it, as in Raspberry Pi OS since 2023. Otherwise it stays as it is.
+
+Something else may use the web ports 80 and 443 already. Then the outpost does not start, and `journalctl -u openoutpost` says so.
+
+## Changing things later
+
+Technicians find **This computer** under Duties:
+
+- **Wi-Fi and USB cable.** Changing the network can cut you off. The page says where to find the outpost next. If it cannot join the new network, its own Wi-Fi comes back.
+- **Clock.** Most models forget the time without power. One button takes it from your phone. With Internet, it is right by itself.
+- **Drive for the library.** Nothing on the drive is deleted, and nothing is moved from the card. exFAT is a good choice, because other computers can read it.
+- **Power.** Shut it down before you unplug it.
+
+To update, copy the new program to the Pi and run `sudo ./openoutpost setup` again. It keeps all data and settings.
+
+## If you cannot get in
+
+**Put an empty file called `rescue.txt` on the card**, next to `config.txt`, using another computer. At the next start, the outpost makes an open Wi-Fi with its usual name. Nothing is lost. Set a password again afterwards.
+
+This also means that whoever can take the card out can get in. Keep the Pi where only people you trust can reach it.
+
+| What happens | What to do |
+| --- | --- |
+| No Wi-Fi after 15 minutes | Look at the card in a computer. `openoutpost-report.txt` says what happened. |
+| There is no report | The system did not start. Write the card again, and check that it is the version from December 2025 or later. |
+| It cannot join your Wi-Fi | The Zero W, the 3 B and older adapters only see 2.4 GHz. Guest networks often keep devices apart, so nobody can reach it there. |
+| The welcome page does not open | Open `http://outpost.internal`. Turn off mobile data if the phone keeps leaving the Wi-Fi. |
+| People get thrown off | The built-in Wi-Fi manages about 8 devices at once on many models. Use an access point at the network cable for more. |
+| “The power supply is too weak” | Use the right one, with a short cable. |
+| Nothing happens with the USB cable | Many cables only charge. Try another one, and the port marked USB on a Zero. |
+| The code is lost | On the Pi: `sudo -u openoutpost openoutpost password -data /var/lib/openoutpost/data`, then `sudo systemctl restart openoutpost` |
+
+## How it works
+
+- The outpost runs as the user `openoutpost`, and can write only in `/var/lib/openoutpost` and on the library drive.
+- A second process, `openoutpost-host`, has full rights, and does only what [This computer](#changing-things-later) offers. It listens on a socket that only the outpost can open.
+- The page makes four kinds of file. `user-data` and `meta-data` are read by cloud-init, which is part of the system. `openoutpost/start.sh` starts the setup, and `openoutpost/settings.json` holds the answers. After the setup, the folder with the answers is deleted.
+- The networks are ordinary NetworkManager connections with names that start with `openoutpost-`. Its own Wi-Fi uses 10.73.0.x and the USB cable 10.73.1.x.
+- Phones ask certain addresses if there is Internet. On its own Wi-Fi, the outpost answers for those, which opens the welcome page.
+- To remove it: `sudo systemctl disable --now openoutpost openoutpost-host`. The data stays in `/var/lib/openoutpost`.

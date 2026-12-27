@@ -1,5 +1,6 @@
 {{define "content"}}{{$d := .Data}}<div class="wrap read"><h1>Dev kit and guides</h1>
 <p>What it takes to start, repair or change an outpost, without the Internet.</p>
+<p><a class="button" href="/pi">Set up a Raspberry Pi</a></p>
 <section id="guides"><h2>Guides</h2><ul class="list">{{range $d.Guides}}<li class="item"><a href="/docs/{{.ID}}"><strong>{{t .Title}}</strong></a><p class="meta">{{t .About}}</p></li>{{end}}</ul></section>
 {{if $d.Files}}<section id="programs"><h2>Start another outpost</h2>
 <p>OpenOutpost is one file that runs without installing anything. Download the one for your computer, then run it. <a href="/docs/MAINTAINING#start-it">Steps for each system</a></p>

@@ -15,7 +15,7 @@ func (s *Server) certificate(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) showCertificate(w http.ResponseWriter, r *http.Request, status int, d map[string]any) {
 	if s.auth != nil {
-		d["On"], d["Base"], d["Extra"], d["Own"], d["Fingerprint"], d["Port"] = true, s.auth.Base(), s.addedNames(), s.config().Address, certs.Fingerprint(s.auth.Own()), s.opt.HTTPSPort
+		d["On"], d["Base"], d["Extra"], d["Own"], d["Fingerprint"], d["Port"] = true, s.auth.Base(), s.addedNames(), s.config().Address, certs.Fingerprint(s.auth.Own()), s.securePort()
 		d["Town"] = s.townName()
 		_, d["Holds"] = s.auth.Town()
 		if d["Text"] == nil {
@@ -39,6 +39,7 @@ func (s *Server) certificateSave(w http.ResponseWriter, r *http.Request) {
 		done = "names"
 		if err = s.auth.SetExtra(append([]string{s.config().Address}, strings.FieldsFunc(text, func(c rune) bool { return strings.ContainsRune(" ,;\r\n\t", c) })...)); err == nil && s.opt.Named != nil {
 			s.opt.Named(s.auth.Extra())
+			s.tellNames()
 		}
 	case "renew":
 		done = "renew"

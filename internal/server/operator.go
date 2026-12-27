@@ -39,6 +39,31 @@ func randomPassword() string {
 	return s[:4] + "-" + s[4:8] + "-" + s[8:12] + "-" + s[12:16]
 }
 
+// Prepare gives a new outpost what someone chose before it started for the
+// first time. Without a code it makes one up and returns it, unless there is a
+// password already.
+func Prepare(dir, name, code string, sheets Sheets) (string, error) {
+	c, err := ReadConfig(dir)
+	if err != nil {
+		return "", err
+	}
+	made := ""
+	if code == "" && c.Password == "" {
+		made = randomPassword()
+		code = made
+	}
+	if code != "" {
+		c.Password, c.SessionKey, c.Fresh = hashPassword(code), randomHex(32), true
+	}
+	if name = strings.Join(strings.Fields(name), " "); name != "" {
+		c.Name = clip(name, 80)
+	}
+	if sheets.WiFi != "" {
+		c.Sheets.WiFi, c.Sheets.Password = sheets.WiFi, sheets.Password
+	}
+	return made, SaveConfig(dir, c)
+}
+
 func hashPassword(p string) string {
 	salt := randomHex(16)
 	k, err := pbkdf2.Key(sha256.New, p, []byte(salt), hashRounds, 32)
@@ -100,7 +125,9 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		s.message(w, r, http.StatusTooManyRequests, "Too many attempts", "Wait a minute, then try again.")
 		return
 	}
-	if !checkPassword(s.config().Password, strings.TrimSpace(r.FormValue("password"))) {
+	hash, typed := s.config().Password, strings.TrimSpace(r.FormValue("password"))
+	// Phones like to start with a capital letter, and the code has none.
+	if !checkPassword(hash, typed) && !checkPassword(hash, strings.ToLower(typed)) {
 		s.showOperator(w, r, http.StatusForbidden, "That password is not right.")
 		return
 	}
@@ -124,7 +151,11 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	s.note(e)
 	exp := strconv.FormatInt(time.Now().Add(sessionLength).Unix(), 10)
 	http.SetCookie(w, &http.Cookie{Name: s.cookie(sessionCookie), Value: exp + "." + s.sign(exp), Path: "/", HttpOnly: true, Secure: r.TLS != nil, SameSite: http.SameSiteStrictMode, MaxAge: int(sessionLength.Seconds())})
-	http.Redirect(w, r, "/operator", http.StatusSeeOther)
+	to := "/operator"
+	if s.unnamed() || s.fresh() {
+		to = "/operator/first"
+	}
+	http.Redirect(w, r, to, http.StatusSeeOther)
 }
 
 // operatorView switches someone who has a role between the two views.

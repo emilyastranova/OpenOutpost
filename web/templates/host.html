@@ -1,0 +1,34 @@
+{{define "content"}}{{$d := .Data}}{{$s := $d.S}}<div class="wrap read"><h1>This computer</h1>{{template "tabs" args "host" .Duty}}
+{{if not $d.On}}<p>On a Raspberry Pi you can change the Wi-Fi, the clock, the drive and the power here. This outpost was started in another way, so whoever runs the machine does that.</p>
+<p>To use this page, <a href="/docs/RASPBERRY#a-system-that-is-already-there">set the computer up with one command</a>. It works on many computers with Linux.</p><p><a class="button" href="/pi">Set up another Raspberry Pi</a></p>
+{{else if $d.Fault}}<p class="error" role="alert">{{t $d.Fault}} Restart the computer. If that does not help, run <code>sudo openoutpost setup</code> on it.</p>
+{{else}}{{if $d.Error}}<p class="error" role="alert">{{t $d.Error}}</p>{{end}}
+{{if $s.Problem}}<p class="error" role="alert">{{t $s.Problem}}.</p>{{end}}{{if $s.Changing}}<p class="notice" role="status">The network is changing right now. Load this page again in a minute.</p>{{end}}
+{{if $s.Restart}}<p class="notice">Restart the computer to finish the last change. <a href="#power">Restart it</a></p>{{end}}
+{{if $s.LowPower}}<p class="error">The power supply is too weak. This can damage the memory card. Use the one made for this model, and a short cable.</p>{{end}}
+{{if $s.NoDrive}}<p class="error">The drive with the library is missing. Plug it in, and restart the computer.</p>{{end}}
+<p>{{$s.Model}}, {{$s.System}}. {{size $s.Memory}} of memory{{if $s.Heat}}, {{printf "%.0f" $s.Heat}} °C{{end}}.</p>
+{{if $d.First}}<p><a href="/operator/first">Back to the first setup</a></p>{{end}}
+<section id="wifi"><h2>Wi-Fi</h2>
+{{if not $s.Managed}}<p>This system looks after its network in another way, so it cannot be changed here. The current Raspberry Pi OS works with this page.</p>
+{{else}}<p>{{if eq $s.Now "own"}}It makes its own Wi-Fi, <strong>{{$s.Network.Own.Name}}</strong>. {{count $s.People "device is" "devices are"}} connected.{{if eq $s.Network.Mode "join"}} It could not find {{$s.Network.Join.Name}}, and looks for it again when nobody is connected.{{end}}{{else if eq $s.Now "join"}}It is in the network <strong>{{$s.Network.Join.Name}}</strong>.{{else if not $s.HasWiFi}}This computer has no Wi-Fi. A network cable works, or a Wi-Fi adapter at a USB port.{{else}}It uses no Wi-Fi right now.{{end}}</p>
+{{if and $s.HasWiFi (not $s.CanOwn)}}<p class="notice">This Wi-Fi adapter cannot make a network of its own. It can only join one.</p>{{end}}
+{{if or $s.HasWiFi $s.CanUSB}}{{if not $d.Secure}}<p class="notice">This connection is not encrypted, so others on the network could read the passwords you type here.</p>{{end}}
+{{if $s.HasWiFi}}<form method="post" action="/operator/host"><p><button name="do" value="look">Look for networks nearby</button></p></form>
+{{if $d.Looked}}<p role="status">{{if $d.Seen}}Choose one below, under the name of the network to join.{{else}}None found.{{end}}</p>{{end}}{{end}}
+<form method="post" action="/operator/host" class="form" data-net>{{template "network" args $d.N $d.Countries true $s.HasWiFi}}
+{{if $d.Seen}}<datalist id="seen">{{range $d.Seen}}<option value="{{.Name}}">{{.Signal}} %{{if not .Locked}}, open{{end}}</option>{{end}}</datalist>{{end}}
+{{if $s.CanUSB}}<fieldset><legend>USB cable</legend><label class="radio"><input type="checkbox" name="usb" value="1"{{if $d.N.USB}} checked{{end}}> <span>Also reach it through a USB cable from a computer<span class="hint">Then open http://10.73.1.1 on the computer.{{if $s.OnUSB}} A computer is connected right now.{{end}} The port cannot be used for a USB drive.</span></span></label></fieldset>{{end}}
+<p class="hint">If you are connected through what you change here, you lose the connection. The next page says where to find the outpost.</p>
+<button name="do" value="network" class="main">Change the network</button></form>{{end}}{{end}}</section>
+<section id="clock"><h2>Clock</h2>{{if eq $d.Done "clock"}}<p class="notice" role="status">The clock is set.</p>{{end}}<p>It is <strong data-clock-here>{{date .Rendered}}</strong> here{{with $s.Zone}}, in the time zone {{.}}{{end}}.</p>
+{{if $s.Synced}}<p>It follows a clock on the Internet. Only the time zone can be changed.</p>{{end}}{{template "clock" "/operator/host"}}</section>
+<section id="library"><h2>Drive for the library</h2>{{if eq $d.Done "library"}}<p class="notice" role="status">Done. The outpost starts again, which takes a moment.</p>{{end}}
+<p>A large library fits better on a USB drive than on the memory card. Nothing on the drive is deleted. The library gets a folder of its own, called <strong>OpenOutpost library</strong>.</p>
+{{if $d.Drives}}<form method="post" action="/operator/host" class="form"><fieldset class="rows"><legend>Keep the library on</legend>
+<label class="radio"><input type="radio" name="drive" value=""{{if not $s.Library}} checked{{end}}> <span>The memory card</span></label>
+{{range $d.Drives}}<label class="radio"><input type="radio" name="drive" value="{{.ID}}"{{if .Used}} checked{{end}}> <span>{{if .Label}}{{.Label}}{{else}}Drive without a name{{end}}, {{size .Size}}{{if eq .Kind "vfat"}}<span class="hint">It cannot hold files over 4 GB, such as a whole Wikipedia. Format it as exFAT for that.</span>{{end}}</span></label>{{end}}</fieldset>
+<p class="hint">Files that are in the library already are not moved. They show again when you change back.</p><button name="do" value="library">Use this one</button></form>{{else}}<p>No drive is plugged in.{{if not $s.Library}} The library is on the memory card.{{end}}</p>{{end}}</section>
+<section id="power"><h2>Power</h2><p>Shut it down before you unplug it. That protects the memory card.</p>
+<form method="post" action="/operator/host" class="form"><label class="radio"><input type="checkbox" name="sure" value="1" required> <span>I know that nobody can use the outpost until it is on again</span></label><p><button name="do" value="off" class="quiet">Shut down</button> <button name="do" value="restart" class="quiet">Restart</button></p></form></section>
+<p><a href="/pi">Set up another Raspberry Pi</a></p>{{end}}</div>{{end}}

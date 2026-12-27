@@ -20,13 +20,33 @@ func hostOf(r *http.Request) string {
 	return strings.ToLower(strings.Trim(r.Host, "[]"))
 }
 
+// secureURL is the secure address with a name or number. Browsers leave out the
+// usual port, so it has to be left out here too.
+func (s *Server) secureURL(host string) string {
+	if s.opt.HTTPSPort == "443" {
+		if strings.Contains(host, ":") {
+			host = "[" + host + "]"
+		}
+		return "https://" + host
+	}
+	return "https://" + net.JoinHostPort(host, s.opt.HTTPSPort)
+}
+
+// securePort is what follows a name in a secure address.
+func (s *Server) securePort() string {
+	if s.opt.HTTPSPort == "443" {
+		return ""
+	}
+	return ":" + s.opt.HTTPSPort
+}
+
 // nearURL is the secure address with the name or number a visitor used, or "".
 func (s *Server) nearURL(r *http.Request) string {
 	h := hostOf(r)
 	if s.opt.HTTPSPort == "" || h == "" || strings.ContainsAny(h, " ;,'\"") {
 		return ""
 	}
-	return "https://" + net.JoinHostPort(h, s.opt.HTTPSPort)
+	return s.secureURL(h)
 }
 
 // atHome reports whether a visitor already uses a secure address that belongs

@@ -108,6 +108,7 @@ func (s *Server) certify() error {
 	if s.auth == nil {
 		return nil
 	}
+	defer s.tellNames()
 	a, extra := s.config().Address, s.auth.Extra()
 	if a == "" || slices.Contains(extra, a) {
 		return nil
@@ -133,6 +134,7 @@ func (s *Server) moveAddress(to string) error {
 	if s.auth != nil && s.opt.Named != nil {
 		s.opt.Named(s.auth.Extra())
 	}
+	s.tellNames()
 	return nil
 }
 
@@ -142,7 +144,7 @@ func (s *Server) ownURL() string {
 	if s.opt.HTTPSPort == "" || a == "" || s.opt.Unlisted {
 		return ""
 	}
-	return "https://" + a + ":" + s.opt.HTTPSPort
+	return s.secureURL(a)
 }
 
 // ownAddress accepts what another outpost says is its address.

@@ -206,7 +206,7 @@ func (s *Server) showBranding(w http.ResponseWriter, r *http.Request, status int
 		limit = defaultMax
 	}
 	s.render(w, r, status, "branding", "Name and contacts", "operator", map[string]any{
-		"Address": s.config().Address, "Port": s.opt.HTTPSPort, "Next": s.addressFor(handleOf(name, short)), "New": s.unnamed(), "Short": short,
+		"Address": s.config().Address, "Port": s.securePort(), "Secure": s.opt.HTTPSPort != "", "Next": s.addressFor(handleOf(name, short)), "New": s.unnamed(), "Short": short,
 		"Name": name, "B": b, "Error": msg, "Saved": r.URL.Query().Get("saved") != "", "ImageLimit": limit, "ImageUse": s.imageUse(), "Kilometres": s.config().Kilometres,
 	})
 }
