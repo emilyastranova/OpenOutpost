@@ -554,10 +554,14 @@
         var f = $("[data-place-form]");
         f.elements.lat.value = p.lat.toFixed(5); f.elements.lon.value = p.lon.toFixed(5);
         if (api.unline) api.unline();
-        f.scrollIntoView(); f.elements.title.focus({ preventScroll: true });
+        full(false, function () { f.scrollIntoView(); f.elements.title.focus({ preventScroll: true }); });
       };
       picked.appendChild(b);
     }
+    // In full screen it takes room from the map.
+    var shut = el("button", "Close", { type: "button" }); shut.setAttribute("data-pick-close", "");
+    shut.onclick = function () { picked.hidden = true; spot = shown = found = null; cross.hidden = true; draw(); };
+    picked.appendChild(doc.createTextNode(" ")); picked.appendChild(shut);
     draw();
   }
 
@@ -791,7 +795,37 @@
     signs: SIGNS, trails: TRAILS, rules: RULES, colours: { colour: LIGHT, black: INK }, width: width, SIZE: SIZE, extra: extra, draw: draw,
     now: function () { return { map: map, view: view, w: W, h: H }; }, hold: function (on) { busy += on ? 1 : -1; }
   };
-  size(); window.addEventListener("resize", size); window.addEventListener("hashchange", fromHash);
+  // --- Full screen -----------------------------------------------------------
+  // The map fills the window, with what goes with it below. Where a browser
+  // can, its own bars go too. Phones by Apple cannot.
+  var stage = $("[data-map-stage]"), filler = $("[data-map-full]"), root = doc.documentElement, isFull = false;
+  function settle() {
+    var rest = 0;
+    if (isFull) Array.prototype.forEach.call(stage.children, function (e) { if (e !== box) rest += e.offsetHeight; });
+    box.style.height = isFull ? Math.max(120, window.innerHeight - rest) + "px" : ""; size();
+  }
+  // then runs once the page is back, as nothing else can be reached before.
+  var after = null;
+  function full(on, then) {
+    if (!stage || on === isFull) { if (then) then(); return; }
+    isFull = on; root.classList.toggle("map-full", on);
+    var t = on ? "Leave full screen" : "Full screen"; filler.setAttribute("aria-label", t); filler.title = t;
+    var now = doc.fullscreenElement;
+    try {
+      var p = on ? stage.requestFullscreen && stage.requestFullscreen() : now === stage && doc.exitFullscreen();
+      if (p && p.catch) p.catch(function () {});
+    } catch (e) {}
+    settle(); if (!on) box.scrollIntoView({ block: "nearest" });
+    if (then) { if (now) after = then; else then(); }
+  }
+  api.full = full;
+  if (stage && filler) {
+    filler.hidden = false; filler.onclick = function () { full(!isFull); };
+    doc.addEventListener("fullscreenchange", function () { if (!doc.fullscreenElement) full(false); settle(); if (doc.fullscreenElement) return; var f = after; after = null; if (f) f(); else box.scrollIntoView({ block: "nearest" }); });
+    doc.addEventListener("keydown", function (e) { if (e.key === "Escape" && isFull) full(false); });
+    if (window.ResizeObserver) { var seen = new ResizeObserver(function () { if (isFull) settle(); }); Array.prototype.forEach.call(stage.children, function (e) { if (e !== box) seen.observe(e); }); }
+  }
+  size(); window.addEventListener("resize", function () { if (isFull) settle(); else size(); }); window.addEventListener("hashchange", fromHash);
   if (window.MutationObserver) new MutationObserver(draw).observe(doc.documentElement, { attributes: true });
   if (!CUT && !fromHash()) {
     var was = load("mapview", null);

@@ -116,9 +116,10 @@
   }
   function start(on) {
     panel.hidden = !on; open.setAttribute("aria-expanded", String(on)); api.tap = on ? add : null;
-    if (on) { show(); M.box.scrollIntoView(); } else if (watch !== null) stop();
+    if (on) { doc.querySelector("[data-map-picked]").hidden = true; show(); if (!doc.documentElement.classList.contains("map-full")) M.box.scrollIntoView(); } else if (watch !== null) stop();
     M.draw();
   }
+  var tool = M.box.querySelector("[data-route-tool]"); tool.hidden = false; tool.onclick = function () { start(panel.hidden); };
   open.hidden = false; open.onclick = function () { start(panel.hidden); };
   $("[data-route-close]").onclick = function () { start(false); };
   $("[data-route-undo]").onclick = function () { if (waiting || !back.length) return; lines = JSON.parse(back.pop()); say(""); show(); };
@@ -182,7 +183,7 @@
   $("[data-route-done]").onclick = function () {
     if (watch !== null) stop();
     settle(M.pack(whole())); field.dispatchEvent(new Event("input", { bubbles: true }));
-    start(false); form.scrollIntoView(); form.elements.title.focus({ preventScroll: true });
+    start(false); api.full(false, function () { form.scrollIntoView(); form.elements.title.focus({ preventScroll: true }); });
   };
   form.querySelector("[data-line-drop]").onclick = function () { settle(""); field.dispatchEvent(new Event("input", { bubbles: true })); };
   form.querySelector("[data-line-edit]").onclick = function () { lines = M.unpack(field.value); start(true); M.box.scrollIntoView({ block: "nearest" }); };

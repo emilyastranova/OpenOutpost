@@ -63,3 +63,5 @@ code{word-wrap:break-word;word-break:break-word}.moderate button{margin-right:.4
 .grant{border-top:1px solid #000;padding:.5em 0}.grant .does,.grant .warn{display:block}.grant .until{display:block;margin:.3em 0 0}
 .map-tools form,.map-tools label{display:inline-block;margin:0 .8em .6em 0}.route{border:2px solid #000;padding:0 .8em .8em;margin:1em 0}.offmaps{margin:1em 0}.spots button{width:100%;text-align:left}[hidden]{display:none!important}
 .map-scale{white-space:nowrap}.cut-size{font-weight:bold}
+.map-buttons svg{display:block;margin:0 auto}.from-full,.map-buttons [data-route-tool],.map-picked [data-pick-close]{display:none}.map-full{overflow:hidden}.map-full .from-full{display:block}.map-full .to-full{display:none}.map-full .map-stage{position:fixed;left:0;top:0;right:0;bottom:0;z-index:20;background:#fff}.map-full .map{border:0}.map-full .map-buttons [data-route-tool]:not([hidden]){display:block}.map-full .map-picked [data-pick-close]{display:inline-block}.map-full .route,.map-full .map-picked{max-height:45vh;overflow:auto;margin:0;border-width:2px 0 0}.map-full .route h2{display:none}
+.map-buttons{z-index:1}
