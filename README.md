@@ -4,6 +4,8 @@ An offline knowledge hub for when the Internet is gone. Run it on almost any com
 
 ![The front page of an outpost set up for a sample town](docs/images/home.png)
 
+**The front page.** Search, bulletins and what is coming up. The town in these pictures is made up.
+
 ## Runners carry the news
 
 ![A runner picks up a parcel at one outpost, walks to the next, drops it off, and brings one back](docs/images/runner.svg)
@@ -80,13 +82,13 @@ Outposts can also exchange bulletins, posts and replies between visits by runner
 
 | | |
 | --- | --- |
-| ![The board, with a box for writing on top, posts, replies and reactions](docs/images/board.png) | ![What changed in a post that was edited](docs/images/history.png) |
-| ![An archive article, marked as a backup copy with its source](docs/images/article.png) | ![Search results from inside articles](docs/images/search.png) |
-| ![The directory of people, businesses and services](docs/images/directory.png) | ![Choosing what to download, with sizes and free space](docs/images/content.png) |
-| ![A street map with wells, a clinic and a closed bridge marked](docs/images/map.png) | ![Supplies, with what is needed and what is running low](docs/images/supplies.png) |
-| ![A month in the calendar](docs/images/calendar.png) | ![What is new since the last visit](docs/images/new.png) |
-| ![The same outpost on an e-reader](docs/images/eink.png) | ![A community page with a picture, on a phone](docs/images/phone.png) |
-| ![One of four printed map sheets, with trails, a grid, a key and scale bars](docs/images/print.png) | |
+| ![Board posts with reactions, replies and a link to earlier versions](docs/images/board.png)<br>**The board.** Posts, replies and reactions | ![What changed in a post that was edited](docs/images/history.png)<br>**Edited posts.** Anyone can see what changed, and when |
+| ![An archive article, marked as a backup copy with its source](docs/images/article.png)<br>**The library.** A Wikipedia article read without Internet, marked as a backup copy | ![Search results from inside articles](docs/images/search.png)<br>**Search.** Finds words inside every article |
+| ![A street map with wells, a clinic, a closed bridge and a route between two wells](docs/images/map.png)<br>**Maps.** Places people marked, and a route drawn between two wells | ![A printed map sheet with trails, a grid, a key and scale bars](docs/images/print.png)<br>**Printed maps.** Sheets with trails, a grid, a key and a scale |
+| ![The Runner page, switched on, with what was last carried between two outposts](docs/images/runner-page.png)<br>**Runner.** Carries news between outposts, by itself when it is switched on | ![What is new since the last visit](docs/images/new.png)<br>**What's new.** Everything since your last visit, in one list |
+| ![The directory of people, businesses and services](docs/images/directory.png)<br>**Directory.** People, businesses and services nearby | ![Supplies, with what is needed and what is running low](docs/images/supplies.png)<br>**Supplies.** What is needed, what is running low and who has it |
+| ![A month in the calendar](docs/images/calendar.png)<br>**Calendar.** Meetings, classes and events | ![Choosing what to download, with sizes and free space](docs/images/content.png)<br>**Library content.** Pick what to download while there is still Internet |
+| ![The front page of the same outpost on an e-reader](docs/images/eink.png)<br>**E-ink view.** The same outpost on an e-reader | ![A community page with a table and a hand-drawn map, on a phone](docs/images/phone.png)<br>**On a phone.** A page someone nearby wrote, with a hand-drawn map |
 
 ## Run it
 
