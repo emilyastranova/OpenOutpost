@@ -104,3 +104,17 @@ func twice(t *testing.T, name, src string) (out []string) {
 	walk(reflect.ValueOf(prog), map[string]bool{})
 	return
 }
+
+// Without this a finger on the map scrolls the page instead.
+func TestMapTouch(t *testing.T) {
+	for _, f := range []string{"style", "eink"} {
+		b, err := os.ReadFile("static/" + f + ".css")
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, rule, _ := strings.Cut(string(b), ".map canvas{")
+		if rule, _, _ = strings.Cut(rule, "}"); !strings.Contains(rule, "touch-action:none") {
+			t.Error(f, "does not leave touches to the map:", rule)
+		}
+	}
+}
