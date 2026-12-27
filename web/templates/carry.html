@@ -1,38 +1,18 @@
-{{define "content"}}{{$d := .Data}}<div class="wrap read"><h1>Carry updates</h1>
-<p>Outposts with no connection to each other stay in step when someone walks between them. Pick up the news here, hand it over at the next outpost, and bring theirs back.</p>
-{{if $d.Error}}<p class="error" role="alert">{{t $d.Error}}.</p>{{end}}{{with $d.Receipt}}{{template "receipt" .}}{{end}}{{with $d.Home}}{{if .Key}}<p><a class="button main" href="/carry/parcel?pictures=1&amp;for={{.Key}}" download>Take a parcel back to {{.Name}}</a></p>{{end}}{{end}}
-<section id="ways"><h2>Ways to carry</h2><ul class="list">
-<li class="item"><a href="#pick-up"><strong>As a file</strong></a><p>Everything, with pictures and files if you like. Works at every outpost, with a phone, a laptop or a USB stick.</p></li>
-{{range $d.Ways}}<li class="item"><a href="{{.URL}}"><strong>{{t .Name}}</strong></a>{{if .Linked}} {{if .Ready}}<span class="tag signed">Ready at {{$.Site}}</span>{{else}}<span class="tag">Not set up at {{$.Site}}</span>{{end}}{{end}}<p>{{t .About}}</p>{{if and .Linked (not .Ready) $.Duty.Liaison}}<p><a href="/operator/links">Set it up under Links</a></p>{{end}}</li>
-{{end}}</ul><p><a class="button" href="/carry/read">Read what you carry</a></p></section>
-{{if not .Demo}}<section id="auto" data-runner hidden><h2>Let the app do it</h2><p>Do you often go from one outpost to another? Then this app can carry for you. Whenever it is open and in range of an outpost, it hands over what you have from others and picks up what is new.</p>
-<form class="form"><label class="radio"><input type="checkbox" name="on"> <span>Carry news by itself<span class="hint">Only on this device. Off unless you turn it on.</span></span></label>
-<div class="form" data-runner-more hidden><label class="radio"><input type="checkbox" name="pictures" checked> With pictures</label><label>Your name <span class="hint">optional, for the delivery log</span><input name="runner" maxlength="60"></label></div></form>
-<p><button type="button" data-runner-now>Do it now</button> <span data-runner-said role="status"></span></p>
+{{define "content"}}{{$d := .Data}}<div class="wrap read"><h1>Runner</h1>
+<p>Outposts with no connection to each other stay in step when someone walks between them. Whoever does that is a runner.</p>
+{{if not .Demo}}<section class="sheet runner" id="auto" data-runner hidden><form data-runner-form><label class="flip"><span><strong>Run automatically</strong><span class="hint" data-runner-state></span></span><input type="checkbox" name="on" role="switch"></label></form>
 <ul class="list" data-runner-met></ul>
-<details><summary>Outposts with other addresses</summary><p>Outposts that are trusted here are found by themselves if they have told their address. Add others here. If an outpost has a certificate that this device has not accepted, open it once in this browser first.</p><ul class="list" data-runner-places></ul>
-<form class="form" data-runner-add><label>Address<input name="address" required autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="birch-landing-x7k2.local:8443"></label><button type="submit">Add</button></form></details>
-<p class="hint">Phones stop apps that are not open, so open this one when you arrive. What you wrote yourself still goes only to the outpost you wrote it for.</p></section>{{end}}
-<section id="deliver"><h2>Bring news to people</h2><p>Not everyone can come to an outpost. Load the news from {{.Site}} into the app here, then give it to as many people as you like. Those without the app can get it as a page that opens on any phone or computer.</p><p><a class="button" href="/carry/read">Load the news and pass it on</a></p></section>
-<section id="pick-up"><h2>Pick up a file</h2><p>The file is called a parcel. Download it here, then upload it at the next outpost.</p>
-<form action="/carry/parcel" class="form">
-<label>Where are you taking it?<select name="for"><option value="">Any outpost</option>{{range $d.Outposts}}{{if .Key}}<option value="{{.Key}}">{{.Name}}{{if ne .Trust "trusted"}} (not confirmed){{end}}</option>{{end}}{{end}}</select></label>
-<p class="hint">For a named outpost, the parcel leaves out what is known to have arrived there.</p>
-<p>Always inside: bulletins, posts, pages, places on the map, and listings from the market, supplies and other plugins.</p>
-<label class="radio"><input type="checkbox" name="pictures" value="1" checked> Pictures{{if $d.Pictures}}, up to {{size $d.Pictures}}{{end}}</label>
-{{if $d.Files}}<details><summary>Library files, maps and apps</summary>{{$g := ""}}{{range $d.Files}}{{if ne .Group $g}}{{$g = .Group}}<h3>{{t .Group}}</h3>{{end}}<label class="pick"><input type="checkbox" name="file" value="{{.Path}}"> <span>{{.Title}} <span class="size">{{size .Size}}</span></span></label>{{end}}</details>{{end}}
-{{if $d.Program}}<label class="radio"><input type="checkbox" name="program" value="1"> OpenOutpost itself, version {{$d.Version}}, {{size $d.Program}}</label>{{end}}
-{{if $d.Tools}}<label class="radio"><input type="checkbox" name="tools" value="1"> OpenOutpost and the dev kit, for changing it, {{size $d.Tools}} more</label>{{end}}
-<label>Your name <span class="hint">optional, for the delivery log</span><input name="runner" maxlength="60" data-remember="author"></label>
-<button>Download the parcel</button></form>
-<p class="hint">On a phone it goes to your downloads. At the next outpost, join its Wi-Fi and open <strong>Carry updates</strong> there. You can also <a href="/carry/read">read what is in it</a> on the way.</p></section>
-<section id="drop"><h2>Drop off a file</h2><p>Did you bring a parcel from another outpost, or a file with what people wrote at home? Hand it over to {{.Site}} here.</p>
-{{if .Demo}}<p class="notice">This demo does not take parcels. To try that, run OpenOutpost yourself.</p>{{else}}<form method="post" action="/carry" enctype="multipart/form-data" class="form"><label>Your name <span class="hint">optional</span><input name="runner" maxlength="60" data-remember="author"></label>
-<label>Parcel <span class="hint">a file ending in .parcel or .parcel.txt, on a phone usually in your downloads</span><input type="file" name="parcel" required></label><button>Hand it over</button></form>
-<p class="hint">Anyone can do this. News from outposts is signed by them, so it is refused if someone changed it on the way. What people wrote at home is posted under the names they gave, as a guest would.</p>{{end}}</section>
-<section id="outposts"><h2>Is it genuine?</h2>
-<p>Every outpost has its own code. This one is:</p><p class="code">{{$d.Code}}</p>
-<p>Compare codes with someone from the other outpost in person, by radio or on paper. If they match, the parcel is from them.</p>
-{{if $d.Outposts}}<table><thead><tr><th>Outpost</th><th>Code</th><th></th></tr></thead><tbody>{{range $d.Outposts}}<tr><td>{{.Name}}{{with .About}}<p class="meta">{{.}}</p>{{end}}</td><td class="fp">{{.Code}}</td><td>{{if eq .Trust "trusted"}}<span class="tag signed">Confirmed</span>{{else}}Not confirmed{{end}}</td></tr>{{end}}</tbody></table>{{end}}
-{{if .Duty.Liaison}}<p><a class="button" href="/operator/outposts">Manage outposts</a></p>{{end}}</section></div>{{end}}
+<p><button type="button" class="main" data-runner-now>Sync now</button></p>
+<details><summary>Options</summary><form class="form" data-runner-more><label class="radio"><input type="checkbox" name="pictures" checked> With pictures</label><label>Your name <span class="hint">optional, for the delivery log</span><input name="runner" maxlength="60"></label></form>
+<h3>Outposts with other addresses</h3><p>Outposts that are trusted here are found by themselves if they have told their address. Add others here. If an outpost has a certificate that this device has not accepted, open it once in this browser first.</p><ul class="list" data-runner-places></ul>
+<form class="form" data-runner-add><label>Address<input name="address" required autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="birch-landing-x7k2.local:8443"></label><button type="submit">Add</button> <span data-runner-said role="status"></span></form></details>
+<details><summary>How it works</summary><p>When this app is open and in range of an outpost, it hands over what you have from others and picks up what is new. This choice is only for this device.</p><p>Phones stop apps that are not open, so open this one when you arrive. What you wrote yourself still goes only to the outpost you wrote it for.</p></details></section>{{end}}
+<h2>Carry it yourself</h2><ul class="list">
+<li class="item go" id="pick-up"><a href="/carry/pick-up"><strong>Pick up a parcel</strong><span>Download the news as a file, for a phone, a laptop or a USB stick.</span></a></li>
+<li class="item go" id="drop"><a href="/carry/drop"><strong>Drop off a parcel</strong><span>Hand over a file from another outpost, or what people wrote at home.</span></a></li>
+{{range $d.Ways}}<li class="item go"><a href="{{.URL}}"><strong>{{t .Name}}</strong>{{if .Linked}} {{if .Ready}}<span class="tag signed">Ready at {{$.Site}}</span>{{else}}<span class="tag">Not set up at {{$.Site}}</span>{{end}}{{end}}<span>{{t .About}}</span></a>{{if and .Linked (not .Ready) $.Duty.Liaison}}<p><a href="/operator/links">Set it up under Links</a></p>{{end}}</li>
+{{end}}</ul>
+<h2>On the way</h2><ul class="list">
+{{template "go" args "/carry/read" "What you carry" "Load news into the app, read it, and pass it on to people who cannot come."}}
+{{template "go" args "/carry/genuine" "Is it genuine?" "Compare the codes of outposts, so you know who a parcel is from."}}</ul></div>{{end}}
 {{define "scripts"}}<script src="/static/runner.js?v={{.V}}" defer></script>{{end}}

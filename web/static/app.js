@@ -94,18 +94,20 @@
   }
   if ($("[data-app-version]")) version();
   // Light or dark, without reloading the page. This also works out of range.
-  var root = doc.documentElement, picked = /(?:^|; )theme=(light|dark)/.exec(doc.cookie), themer = $("[data-theme-form]");
+  var root = doc.documentElement, picked = /(?:^|; )theme=(light|dark)/.exec(doc.cookie);
   if (picked) root.setAttribute("data-theme", picked[1]);
-  if (themer) themer.onclick = function (ev) {
-    var b = ev.target;
-    while (b && b !== themer && b.nodeName.toLowerCase() !== "button") b = b.parentNode;
-    if (!b || b === themer) return;
-    ev.preventDefault();
-    root.setAttribute("data-theme", b.value);
-    doc.cookie = "theme=" + b.value + "; path=/; max-age=157680000; samesite=lax";
-    var other = themer.querySelector(b.value === "dark" ? ".to-light" : ".to-dark");
-    if (other) other.focus();
-  };
+  each("[data-theme-form]", function (themer) {
+    themer.onclick = function (ev) {
+      var b = ev.target;
+      while (b && b !== themer && b.nodeName.toLowerCase() !== "button") b = b.parentNode;
+      if (!b || b === themer) return;
+      ev.preventDefault();
+      root.setAttribute("data-theme", b.value);
+      doc.cookie = "theme=" + b.value + "; path=/; max-age=157680000; samesite=lax";
+      var other = themer.querySelector(b.value === "dark" ? ".to-light" : ".to-dark");
+      if (other) other.focus();
+    };
+  });
 
   // Whole-screen page turns avoid the smearing that scrolling causes on e-ink.
   var pager = $("[data-pager]");
@@ -650,11 +652,37 @@
   var live = window.outpostLive;
   if (!live) fetch("/api/v1/status", { cache: "no-store" }).then(function (r) { range(r.ok ? "in" : "out"); }, function () { range("out"); });
 
+  // --- What is being synced -----------------------------------------------
+  // strip shows it at the top of any page: what goes on until it ends, what
+  // came of it for a while, and what went wrong until it is closed. The runner
+  // goes before pages that are saved for offline use.
+  var strips = { by: "", t: 0 };
+  function strip(by, is, text, count) {
+    var s = $("[data-strip]"), t = $("[data-strip-text]");
+    if (!s || strips.by === "runner" && by !== "runner") return;
+    clearTimeout(strips.t); strips.by = is ? by : ""; s.hidden = !is; if (!is) return;
+    s.className = "strip " + is; if (t.textContent !== text) t.textContent = text;
+    $("[data-strip-count]").textContent = count || ""; $("[data-strip-close]").hidden = is !== "failed";
+    if (is === "done") strips.t = setTimeout(function () { strip(by, ""); }, 8000);
+  }
+  if ($("[data-strip-close]")) $("[data-strip-close]").onclick = function () { strip(strips.by, ""); };
+  // The sign of the runner is in the top bar while it is on, and turns while
+  // it looks around.
+  var running = false;
+  function sign(busy) {
+    var a = $("[data-run]"), on = !!(load("runner", null) || {}).on, say;
+    running = busy; if (!a) return;
+    say = busy ? "Runner, looking for news" : "Runner is on";
+    a.hidden = !on && !busy; a.className = busy ? "run busy" : "run"; a.title = say; a.setAttribute("aria-label", say);
+  }
+  function things(n) { return n + (n === 1 ? " thing" : " things"); }
+
   // --- Carrying by itself -------------------------------------------------
   // The work is done by runner.js, in a frame of its own.
   var frame = null, waits = null;
   function round(now) {
-    if (!(load("runner", null) || {}).on || !window.indexedDB) return;
+    if (!now && !(load("runner", null) || {}).on || !window.indexedDB) return;
+    if (now) strip("runner", "busy", "Looking for outposts");
     if (frame && !waits) { frame.contentWindow.postMessage({ go: true, now: now }, location.origin); return; }
     waits = { go: true, now: now || waits && waits.now };
     if (frame) return;
@@ -665,13 +693,20 @@
     var m = e.data && e.data.round, more;
     if (!frame || e.source !== frame.contentWindow || e.origin !== location.origin || !m) return;
     if (m.ready) { var w = waits; waits = null; if (w) frame.contentWindow.postMessage(w, location.origin); return; }
-    if (m.moved.length) {
-      if (m.moved.some(function (o) { return o.got; })) { shelve(true).catch(function () {}); arrived(); }
-      if (store.tell && root.getAttribute("data-range") && !$("[data-runner]")) store.tell("Carried for you: " + m.moved.map(function (o) { return [o.gave ? o.gave + (o.gave === 1 ? " thing" : " things") + " to " + o.name : "", o.got ? o.got + (o.got === 1 ? " thing" : " things") + " from " + o.name : ""].filter(Boolean).join(" and "); }).join(", ") + ".", "/carry#auto");
-    }
+    if (m.start) { sign(true); return; }
+    if (m.at) { strip("runner", "busy", (m.gives ? "Handing over news to " : "Picking up news from ") + m.at); return; }
+    sign(false);
+    if (m.moved.some(function (o) { return o.got; })) { shelve(true).catch(function () {}); arrived(); }
+    var bad = m.failed.map(function (f) { return f.name + ": " + f.error; }).join(", "), was = load("runner-told", "");
+    keep("runner-told", bad);
+    // Trouble that lasts is told once, or when somebody asks.
+    if (bad && (m.now || bad !== was)) strip("runner", "failed", "Syncing did not work. " + bad + ".");
+    else if (m.moved.length) strip("runner", "done", m.moved.map(function (o) { return o.name + ": " + [o.gave ? "handed over " + things(o.gave) : "", o.got ? "picked up " + things(o.got) : ""].filter(Boolean).join(", "); }).join(". ") + ".");
+    else if (m.now) strip("runner", "done", m.met ? "Everything is up to date." : "No outpost answered.");
+    else if (strips.by === "runner") strip("runner", "");
     more = doc.createEvent("CustomEvent"); more.initCustomEvent("outpost-round", false, false, m); window.dispatchEvent(more);
   });
-  store.round = round;
+  store.round = round; store.sign = function () { sign(running); }; sign(false);
   setTimeout(function () { round(); }, 2000); setInterval(function () { if (!doc.hidden) round(); }, 120000);
   doc.addEventListener("visibilitychange", function () { if (!doc.hidden) round(); });
 
@@ -861,6 +896,7 @@
       var total = todo.length, done = 0, failed = 0;
       // Pages without a version are fetched to be safe, but are not news.
       var news = todo.filter(function (u) { return fresh || !had[u] || want[u].version; }).length;
+      var inline = !!$("[data-sync-status]"); // that page tells it itself
       function next() {
         var u = todo.shift();
         if (!u) return Promise.resolve();
@@ -869,7 +905,7 @@
           var media = (had[u] || {}).media || [];
           if (had[u] && !had[u].by) w.by = "";
           l[u] = { title: s.title, bytes: s.bytes + (media.length ? had[u].mediaBytes || 0 : 0), more: s.more.concat(media), media: media, mediaBytes: (had[u] || {}).mediaBytes, version: w.version, time: w.time, safe: w.safe, by: w.by }; keep("saved", l);
-        }).catch(function () { failed++; }).then(function () { done++; report("Saved " + done + " of " + total); return next(); });
+        }).catch(function () { failed++; }).then(function () { done++; report("Saved " + done + " of " + total); if (news && total > 1 && !inline) strip("offline", "busy", "Saving for offline use", done + "/" + total); return next(); });
       }
       return gone.reduce(function (p, u) { return p.then(function () { return drop(cache, u); }); }, Promise.resolve()).then(function () {
         return Promise.all([next(), next(), next(), next()]);
@@ -887,11 +923,12 @@
         basics(cache);
         if (!failed) keep("layout", x[1].layout);
         keep("synced", Date.now());
+        if (strips.by === "offline") strip("offline", failed ? "failed" : "done", failed ? "Some pages could not be saved for offline use." : "Saved for offline use.");
         report(failed ? total - failed + " pages saved, " + failed + " could not be saved. Try again in better range."
           : "Up to date. " + (news ? news + (news === 1 ? " page was" : " pages were") + " new or changed" : "Nothing had changed") + (gone.length + cut ? ", " + (gone.length + cut) + " cleared out" : "") + ".");
       });
     });
-    var end = function () { syncing = null; };
+    var end = function () { syncing = null; if (strips.by === "offline" && $("[data-strip]").className === "strip busy") strip("offline", ""); };
     syncing.then(end, end);
     return syncing;
   }
@@ -900,7 +937,7 @@
   function basics(cache) {
     var l = ["/", "/new", "/offline"], whole = false;
     if (Date.now() - load("menued", 0) > 10 * 60 * 1000) {
-      whole = true; l = l.concat("/library", "/carry", "/carry/read", "/write", "/community/new", "/community/new?collection=1", (doc.body.getAttribute("data-keep") || "").split(" ").filter(Boolean));
+      whole = true; l = l.concat("/library", "/menu", "/carry", "/carry/read", "/carry/genuine", "/write", "/community/new", "/community/new?collection=1", (doc.body.getAttribute("data-keep") || "").split(" ").filter(Boolean));
       each(".top nav a,footer nav a", function (a) { var u = a.pathname + a.search; if (a.origin === location.origin && !/^\/(operator|account|kit)/.test(u) && l.indexOf(u) < 0) l.push(u); });
     }
     return l.reduce(function (p, u) {
@@ -1298,50 +1335,10 @@
   }
 })();
 
-/* The top bar keeps to one row. Links that do not fit go under "More". */
-(function () {
-  "use strict";
-  var nav = document.querySelector(".top nav");
-  if (!nav || !document.querySelector(".menu-button") || !window.matchMedia) return;
-  var links = Array.prototype.slice.call(nav.querySelectorAll("a")), wide = window.matchMedia("(min-width:60.01rem)");
-  var more = document.createElement("div"), button = document.createElement("button"), list = document.createElement("div"), last = -1;
-  more.className = "more"; button.type = "button"; button.textContent = "More"; list.id = "more-links";
-  button.setAttribute("aria-controls", list.id);
-  more.appendChild(button); more.appendChild(list);
-  function open(on) { list.hidden = !on; button.setAttribute("aria-expanded", on ? "true" : "false"); }
-  function size(e) { return e.getBoundingClientRect().width; }
-  function fit() {
-    if (nav.contains(document.activeElement) && list.contains(document.activeElement)) button.focus();
-    links.forEach(function (a) { nav.appendChild(a); });
-    nav.appendChild(more); open(false); more.hidden = !wide.matches;
-    if (wide.matches) {
-      var gap = parseFloat(getComputedStyle(nav).columnGap) || 0, room = size(nav) + 0.5, keep = links.length;
-      var widths = links.map(size), used = widths.reduce(function (n, w) { return n + w + gap; }, -gap);
-      if (used <= room) more.hidden = true;
-      else {
-        used += gap + size(more);
-        while (keep > 0 && used > room) used -= widths[--keep] + gap;
-        links.slice(keep).forEach(function (a) { list.appendChild(a); });
-        more.className = list.querySelector(".on") ? "more on" : "more";
-      }
-    }
-    nav.classList.add("fitted"); last = size(nav);
-  }
-  button.addEventListener("click", function () { open(list.hidden); });
-  document.addEventListener("click", function (e) { if (!more.contains(e.target)) open(false); });
-  more.addEventListener("focusout", function (e) { if (e.relatedTarget && !more.contains(e.relatedTarget)) open(false); });
-  more.addEventListener("keydown", function (e) { if (e.key === "Escape" && !list.hidden) { open(false); button.focus(); } });
-  fit();
-  function again() { if (Math.abs(size(nav) - last) > 0.5) fit(); }
-  if (window.ResizeObserver) new ResizeObserver(again).observe(nav);
-  else window.addEventListener("resize", again);
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
-})();
-
 /* Menus close like any other menu, also those that were added later. */
 (function () {
   "use strict";
-  var doc = document, MENUS = "details.who,details.dots,details.pick";
+  var doc = document, MENUS = "details.more,details.who,details.dots,details.pick";
   function each(s, f) { Array.prototype.forEach.call(doc.querySelectorAll(s), f); }
   function shut(but) { each(MENUS, function (m) { if (m.open && !(but && m.contains(but))) m.open = false; }); }
   doc.addEventListener("click", function (e) { shut(e.target); });

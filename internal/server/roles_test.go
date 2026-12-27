@@ -67,8 +67,8 @@ func TestOperatorRole(t *testing.T) {
 
 	x.role("Ann", "operator")
 	has(t, ann.get("/"), "On duty")
-	hasNot(t, ann.get("/"), `<a href="/operator">Duties</a>
-`)
+	bar, _, _ := strings.Cut(ann.get("/")[strings.Index(ann.get("/"), `aria-label="Main"`):], "</nav>")
+	hasNot(t, bar, `href="/operator"`)
 	closed(ann, "normal view")
 	has(t, ann.get("/operator"), "Go on duty")
 	hasNot(t, ann.get("/board/"+post), "/operator/moderate")

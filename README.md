@@ -10,9 +10,9 @@ An offline knowledge hub for when the Internet is gone. Run it on almost any com
 
 Outposts do not need a network between them. They need someone who is going that way. A **runner** is anyone who takes the news along: a neighbour on the way to market, a ranger on rounds, a friend with a bicycle. They need no account and no special app, only a phone or a USB stick.
 
-1. **Pick up.** Open **Carry updates** at the foot of any page and save a parcel. It is one file with the posts, bulletins, events and listings of that outpost, and what others brought there.
+1. **Pick up.** Open **Runner** in the menu, choose **Pick up a parcel** and save it. It is one file with the posts, bulletins, events and listings of that outpost, and what others brought there.
 2. **Walk.** Nobody can change it on the way without being noticed: if a single letter differs, the next outpost refuses it. It is not secret, though. It holds what anyone could already read at the outpost.
-3. **Drop off.** Join the next outpost's Wi-Fi, open its own **Carry updates** page and hand the file over. Everything shows where it was written.
+3. **Drop off.** Join the next outpost's Wi-Fi, open its own **Runner** page, choose **Drop off a parcel** and hand the file over. Everything shows where it was written.
 4. **Bring one back.** The page offers a parcel for the outpost you came from, so news travels both ways.
 
 News also hops. If Cedar's parcel reaches Birch, the next runner from Birch takes Cedar's news further. An outpost only takes in parcels from outposts it has confirmed, and the rest wait for a decision. The full guide, for runners and those who look after an outpost, is in [Carrying updates](docs/CARRYING.md).
@@ -185,7 +185,7 @@ Several people can look after an outpost, each with their own part of the work. 
 | **Liaison** | Other outposts, waiting parcels, links and signing keys |
 | **Technician** | Backups, the certificate, plugins and the app shelf |
 
-To start, make an account, open **Duties** at the foot of the page, enter the operator password once and tick **Make my account an operator**. Then share the work under Duties, **Accounts and roles**: tick what someone may do, or make them an operator too. What people decide is signed and listed for everyone under **Who does what**. [Sharing the work](docs/ROLES.md) explains second looks, what takes two stewards, and what the password is for.
+To start, make an account, open **Duties** under **More**, enter the operator password once and tick **Make my account an operator**. Then share the work under Duties, **Accounts and roles**: tick what someone may do, or make them an operator too. What people decide is signed and listed for everyone under **Who does what**. [Sharing the work](docs/ROLES.md) explains second looks, what takes two stewards, and what the password is for.
 
 ### Several outposts
 
@@ -200,7 +200,7 @@ Two outposts can easily have the same address. Each one answers to `outpost.loca
 
 Each outpost also has an address of its own, such as `https://longmont-jnhr.local:8443`, made from its short name, or else its whole name, and its code. It is the better one to use for passkeys and the app, because nothing is shared there. It is listed on the Offline page. Devices that accepted the certificate before outposts had these addresses have to accept it again to use them, and the old addresses keep working.
 
-Under **Outposts**, at the foot of every page, anyone can hide outposts they do not want to hear from. It changes only what they see.
+Under **More**, **Outposts**, anyone can hide outposts they do not want to hear from. It changes only what they see.
 
 ## Security
 

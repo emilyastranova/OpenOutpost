@@ -16,7 +16,7 @@ A technician needs nearly as much trust as a steward. A backup holds everything 
 ## Getting started
 
 1. Make an account.
-2. Open **Duties** at the foot of the page, enter the operator password, and tick **Make my account an operator**.
+2. Open **Duties** under **More**, enter the operator password, and tick **Make my account an operator**.
 3. Open Duties, **Accounts and roles**, and choose **Give a role** next to someone. The same button is on their profile. Tick everything they may do. Each role says what it covers, and can have a last day for someone who fills in.
 
 Someone with every role is called an **operator**. **Make them an operator** on the same page gives all six at once.
@@ -49,7 +49,7 @@ A steward can step down alone, unless they are the last one without an end date.
 
 ## The public list
 
-**Who does what**, at the foot of every page, lists the roles, who has them, and the last 2,000 decisions about posts, accounts and roles. Each has a name and, for something hidden, the reason. It leaves out what was hidden, who wrote it and who reported it.
+**Who does what**, under **More**, lists the roles, who has them, and the last 2,000 decisions about posts, accounts and roles. Each has a name and, for something hidden, the reason. It leaves out what was hidden, who wrote it and who reported it.
 
 It does not list everything. Moderators can delete entries in plugins such as the market, and librarians can remove files, without an entry. Whoever has the machine can change the file the list is kept in.
 

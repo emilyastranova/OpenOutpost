@@ -88,7 +88,7 @@ type Page struct {
 	Path, Title string
 	Nav         bool
 	Keep        []string      // more pages that every device keeps for use out of range
-	Carry       string        // name of a way to carry news, listed under Carry updates
+	Carry       string        // name of a way to carry news, listed on the Runner page
 	About       string        // what is good about it
 	Offline     bool          // offered for saving and downloading
 	also        goja.Callable // lists further pages to save with it

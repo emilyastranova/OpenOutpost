@@ -1,0 +1,5 @@
+{{define "content"}}{{$d := .Data}}<div class="wrap read"><p class="back"><a href="/carry">Runner</a></p><h1>Is it genuine?</h1>
+<p>Every outpost has its own code. This one is:</p><p class="code">{{$d.Code}}</p>
+<p>Compare codes with someone from the other outpost in person, by radio or on paper. If they match, the parcel is from them.</p>
+{{if $d.Outposts}}<table><thead><tr><th>Outpost</th><th>Code</th><th></th></tr></thead><tbody>{{range $d.Outposts}}<tr><td>{{.Name}}{{with .About}}<p class="meta">{{.}}</p>{{end}}</td><td class="fp">{{.Code}}</td><td>{{if eq .Trust "trusted"}}<span class="tag signed">Confirmed</span>{{else}}Not confirmed{{end}}</td></tr>{{end}}</tbody></table>{{end}}
+{{if .Duty.Liaison}}<p><a class="button" href="/operator/outposts">Manage outposts</a></p>{{end}}</div>{{end}}

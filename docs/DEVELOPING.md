@@ -4,7 +4,7 @@ You can repair, change and rebuild OpenOutpost on Windows, Mac or Linux with no 
 
 ## Get the dev kit
 
-1. Open **Dev kit and guides** at the foot of any page of an outpost, and download the dev kit for your computer.
+1. Open **Dev kit and guides** under **More** at an outpost, and download the dev kit for your computer.
 2. Unpack it. On Windows, right-click it and choose **Extract All**. On Mac and Linux, `tar -xf` and its name.
 3. Run the setup, which unpacks Go, checks the files and builds OpenOutpost once:
 

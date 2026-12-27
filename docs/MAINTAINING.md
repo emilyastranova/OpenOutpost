@@ -1,6 +1,6 @@
 # Looking after an outpost
 
-This guide needs no Internet. It is inside every outpost, under **Dev kit and guides** at the foot of each page.
+This guide needs no Internet. It is inside every outpost, under **More**, **Dev kit and guides**.
 
 ## Start it
 

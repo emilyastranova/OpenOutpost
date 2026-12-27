@@ -23,6 +23,7 @@ func TestCollections(t *testing.T) {
 	x := start(t)
 	anna, bo, cy, guest := x.join("Anna"), x.join("Bo"), x.join("Cy"), x.visitor()
 	lib := guest.get("/library")
+	_, lib, _ = strings.Cut(lib, "<main") // the menu has headings too
 	has(t, lib, "Write a page", "Start a collection")
 	if strings.Index(lib, "Write a page") > strings.Index(lib, "<h2>") {
 		t.Error("Write a page is below the lists")

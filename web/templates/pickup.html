@@ -1,0 +1,12 @@
+{{define "content"}}{{$d := .Data}}<div class="wrap read"><p class="back"><a href="/carry">Runner</a></p><h1>Pick up a parcel</h1><p>A parcel is one file with the news of {{.Site}}. Download it here, then hand it over at the next outpost.</p>
+<form action="/carry/parcel" class="form">
+<label>Where are you taking it?<select name="for"><option value="">Any outpost</option>{{range $d.Outposts}}{{if .Key}}<option value="{{.Key}}">{{.Name}}{{if ne .Trust "trusted"}} (not confirmed){{end}}</option>{{end}}{{end}}</select></label>
+<p class="hint">For a named outpost, the parcel leaves out what is known to have arrived there.</p>
+<p>Always inside: bulletins, posts, pages, places on the map, and listings from the market, supplies and other plugins.</p>
+<label class="radio"><input type="checkbox" name="pictures" value="1" checked> Pictures{{if $d.Pictures}}, up to {{size $d.Pictures}}{{end}}</label>
+{{if $d.Files}}<details><summary>Library files, maps and apps</summary>{{$g := ""}}{{range $d.Files}}{{if ne .Group $g}}{{$g = .Group}}<h3>{{t .Group}}</h3>{{end}}<label class="pick"><input type="checkbox" name="file" value="{{.Path}}"> <span>{{.Title}} <span class="size">{{size .Size}}</span></span></label>{{end}}</details>{{end}}
+{{if $d.Program}}<label class="radio"><input type="checkbox" name="program" value="1"> OpenOutpost itself, version {{$d.Version}}, {{size $d.Program}}</label>{{end}}
+{{if $d.Tools}}<label class="radio"><input type="checkbox" name="tools" value="1"> OpenOutpost and the dev kit, for changing it, {{size $d.Tools}} more</label>{{end}}
+<label>Your name <span class="hint">optional, for the delivery log</span><input name="runner" maxlength="60" data-remember="author"></label>
+<button>Download the parcel</button></form>
+<p class="hint">On a phone it goes to your downloads. At the next outpost, join its Wi-Fi and open <strong>Runner</strong> there and choose <strong>Drop off a parcel</strong>. You can also <a href="/carry/read">read what is in it</a> on the way.</p></div>{{end}}

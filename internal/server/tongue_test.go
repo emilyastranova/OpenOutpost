@@ -157,7 +157,7 @@ func TestLeftInEnglish(t *testing.T) {
 	x.login()
 	x.form("/view", "lang", "fr", "back", "/")
 	word := regexp.MustCompile(`\pL{3}`)
-	for _, p := range []string{"/", "/library", "/board", "/maps", "/offline", "/new", "/carry", "/carry/read", "/write", "/outposts", "/keys", "/kit", "/code", "/bulletins", "/search?q=water", "/account", "/unconfirmed", "/community/new",
+	for _, p := range []string{"/", "/library", "/board", "/maps", "/offline", "/new", "/carry", "/carry/read", "/carry/pick-up", "/carry/drop", "/carry/genuine", "/menu", "/apps", "/write", "/outposts", "/keys", "/kit", "/code", "/bulletins", "/search?q=water", "/account", "/unconfirmed", "/community/new",
 		"/operator", "/operator/accounts", "/operator/backup", "/operator/branding", "/operator/certificate", "/operator/content", "/operator/outposts", "/operator/plugins", "/operator/links", "/operator/apps", "/nothing"} {
 		r, b := x.do("GET", p, "", "")
 		if r.StatusCode >= 500 {

@@ -29,7 +29,7 @@
     ready();
   }
   go.type = "button"; say.setAttribute("role", "status"); meter.min = 0; meter.max = 1; meter.hidden = true; meter.setAttribute("aria-label", "How loud it is");
-  var read = el("a", "Read what you carry", "button"); read.href = "/carry/read"; more.appendChild(read);
+  var read = el("a", "What you carry", "button"); read.href = "/carry/read"; more.appendChild(read);
   var set = el("details"), form = el("div", "", "form"), l1 = el("label", "Speed"), speed = el("select"), l2 = el("label", "Shared words"), words = el("input");
   [["", "The same as the outpost"], ["quick", "Quick"], ["normal", "Normal"], ["careful", "Careful, for a noisy place or a longer way"]].forEach(function (o) { var x = el("option", o[1]); x.value = o[0]; speed.appendChild(x); });
   words.maxLength = 200; words.autocomplete = "off"; words.setAttribute("autocapitalize", "none");

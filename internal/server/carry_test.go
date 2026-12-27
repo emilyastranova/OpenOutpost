@@ -313,7 +313,7 @@ func TestPlannedUpdates(t *testing.T) {
 func TestOutpostPages(t *testing.T) {
 	a, b := start(t).named("Alder"), start(t).named("Birch")
 	a.add(store.Record{Kind: "post", Title: "Hello", Author: "Ana"})
-	for _, p := range []string{"/carry", "/bulletins", "/api/v1/outposts"} {
+	for _, p := range []string{"/carry/genuine", "/bulletins", "/api/v1/outposts"} {
 		if r, body := a.do("GET", p, "", ""); r.StatusCode != 200 || !strings.Contains(body, a.s.ownCode()) && p != "/bulletins" {
 			t.Error(p, r.StatusCode)
 		}

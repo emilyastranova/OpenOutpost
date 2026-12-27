@@ -223,9 +223,10 @@ func TestCarryWays(t *testing.T) {
 	x.login()
 	x.form("/operator/plugin", "id", "sound", "do", "on")
 	page := x.get("/carry")
-	has(t, page, "As a file", "By sound", "Not set up at", "Set it up under Links", `href="/x/sound/"`, `data-keep="/x/sound/"`)
+	has(t, page, "Pick up a parcel", "By sound", "Not set up at", "Set it up under Links", `href="/x/sound/"`, `data-keep="/x/sound/"`)
 	has(t, x.get("/carry/read"), "By sound")
 	hasNot(t, x.get("/"), `href="/x/sound/"`)
+	hasNot(t, x.get("/menu"), `href="/x/sound/"`)
 	x.s.links.List = append(x.s.links.List, &linkState{ID: "a", Kind: "x/sound", On: true})
 	has(t, x.get("/carry"), "Ready at")
 }

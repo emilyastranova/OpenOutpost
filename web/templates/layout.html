@@ -18,43 +18,63 @@
 <a class="skip" href="#main">Skip to content</a>
 <header class="top{{if .OnDuty}} operating{{end}}"><div class="wrap">
 <a class="brand" href="/">{{if .Brand.Logo}}<img class="seal" src="/branding/{{.Brand.Logo}}" alt="" height="44">{{else}}<span class="mark" aria-hidden="true"></span>{{end}}{{.Site}}</a>
-{{if not .Eink}}<a class="bell" href="/new" aria-label="What's new" title="What's new" data-bell><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15ZM10 21h4"/></svg><span class="badge" data-unread hidden></span></a>{{if .User}}<details class="who"><summary aria-label="{{.User.Shown}}{{if .Serves}}, {{if .OnDuty}}on duty{{else}}in your normal view{{end}}{{end}}" title="{{.User.Shown}}">{{if .Face}}<img class="face" src="{{.Face}}" alt="" width="28" height="28">{{else}}<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"{{if .User}} class="in"{{end}}><circle cx="12" cy="8" r="4"/><path d="M4 21c.6-4.4 3.8-7 8-7s7.4 2.6 8 7"/></svg>{{end}}{{if and .Serves .Todo}}<span class="badge">{{.Todo}}</span>{{end}}</summary>
+{{if not .Eink}}<a class="run" href="/carry" title="Runner" aria-label="Runner" data-run hidden><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.3-4L3.5 9.5M3.5 4v5.5h5.5M4 13a8 8 0 0 0 14.3 4l2.2-2.5M20.5 20v-5.5H15"/></svg></a><a class="bell" href="/new" aria-label="What's new" title="What's new" data-bell><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15ZM10 21h4"/></svg><span class="badge" data-unread hidden></span></a>{{if .User}}<details class="who"><summary aria-label="{{.User.Shown}}{{if .Serves}}, {{if .OnDuty}}on duty{{else}}in your normal view{{end}}{{end}}" title="{{.User.Shown}}">{{if .Face}}<img class="face" src="{{.Face}}" alt="" width="28" height="28">{{else}}<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"{{if .User}} class="in"{{end}}><circle cx="12" cy="8" r="4"/><path d="M4 21c.6-4.4 3.8-7 8-7s7.4 2.6 8 7"/></svg>{{end}}{{if and .Serves .Todo}}<span class="badge">{{.Todo}}</span>{{end}}</summary>
 <div class="who-menu"><p><strong>{{.User.Shown}}</strong>{{if ne .User.Shown .User.Username}}<br><span class="handle">@{{.User.Username}}</span>{{end}}</p>
-<a href="/account">My account</a><a href="/people/{{.User.Username}}">My page</a>
+<a href="/account">My account</a><a href="/people/{{.User.Username}}">My page</a>{{if .Serves}}<a href="/operator">Duties</a>{{end}}
 {{if .Serves}}{{template "viewas" .}}{{if .Waiting}}<a href="/operator/outposts#waiting">{{count .Waiting "parcel is" "parcels are"}} waiting for you</a>{{end}}{{if .Reports}}<a href="/operator#reports">{{count .Reports "report" "reports"}} to look at</a>{{end}}{{if .Looks}}<a href="/operator#looks">{{count .Looks "second look" "second looks"}} to take</a>{{end}}{{if .Agree}}<a href="/operator#agree">{{count .Agree "decision needs" "decisions need"}} a second steward</a>{{end}}{{end}}
 <form method="post" action="/account/sign-out"><button>Sign out</button></form></div></details>
 {{else}}<a class="who" href="/account{{if ne .Here "/"}}?back={{.Here}}{{end}}" aria-label="Sign in" title="Sign in">{{if .Face}}<img class="face" src="{{.Face}}" alt="" width="28" height="28">{{else}}<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"{{if .User}} class="in"{{end}}><circle cx="12" cy="8" r="4"/><path d="M4 21c.6-4.4 3.8-7 8-7s7.4 2.6 8 7"/></svg>{{end}}</a>
-{{end}}<input type="checkbox" id="menu" class="menu-box" aria-label="Menu"><label for="menu" class="menu-button" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24"><path d="M3 6h18M3 12h18M3 18h18"/></svg></label>
-<form method="post" action="/view" class="theme" data-theme-form><input type="hidden" name="back" value="{{.Here}}">
+{{end}}<form method="post" action="/view" class="theme" data-theme-form><input type="hidden" name="back" value="{{.Here}}">
 <button name="theme" value="dark" class="to-dark" aria-label="Switch to dark colours" title="Dark colours"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z"/></svg></button>
 <button name="theme" value="light" class="to-light" aria-label="Switch to light colours" title="Light colours"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1"/></svg></button></form>
-{{end}}<nav aria-label="Main">
-<a href="/library"{{if eq .Section "library"}} class="on"{{end}}>Library</a>
-<a href="/board"{{if eq .Section "board"}} class="on"{{end}}>Board</a>
-{{if .HasMap}}<a href="/maps"{{if eq .Section "maps"}} class="on"{{end}}>Map</a>
-{{end}}{{if .HasApps}}<a href="/apps"{{if eq .Section "apps"}} class="on"{{end}}>Apps</a>
-{{end}}{{range .Nav}}<a href="{{.URL}}"{{if eq $.Here .URL}} class="on"{{end}}>{{.Title}}</a>
-{{end}}<a href="/offline"{{if eq .Section "offline"}} class="on"{{end}}>Offline</a>
+{{end}}<nav aria-label="Main" class="bar">{{template "mainlinks" .}}
 {{if .Eink}}<a href="/new"{{if eq .Section "new"}} class="on"{{end}}>What's new</a>
 {{end}}{{if .OnDuty}}<a href="/operator"{{if eq .Section "operator"}} class="on"{{end}}>Duties{{if .Todo}} ({{.Todo}}){{end}}</a>{{end}}
-{{if .Eink}}<a href="/account"{{if eq .Section "account"}} class="on"{{end}}>{{if .User}}My account{{else}}Sign in{{end}}</a>{{end}}
+{{if .Eink}}<a href="/account"{{if eq .Section "account"}} class="on"{{end}}>{{if .User}}My account{{else}}Sign in{{end}}</a> <a href="/menu"{{if eq .Section "menu"}} class="on"{{end}}>More</a>{{end}}
 </nav>
+{{if not .Eink}}<details class="more"><summary title="All pages"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg><span>More</span></summary>
+<nav aria-label="All pages" class="all"><div class="main-group"><h2>Main</h2>{{template "mainlinks" .}}{{if .OnDuty}}<a href="/operator"{{if eq .Section "operator"}} class="on"{{end}}>Duties{{if .Todo}} ({{.Todo}}){{end}}</a>{{end}}</div>
+{{template "allpages" .}}<div class="display"><h2>Display</h2>{{template "display" .}}</div></nav></details>{{end}}
 </div></header>
+<div class="strip" data-strip hidden><p><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path class="turning" d="M20 11a8 8 0 0 0-14.3-4L3.5 9.5M3.5 4v5.5h5.5M4 13a8 8 0 0 0 14.3 4l2.2-2.5M20.5 20v-5.5H15"/><path class="tick" d="M4 12.5l5.500 5.500L20 6.5"/><path class="alert" d="M12 3v11M12 19v1"/></svg><span role="status" data-strip-text></span> <span aria-hidden="true" data-strip-count></span><button type="button" data-strip-close hidden>Close</button></p></div>
 {{if .Demo}}<p class="notice demo">This is a public demo. Anyone can write here, and it starts over every {{.Demo}}. Do not post anything private.</p>{{end}}<p class="saved-copy" data-update role="status" hidden></p><p class="saved-copy" data-elsewhere role="status" hidden></p><p class="saved-copy" data-saved-copy hidden></p>
 <main id="main">
 {{if .Fresh}}<div class="wrap"><div class="receipt" role="status"><p>Write down this code. You need it to change or take down what you added, and it is shown only once.</p><p class="code">{{.Fresh}}</p><p class="hint"><a href="/code">Use the code</a> when you want to change something. With an <a href="/account?new=1">account</a> you do not need codes.</p></div></div>{{end}}
 {{template "content" .}}
 </main>
-<footer><div class="wrap">
-<form method="post" action="/view"><input type="hidden" name="back" value="{{.Here}}">
-{{if .Eink}}<button name="view" value="standard">Switch to the standard view</button>{{else}}<button name="view" value="eink">Switch to the e-ink view</button>{{end}}</form>
-{{if .Langs}}<form method="post" action="/view" class="langs" aria-label="Language"><input type="hidden" name="back" value="{{.Here}}">{{range .Langs}} <button name="lang" value="{{.Code}}" lang="{{.Code}}"{{if .On}} aria-current="true"{{end}}>{{.Name}}</button>{{end}}{{with .LangNote}}<p class="hint">{{.}} <a href="/docs/TRANSLATING">Help translate</a></p>{{end}}</form>{{end}}
-{{if and .Eink .Serves}}{{template "viewas" .}}{{end}}
-<nav aria-label="More pages"><a href="/bulletins">Bulletins</a> <a href="/carry">Carry updates</a> <a href="/outposts">Outposts</a> {{if .Brand.HasContacts}}<a href="/contacts">Official contacts</a> {{end}}<a href="/keys">Signing keys</a> <a href="/kit">Dev kit and guides</a>{{if not .Demo}} <a href="/who">Who does what</a> <a href="/operator">Duties</a>{{end}}</nav>
-</div></footer>
+<footer><div class="wrap">{{template "display" .}}
+{{if and .Eink .Serves}}{{template "viewas" .}}{{end}}</div></footer>
 {{if .Eink}}<div class="pager" data-pager hidden><button type="button" data-turn="-1">Previous screen</button><button type="button" data-turn="1">Next screen</button></div>{{end}}
 </body>
 </html>
+
+{{/* The places people come for. These are always the same, so the bar never fills up. */}}
+{{define "mainlinks"}}<a href="/library"{{if eq .Section "library"}} class="on"{{end}}>Library</a>
+<a href="/board"{{if eq .Section "board"}} class="on"{{end}}>Board</a>
+{{if .HasMap}}<a href="/maps"{{if eq .Section "maps"}} class="on"{{end}}>Map</a>
+{{end}}{{if or .HasApps .Nav}}<a href="/apps"{{if eq .Section "apps"}} class="on"{{end}}>Apps</a>
+{{end}}<a href="/carry"{{if eq .Section "carry"}} class="on"{{end}}>Runner</a>{{end}}
+
+{{/* Every other page, in groups. */}}
+{{define "allpages"}}{{if .Nav}}<div><h2>Apps</h2>{{range .Nav}}<a href="{{.URL}}"{{if eq $.Here .URL}} class="on"{{end}}>{{.Title}}</a>
+{{end}}</div>{{end}}
+<div><h2>This device</h2><a href="/offline"{{if eq .Here "/offline"}} class="on"{{end}}>Offline</a>
+<a href="/write"{{if eq .Here "/write"}} class="on"{{end}}>Waiting to be sent</a></div>
+<div><h2>This outpost</h2><a href="/bulletins"{{if eq .Section "bulletins"}} class="on"{{end}}>Bulletins</a>
+{{if .Brand.HasContacts}}<a href="/contacts">Official contacts</a>
+{{end}}<a href="/outposts"{{if eq .Here "/outposts"}} class="on"{{end}}>Outposts</a>
+{{if not .Demo}}<a href="/who"{{if eq .Here "/who"}} class="on"{{end}}>Who does what</a>
+{{if not .OnDuty}}<a href="/operator">Duties</a>{{end}}{{end}}</div>
+<div><h2>Help</h2><a href="/kit"{{if eq .Here "/kit"}} class="on"{{end}}>Dev kit and guides</a>
+<a href="/keys"{{if eq .Here "/keys"}} class="on"{{end}}>Signing keys</a></div>{{end}}
+
+{{define "display"}}<form method="post" action="/view"><input type="hidden" name="back" value="{{.Here}}">
+{{if .Eink}}<button name="view" value="standard">Switch to the standard view</button>{{else}}<button name="view" value="eink">Switch to the e-ink view</button>{{end}}</form>
+{{if not .Eink}}<form method="post" action="/view" data-theme-form><input type="hidden" name="back" value="{{.Here}}"><button name="theme" value="dark" class="to-dark">Dark colours</button><button name="theme" value="light" class="to-light">Light colours</button></form>{{end}}
+{{if .Langs}}<form method="post" action="/view" class="langs" aria-label="Language"><input type="hidden" name="back" value="{{.Here}}">{{range .Langs}} <button name="lang" value="{{.Code}}" lang="{{.Code}}"{{if .On}} aria-current="true"{{end}}>{{.Name}}</button>{{end}}{{with .LangNote}}<p class="hint">{{.}} <a href="/docs/TRANSLATING">Help translate</a></p>{{end}}</form>{{end}}{{end}}
+
+{{/* A line that opens another page. A button does something at once. */}}
+{{define "go"}}<li class="item go"><a href="{{index . 0}}"><strong>{{t (index . 1)}}</strong><span>{{t (index . 2)}}</span></a></li>{{end}}
 
 {{define "soon"}}<ul class="list soon">{{range .}}<li class="item"><a href="{{.URL}}"><strong>{{.Title}}</strong></a><p class="meta"><span data-day="{{.Day}}">{{.Long}}</span>{{with .Text}}, {{.}}{{end}}</p></li>{{end}}</ul>{{end}}
 

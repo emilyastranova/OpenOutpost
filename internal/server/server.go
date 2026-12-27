@@ -439,6 +439,18 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, page
 		Eink: wantsEink(r), Theme: theme(r), Duty: s.duty(r), Duties: s.duties(r), User: s.user(r), Fresh: s.takeFresh(w, r), Saved: r.URL.Query().Get("saved") != "", AccountsOnly: c.AccountsOnly, Nav: s.plug.Nav(l.language()), Ways: s.plug.Ways(), Kept: s.plug.Kept(), HasMap: s.hasMap(), HasApps: s.hasKind("app"), V: l.v,
 		Rendered: time.Now().Unix(), Data: data, Demo: s.DemoEvery(), Pulse: pulse,
 	}
+	if v.Eink { // where the menu is a page of its own, the app cannot see what is in it
+		v.Kept = append([]string{"/bulletins", "/outposts", "/keys"}, v.Kept...)
+		for _, n := range v.Nav {
+			v.Kept = append(v.Kept, n.URL)
+		}
+		if v.Demo == "" {
+			v.Kept = append(v.Kept, "/who")
+		}
+		if v.Brand.HasContacts() {
+			v.Kept = append(v.Kept, "/contacts")
+		}
+	}
 	v.Face = faceURL(v.User)
 	v.OnDuty, v.Serves = v.Duty != 0, v.Demo == "" && v.User.Duty() != 0
 	if v.Duties.Liaison() {
@@ -716,6 +728,10 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("GET /carry", s.carryPage)
 	m.HandleFunc("POST /carry", s.carryDrop)
 	m.HandleFunc("GET /carry/parcel", s.carryParcel)
+	m.HandleFunc("GET /carry/pick-up", s.pickUp)
+	m.HandleFunc("GET /carry/drop", s.dropOff)
+	m.HandleFunc("GET /carry/genuine", s.genuine)
+	m.HandleFunc("GET /menu", func(w http.ResponseWriter, r *http.Request) { s.render(w, r, 200, "menu", "More", "menu", nil) })
 	m.HandleFunc("GET /carry/read", s.carryRead)
 	m.HandleFunc("GET /write", s.writePage)
 	m.HandleFunc("GET /operator/outposts", s.need(accounts.Liaison, s.outpostsPage))

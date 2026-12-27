@@ -4,7 +4,7 @@
 
    The work is done in round.html, a page without anything on it that sits in a
    hidden frame. Only that page may talk to other addresses. The rest of this
-   file is for the choices on the Carry updates page. */
+   file is for the choices on the Runner page. */
 (function () {
   "use strict";
   // Dates as the device likes them, or in the language of the page.
@@ -28,7 +28,7 @@
     var json = function (b) { return new Response(b).text().then(JSON.parse); };
     var note = function (code, o) { var s = load("runner-seen", {}); s[code] = s[code] || {}; Object.keys(o).forEach(function (k) { s[code][k] = o[k]; }); keep("runner-seen", s); };
     // give hands over what came from elsewhere since the last time.
-    var give = function (at, code, key, seen, c, home) {
+    var give = function (at, code, key, seen, c, home, name) {
       var now = Date.now();
       return Promise.all([Carry.all("items"), home ? [] : Carry.notes()]).then(function (x) {
         function due(i) { return i.key !== key && i.ok !== false && i.got > (seen.gave || 0); }
@@ -36,6 +36,7 @@
         // What others gave them to pass on goes to any. At home the app sends it.
         var notes = x[1].filter(function (n) { return !n.mine && Carry.shareable(n) && (seen.notes || []).indexOf(n.ref + n.changed) < 0; }), items = x[0].filter(due);
         if (!notes.length && !items.some(function (i) { return i.type !== "person"; })) return 0;
+        tell({ at: name, gives: true });
         return Carry.makeParcel({ pick: due, notes: notes.length ? notes.map(function (n) { return n.ref; }) : false }).then(function (p) {
           // As plain text it needs no permission from the other address first.
           return get(at + "/api/v1/parcels" + (c.name ? "?runner=" + encodeURIComponent(c.name) : ""), { method: "POST", body: new Blob([p.blob], { type: "text/plain" }) }, 600).then(json);
@@ -49,6 +50,7 @@
     var take = function (at, seen, a, c) {
       if (seen.cursor === a.cursor && Date.now() - (seen.took || 0) < REST) return Promise.resolve(0);
       var since = seen.cursor && seen.cursor <= a.cursor && !!seen.pictures === !!c.pictures ? seen.cursor : 0;
+      if (seen.cursor !== a.cursor) tell({ at: a.name });
       return get(at + "/api/v1/parcel?since=" + since + (c.pictures ? "&pictures=1" : ""), {}, 1800).then(Carry.openParcel).then(function (p) {
         if (p.key !== a.key) throw new Error("the parcel is from another outpost");
         return Carry.keepParcel(p).then(function (n) { note(a.code, { cursor: p.manifest.through, took: Date.now(), pictures: !!c.pictures }); return n; });
@@ -61,16 +63,19 @@
         done[a.code] = 1;
         var seen = load("runner-seen", {})[a.code] || {}, out = { name: a.name, gave: 0, got: 0, away: !!at };
         note(a.code, { name: a.name, url: at, at: Date.now(), error: "" });
-        return give(at, a.code, a.key, seen, c, !at).then(function (n) { out.gave = n; return take(at, seen, a, c); }).then(function (n) {
+        return give(at, a.code, a.key, seen, c, !at, a.name).then(function (n) { out.gave = n; return take(at, seen, a, c); }).then(function (n) {
           out.got = n; if (out.gave || n) note(a.code, { last: out, moved: Date.now() }); return out;
-        }).catch(function (e) { if (e && e.name === "AbortError") e = new Error("it took too long"); note(a.code, { error: e && e.name === "QuotaExceededError" ? "there is no room left on this device" : e && e.message || "unknown problem" }); return out.gave ? out : null; });
+        }).catch(function (e) { if (e && e.name === "AbortError") e = new Error("it took too long"); var why = e && e.name === "QuotaExceededError" ? "there is no room left on this device" : e && e.name === "TypeError" ? "the connection was lost" : e && e.message || "unknown problem"; note(a.code, { error: why }); failed.push({ name: a.name, error: why }); return out.gave ? out : null; });
       }, function () { return null; }); // out of range
     };
-    var busy = false;
+    var busy = false, asked = false, failed = [];
+    // A page that is left in the middle lets the next one go on at once.
+    window.addEventListener("pagehide", function () { if (busy) keep("runner-at", 0); });
     var round = function (now) {
       var c = choices(), list = [{ url: "" }], done = {}, moved = [];
-      if (busy || !c.on || !now && Date.now() - load("runner-at", 0) < GAP) return;
-      busy = true; keep("runner-at", Date.now()); // other tabs keep quiet
+      asked = asked || now;
+      if (busy || !now && (!c.on || Date.now() - load("runner-at", 0) < GAP)) return;
+      busy = true; failed = []; tell({ start: true }); keep("runner-at", Date.now()); // other tabs keep quiet
       // The outpost here knows the addresses of those that its operator trusts.
       get("/api/v1/outposts", {}, 8).then(json).then(function (a) { var l = a.outposts.filter(function (o) { return o.trusted && o.address; }).map(function (o) { return { url: o.address, code: o.code, name: o.name }; }); if (l.length) keep("runner-known", l); }).catch(function () {}).then(function () {
         load("runner-known", []).forEach(function (p) { list.push(p); });
@@ -82,7 +87,7 @@
         // What the others gave is news at the outpost of this app as well.
         if (!moved.some(function (o) { return o.away && o.got; })) return;
         return visit(list[0], {}, c).then(function (o) { if (o && (o.gave || o.got)) moved.push(o); });
-      }).catch(function () {}).then(function () { busy = false; keep("runner-at", Date.now()); tell({ done: true, moved: moved, met: Object.keys(done).length }); });
+      }).catch(function () {}).then(function () { now = asked; busy = asked = false; keep("runner-at", Date.now()); tell({ done: true, now: now, moved: moved, failed: failed, met: Object.keys(done).length }); });
     };
     window.addEventListener("message", function (e) { if (e.origin === location.origin && e.source === window.parent && e.data && e.data.go) round(e.data.now); });
     tell({ ready: true });
@@ -92,18 +97,22 @@
   // --- The choices ---------------------------------------------------------------
   var box = doc.querySelector("[data-runner]"), app = window.outpost;
   if (!box || !app || !app.round || !window.indexedDB || !window.TextDecoder || !Blob.prototype.arrayBuffer) return;
-  var form = box.querySelector("form"), met = box.querySelector("[data-runner-met]"), places = box.querySelector("[data-runner-places]"), more = box.querySelector("[data-runner-more]"), go = box.querySelector("[data-runner-now]"), said = box.querySelector("[data-runner-said]"), add = box.querySelector("[data-runner-add]");
+  function part(n) { return box.querySelector("[data-runner-" + n + "]"); }
+  var form = part("form"), state = part("state"), met = part("met"), places = part("places"), more = part("more"), go = part("now"), said = part("said"), add = part("add"), going = false;
   function el(tag, text, cls) { var x = doc.createElement(tag); if (text) x.textContent = text; if (cls) x.className = cls; return x; }
+  function things(n) { return n + (n === 1 ? " thing" : " things"); }
   function ago(t) { var m = Math.round((Date.now() - t) / 60000); return m < 1 ? "just now" : m < 60 ? many(m, "minute", "minutes") + " ago" : new Date(t).toLocaleString(LOC, { dateStyle: "medium", timeStyle: "short" }); }
   function draw() {
     var c = choices(), seen = load("runner-seen", {}), codes = Object.keys(seen).sort(function (a, b) { return seen[b].at - seen[a].at; });
-    form.on.checked = !!c.on; form.pictures.checked = c.pictures !== false; more.hidden = go.hidden = !c.on;
-    if (doc.activeElement !== form.runner) form.runner.value = c.name === undefined ? load("field.author", "") : c.name;
+    form.on.checked = !!c.on; more.pictures.checked = c.pictures !== false;
+    state.textContent = c.on ? "On. It syncs with outposts in range while this app is open." : "Off. You can still sync by hand.";
+    go.disabled = going; go.textContent = going ? "Syncing" : "Sync now";
+    if (doc.activeElement !== more.runner) more.runner.value = c.name === undefined ? load("field.author", "") : c.name;
     met.textContent = ""; places.textContent = "";
     codes.forEach(function (k) {
       var s = seen[k], li = el("li", "", "item"), l = s.last;
       li.appendChild(el("strong", s.name));
-      li.appendChild(el("p", "In range " + ago(s.at) + "." + (s.error ? " That did not work: " + s.error + "." : l ? " Last delivery " + ago(s.moved) + ": " + [l.gave ? "handed over " + many(l.gave, "thing", "things") : "", l.got ? "picked up " + many(l.got, "thing", "things") : ""].filter(Boolean).join(", ") + "." : " Nothing new yet."), "meta"));
+      li.appendChild(el("p", "In range " + ago(s.at) + "." + (s.error ? " That did not work: " + s.error + "." : l ? " Last delivery " + ago(s.moved) + ": " + [l.gave ? "handed over " + things(l.gave) : "", l.got ? "picked up " + things(l.got) : ""].filter(Boolean).join(", ") + "." : " Nothing new yet."), "meta"));
       met.appendChild(li);
     });
     load("runner-known", []).forEach(function (p) { if (!seen[p.code]) { var li = el("li", "", "item"); li.appendChild(el("strong", p.name)); li.appendChild(el("p", "Not in range yet. " + p.url, "meta")); met.appendChild(li); } });
@@ -115,13 +124,13 @@
     });
   }
   function save() {
-    var c = choices(); c.on = form.on.checked; c.pictures = form.pictures.checked; c.name = form.runner.value.trim();
-    keep("runner", c); draw(); return c;
+    var c = choices(); c.on = form.on.checked; c.pictures = more.pictures.checked; c.name = more.runner.value.trim();
+    keep("runner", c); app.sign(); draw(); return c;
   }
-  function start() { said.textContent = "Looking for outposts."; app.round(true); }
-  form.onsubmit = function (e) { e.preventDefault(); };
-  form.on.onchange = function () { var c = save(); if (c.on) { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {}); start(); } else said.textContent = "Turned off. What you carry stays on this device."; };
-  form.pictures.onchange = form.runner.onchange = save;
+  function start() { said.textContent = ""; going = true; draw(); app.round(true); }
+  form.onsubmit = more.onsubmit = function (e) { e.preventDefault(); };
+  form.on.onchange = function () { var c = save(); if (c.on) { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {}); start(); } };
+  more.pictures.onchange = more.runner.onchange = save;
   go.onclick = start;
   add.onsubmit = function (e) {
     e.preventDefault();
@@ -132,11 +141,7 @@
     if (c.places.indexOf(u.origin) < 0) c.places.push(u.origin);
     keep("runner", c); add.reset(); draw(); start();
   };
-  window.addEventListener("outpost-round", function (e) {
-    var m = e.detail;
-    said.textContent = !m.met ? "No outpost answered. It tries again by itself." : m.moved.length ? "Done." : "Done. Nothing was new.";
-    draw();
-  });
+  window.addEventListener("outpost-round", function () { going = false; draw(); });
   window.addEventListener("storage", function (e) { if (/^runner/.test(e.key || "")) draw(); });
   box.hidden = false; draw();
 })();

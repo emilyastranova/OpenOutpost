@@ -4,18 +4,18 @@ When there is no network between outposts, people walk the news from one to the 
 
 ## For runners
 
-The **Carry updates** page lists the ways to carry news. A file works at every outpost, and is described here. Plugins can add others, such as [by sound](SOUND.md).
+The **Runner** page, in the menu, lists the ways to carry news. A file works at every outpost, and is described here. Plugins can add others, such as [by sound](SOUND.md).
 
-1. **Pick up.** Open **Carry updates** at the first outpost, at the foot of every page. Say where you are going if it is in the list, since the parcel is then smaller. Press **Download the parcel**. On a phone, the file goes to your downloads. You can also put it on a USB stick.
-2. **Drop off.** At the next outpost, join its Wi-Fi and open its own **Carry updates** page. Under **Drop off**, choose the file and press **Hand it over**.
+1. **Pick up.** Open **Runner** at the first outpost and choose **Pick up a parcel**. Say where you are going if it is in the list, since the parcel is then smaller. Press **Download the parcel**. On a phone, the file goes to your downloads. You can also put it on a USB stick.
+2. **Drop off.** At the next outpost, join its Wi-Fi and open its own **Runner** page. Under **Drop off a parcel**, choose the file and press **Hand it over**.
 3. **Bring one back.** The page then offers a parcel for the outpost you came from. Take it along and drop it off there in the same way.
 
-**Loading it into the app.** Open **Read what you carry** on the Carry updates page, or press **Load a parcel into the app** on the Offline page, and choose the parcel. Everything in it is then saved in the app like other offline pages. Out of range, posts are on the Board, pages and files in the Library, places on the map, bulletins on their page, and listings with their plugin. Search on the Offline page finds them too. In range, the pages show what the outpost has, and what you carry stays under **Offline**.
+**Loading it into the app.** Open **What you carry**, on the Runner page or the Offline page, and choose the parcel. Everything in it is then saved in the app like other offline pages. Out of range, posts are on the Board, pages and files in the Library, places on the map, bulletins on their page, and listings with their plugin. Search on the Offline page finds them too. In range, the pages show what the outpost has, and what you carry stays under **Offline**.
 
 - The app says which outpost each thing is from, and whether your outpost trusts it. It checks every signature if the browser can, and says so if it cannot.
 - Files that a browser can open are saved too: text, web pages, PDF, e-books, pictures, sound and video, up to 300 MB each. Archives, maps and apps need an outpost to open them, so they stay in the parcel file.
 - A new name, new pronouns or a new picture count for what people wrote before as well. Pictures of people come along if the parcel has pictures.
-- To save files and pages, the app needs the [secure address](../README.md). Without it, you can still read the news under **Read what you carry**.
+- To save files and pages, the app needs the [secure address](../README.md). Without it, you can still read the news under **What you carry**.
 
 **Passing it on in another way.** All that you carry is kept together, whichever way it came. **Make a parcel file** on the same page packs it into a new parcel, including what you got by sound. Recent news from a parcel can also go [by sound](SOUND.md). Files from the library are not packed again, so hand over the original parcel for those.
 
@@ -23,7 +23,7 @@ A phone keeps the app of each outpost apart, so the app of the next outpost cann
 
 ### Letting the app do it
 
-If you often go between outposts, turn on **Carry news by itself** under **Carry updates**. Whenever the app is open and in range of an outpost, it hands over what you have from others and picks up what is new. This is off unless you turn it on, and only counts for that device.
+If you often go between outposts, turn on **Run automatically** on the **Runner** page. Whenever the app is open and in range of an outpost, it hands over what you have from others and picks up what is new. This is off unless you turn it on, and only counts for that device. While it is on, two arrows show in the top bar, and they turn while the app looks around. A line at the top of the page shows what is being handed over or picked up, and what came of it. **Sync now** does a round at once, also when automatic running is off.
 
 - Each address is an app of its own to a phone. Use the same app on the whole round. It also looks for outposts at other addresses: those your outpost trusts are found by themselves if they have told their address, and you can add more.
 - A phone only talks to an outpost whose certificate it has accepted. Open each one once in the browser.
@@ -35,8 +35,8 @@ If you often go between outposts, turn on **Carry news by itself** under **Carry
 
 A runner can also go from door to door, for those who cannot come to an outpost.
 
-1. **Load the news.** At the outpost, open **Read what you carry** in the app and press **Load the news from** that outpost. From then on it is on your phone, and the rest works with no outpost near.
-2. **Give it to people with the app.** Press **Make a parcel file** once, and send the same file to everyone with AirDrop, LocalSend, Quick Share or Bluetooth. They load it under **Load a parcel into the app**. What they have already does not appear twice. Recent news can also be [played to a whole room](SOUND.md#one-way).
+1. **Load the news.** At the outpost, open **What you carry** in the app and press **Load the news from** that outpost. From then on it is on your phone, and the rest works with no outpost near.
+2. **Give it to people with the app.** Press **Make a parcel file** once, and send the same file to everyone with AirDrop, LocalSend, Quick Share or Bluetooth. They load it under **What you carry**. What they have already does not appear twice. Recent news can also be [played to a whole room](SOUND.md#one-way).
 3. **Give it to people without the app.** Press **Make a page anyone can open**. This makes one web page with bulletins, posts and their replies, events, listings, pages and places. It opens on any phone or computer, needs nothing installed and no connection, and can be printed for a notice board. Choose how far back it goes, and whether it has pictures.
 4. **Take their posts along.** People with the app can give you [what they wrote](#without-going-to-an-outpost). When you bring the next news, their app tells them what has arrived, and shows the replies.
 
@@ -50,9 +50,9 @@ Good to know:
 
 **Write out of range.** Posts, replies, pages, collections and places can all be written in the app when no outpost is near. They are kept on the device, open like other pages, and are sent the next time the app is open in range. What you are still typing is kept too, if you close the page. **Waiting to be sent**, on the Offline page, lists everything, so you can read it, change it, delete it or keep it as a draft.
 
-**One person goes for everyone.** Each member of a family writes on their own phone and presses **Make a file** under **Waiting to be sent**. They send the file to the one who is going, with AirDrop, LocalSend, Quick Share, Bluetooth or a USB stick. That person loads the files under **Load a parcel into the app**. When their app is next in range, it sends everything, under the names of those who wrote it. Without the app, they can hand the files over at any outpost under **Carry updates**.
+**One person goes for everyone.** Each member of a family writes on their own phone and presses **Make a file** under **Waiting to be sent**. They send the file to the one who is going, with AirDrop, LocalSend, Quick Share, Bluetooth or a USB stick. That person loads the files under **What you carry**. When their app is next in range, it sends everything, under the names of those who wrote it. Without the app, they can hand the files over at any outpost under **Runner**.
 
-**From runner to runner.** **Make a parcel file**, under **Read what you carry**, packs all the news on the phone, and what waits to be sent if you like. The other runner loads it, and both carry it from then on. Recent news can also go [by sound](SOUND.md#one-way), from one phone to the other.
+**From runner to runner.** **Make a parcel file**, under **What you carry**, packs all the news on the phone, and what waits to be sent if you like. The other runner loads it, and both carry it from then on. Recent news can also go [by sound](SOUND.md#one-way), from one phone to the other.
 
 **A wiki that never sees an outpost.** Start a collection in the app, add pages to it, and press **Give only this**. Others load the file, read it like any collection, add pages of their own and pass it on in the same way. If it ever reaches an outpost, it appears in the library there.
 
@@ -79,7 +79,7 @@ Most of this is for liaisons, one of the [roles](ROLES.md) at an outpost.
 
 ### Knowing who sent it
 
-Every outpost has a **code**, such as `R7A99-Z7AAA-3852Q-C2NNE`. It is on the Carry updates page and under Duties, **Other outposts**. Compare codes once with someone there, in person, over the radio or on paper. If they match, press **The code matches, trust it**.
+Every outpost has a **code**, such as `R7A99-Z7AAA-3852Q-C2NNE`. It is on the Runner page, under **Is it genuine?**, and under Duties, **Other outposts**. Compare codes once with someone there, in person, over the radio or on paper. If they match, press **The code matches, trust it**.
 
 | | Arrives | Shown |
 | --- | --- | --- |
@@ -116,7 +116,7 @@ People who wrote something that travels are described along with it: username, d
 
 ### Hiding an outpost
 
-Blocking is for liaisons, and applies to everyone. Anyone can also hide an outpost for themselves, under **Outposts** at the foot of every page. Its news still arrives, and others still see it.
+Blocking is for liaisons, and applies to everyone. Anyone can also hide an outpost for themselves, under **More**, **Outposts**. Its news still arrives, and others still see it.
 
 What someone wrote can only be changed at the outpost where they wrote it. If a page is changed at another outpost, that arrives as a suggestion, and a librarian can endorse it.
 

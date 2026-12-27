@@ -55,5 +55,5 @@ func TestPlaces(t *testing.T) {
 func TestOfflineShell(t *testing.T) {
 	x := start(t)
 	has(t, x.get("/offline"), "data-saved", "data-find", "data-in-range", "Choose what to keep")
-	has(t, x.get("/library"), `<li class="item"><a href="/library/`, `<nav aria-label="Main">`)
+	has(t, x.get("/library"), `<li class="item"><a href="/library/`, `<nav aria-label="Main"`)
 }

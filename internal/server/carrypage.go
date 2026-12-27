@@ -94,10 +94,11 @@ func (s *Server) carryFiles() []carryFile {
 func (s *Server) ownCode() string { return carry.Code(s.net.id.Key) }
 
 func (s *Server) carryPage(w http.ResponseWriter, r *http.Request) {
-	s.showCarry(w, r, 200, nil, "")
+	s.render(w, r, 200, "carry", "Runner", "carry", map[string]any{"Ways": s.carryWays()})
 }
 
-func (s *Server) showCarry(w http.ResponseWriter, r *http.Request, status int, rc *receipt, problem string) {
+// pickUp has the choices for a parcel to download.
+func (s *Server) pickUp(w http.ResponseWriter, r *http.Request) {
 	var size, tools int64
 	for _, k := range s.kitFiles() {
 		if k.isTool() {
@@ -106,20 +107,35 @@ func (s *Server) showCarry(w http.ResponseWriter, r *http.Request, status int, r
 			size += k.Size
 		}
 	}
-	var others []neighbour
-	var home neighbour // where the runner came from, to take something back
+	s.render(w, r, 200, "pickup", "Pick up a parcel", "carry", map[string]any{
+		"Outposts": s.unblocked(), "Files": s.carryFiles(), "Program": size, "Tools": tools, "Version": s.opt.Version, "Pictures": s.imageUse(),
+	})
+}
+
+func (s *Server) dropOff(w http.ResponseWriter, r *http.Request) { s.showDrop(w, r, 200, nil, "") }
+
+func (s *Server) genuine(w http.ResponseWriter, r *http.Request) {
+	s.render(w, r, 200, "genuine", "Is it genuine?", "carry", map[string]any{"Code": s.ownCode(), "Outposts": s.unblocked()})
+}
+
+// unblocked lists the outposts that are not blocked here.
+func (s *Server) unblocked() (out []neighbour) {
 	for _, n := range s.net.list() {
 		if n.Trust != blocked {
-			others = append(others, n)
-			if rc != nil && n.Key != "" && n.Code == rc.Code {
-				home = n
-			}
+			out = append(out, n)
 		}
 	}
-	s.render(w, r, status, "carry", "Carry updates", "carry", map[string]any{
-		"Code": s.ownCode(), "Outposts": others, "Files": s.carryFiles(), "Program": size, "Tools": tools, "Version": s.opt.Version,
-		"Receipt": rc, "Home": home, "Error": problem, "Pictures": s.imageUse(), "Ways": s.carryWays(),
-	})
+	return
+}
+
+func (s *Server) showDrop(w http.ResponseWriter, r *http.Request, status int, rc *receipt, problem string) {
+	var home neighbour // where the runner came from, to take something back
+	for _, n := range s.unblocked() {
+		if rc != nil && n.Key != "" && n.Code == rc.Code {
+			home = n
+		}
+	}
+	s.render(w, r, status, "dropoff", "Drop off a parcel", "carry", map[string]any{"Receipt": rc, "Home": home, "Error": problem})
 }
 
 func orderFrom(q url.Values) order {
@@ -189,14 +205,14 @@ func (s *Server) carryDrop(w http.ResponseWriter, r *http.Request) {
 	defer done()
 	m, err := r.MultipartReader()
 	if err != nil {
-		s.showCarry(w, r, 400, nil, "Choose a parcel first")
+		s.showDrop(w, r, 400, nil, "Choose a parcel first")
 		return
 	}
 	runner := ""
 	for {
 		var part *multipart.Part
 		if part, err = m.NextPart(); err != nil {
-			s.showCarry(w, r, 400, nil, "Choose a parcel first")
+			s.showDrop(w, r, 400, nil, "Choose a parcel first")
 			return
 		}
 		if part.FormName() == "runner" {
@@ -206,10 +222,10 @@ func (s *Server) carryDrop(w http.ResponseWriter, r *http.Request) {
 		if part.FormName() == "parcel" && part.FileName() != "" {
 			rc, err := s.receive(part, runner, false, func(rc *receipt) { s.takeNotes(r, rc) })
 			if err != nil {
-				s.showCarry(w, r, 400, nil, sentence(err))
+				s.showDrop(w, r, 400, nil, sentence(err))
 				return
 			}
-			s.showCarry(w, r, 200, &rc, "")
+			s.showDrop(w, r, 200, &rc, "")
 			return
 		}
 	}
@@ -442,7 +458,7 @@ func (s *Server) carryRead(w http.ResponseWriter, r *http.Request) {
 			trusted = append(trusted, n.Code)
 		}
 	}
-	s.render(w, r, 200, "carryread", "Read what you carry", "carry", map[string]any{"Trusted": strings.Join(trusted, " ")})
+	s.render(w, r, 200, "carryread", "What you carry", "carry", map[string]any{"Trusted": strings.Join(trusted, " ")})
 }
 
 // writePage lists what this device keeps until it is in range.

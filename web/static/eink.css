@@ -65,3 +65,6 @@ code{word-wrap:break-word;word-break:break-word}.moderate button{margin-right:.4
 .map-scale{white-space:nowrap}.cut-size{font-weight:bold}
 .map-buttons svg{display:block;margin:0 auto}.from-full,.map-buttons [data-route-tool],.map-picked [data-pick-close]{display:none}.map-full{overflow:hidden}.map-full .from-full{display:block}.map-full .to-full{display:none}.map-full .map-stage{position:fixed;left:0;top:0;right:0;bottom:0;z-index:20;background:#fff}.map-full .map{border:0}.map-full .map-buttons [data-route-tool]:not([hidden]){display:block}.map-full .map-picked [data-pick-close]{display:inline-block}.map-full .route,.map-full .map-picked{max-height:45vh;overflow:auto;margin:0;border-width:2px 0 0}.map-full .route h2{display:none}
 .map-buttons{z-index:1}
+.all h2{font-size:1.1em;margin:1.2em 0 .2em}.all a{display:block;padding:.6em 0;border-bottom:1px solid #000}.all .display a{display:inline;border:0}
+.strip svg{display:none}.strip p{margin:0;padding:.5em 1em;border-bottom:3px solid #000;font-weight:bold}.strip button{padding:.2em .6em}
+.go>a>span{display:block}.go>a{display:block;text-decoration:none}.go>a strong{text-decoration:underline}.go .tag{display:inline-block}.flip input{width:1.6em;height:1.6em;position:absolute;right:0;top:.2em}.flip{display:block;position:relative;padding-right:2.4em}
