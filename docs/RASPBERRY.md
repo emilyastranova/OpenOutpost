@@ -50,7 +50,7 @@ If that page says that it has no copy of the program, a technician can download 
 
 ## Without the Internet
 
-An outpost can prepare the next one with nothing from outside. It needs Raspberry Pi OS for that, about 560 MB, which is **not there by default**. While there is Internet, a technician opens **Set up a Raspberry Pi** and presses **Download it** under **Without the Internet**. Raspberry Pi Imager for Windows, Mac and Linux is a second download there, about 80 MB. Both can be removed again, and neither is part of a backup.
+From version 0.1.5 on, an outpost can prepare the next one with nothing from outside. It needs Raspberry Pi OS for that, about 560 MB, which is **not there by default**. While there is Internet, a technician opens **Set up a Raspberry Pi** and presses **Download it** under **Without the Internet**. Raspberry Pi Imager for Windows, Mac and Linux is a second download there, about 80 MB. Both can be removed again, and neither is part of a backup.
 
 Raspberry Pi OS can also come from a USB stick or from another outpost. Choose the `.img.xz` file under **Add Raspberry Pi OS from this device**, or put it in the folder `data/cards`. It is Raspberry Pi OS Lite (32-bit) as it was downloaded, from December 2025 or later. A file added in this way is not compared with a checksum.
 

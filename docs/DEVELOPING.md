@@ -85,10 +85,10 @@ The same source and version of Go always give exactly the same program. To see i
 Give the new version a number of its own. Outposts tell versions apart by it.
 
 ```
-VERSION=0.1.4 sh build.sh kit
+VERSION=0.1.5 sh build.sh kit
 ```
 
-On Windows, run `set VERSION=0.1.4` first, then `build kit`.
+On Windows, run `set VERSION=0.1.5` first, then `build kit`.
 
 Copy `dist/` to `data/kit/` at your outpost and carry it from there. The other outposts must have agreed to new versions from you, and nothing is installed until they press the button.
 
