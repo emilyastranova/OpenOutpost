@@ -207,11 +207,11 @@
 <label class="radio"><input type="radio" name="mode" value="own" required{{if eq $n.Mode "own"}} checked{{end}}> <span>Make its own Wi-Fi<span class="hint">People join it to use the outpost. This works anywhere, without a router.</span></span></label>
 <label class="radio"><input type="radio" name="mode" value="join"{{if eq $n.Mode "join"}} checked{{end}}> <span>Join a Wi-Fi that is there<span class="hint">Everyone in that network can use the outpost. If the network is gone, the outpost makes its own.</span></span></label>
 <label class="radio"><input type="radio" name="mode" value="off"{{if eq $n.Mode "off"}} checked{{end}}> <span>No Wi-Fi, only a cable</span></label></fieldset>
-<div data-when="join" class="when"><label>Name of the network to join<input name="join" maxlength="32" value="{{$n.Join.Name}}" autocapitalize="none" autocomplete="off" spellcheck="false"{{if $list}} list="seen"{{end}}></label>
+<div data-when="join" class="net-part"><label>Name of the network to join<input name="join" maxlength="32" value="{{$n.Join.Name}}" autocapitalize="none" autocomplete="off" spellcheck="false"{{if $list}} list="seen"{{end}}></label>
 <label>Its password <span class="hint">empty if it has none</span><input type="password" name="join_password" maxlength="63" value="{{$n.Join.Password}}" autocomplete="off" data-show></label>
 <label class="radio"><input type="checkbox" name="hidden" value="1"{{if $n.Hidden}} checked{{end}}> <span>This network hides its name</span></label>
 <label class="radio"><input type="checkbox" name="alone" value="1"{{if $n.Alone}} checked{{end}}> <span>Do not make its own Wi-Fi if this network is gone</span></label></div>
-<div data-when="own join" class="when"><label>Name of its own Wi-Fi<input name="own" maxlength="32" value="{{$n.Own.Name}}" autocomplete="off" spellcheck="false"></label>
+<div data-when="own join" class="net-part"><label>Name of its own Wi-Fi<input name="own" maxlength="32" value="{{$n.Own.Name}}" autocomplete="off" spellcheck="false"></label>
 <label>Password of its own Wi-Fi <span class="hint">8 letters or more. Leave it empty to let everyone in.</span><input type="password" name="own_password" maxlength="63" value="{{$n.Own.Password}}" autocomplete="off" data-show></label>
 <label>Country <span class="hint">it decides which channels are allowed</span><select name="country"><option value="">Choose</option>{{range index . 1}}<option value="{{.Code}}"{{if eq .Code $n.Country}} selected{{end}}>{{.Name}}</option>{{end}}</select></label></div>{{else}}<input type="hidden" name="mode" value="off">{{end}}{{end}}
 
