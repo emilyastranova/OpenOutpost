@@ -106,6 +106,7 @@ type Server struct {
 	kiwix   editions
 	packing sync.Mutex // large downloads are put together one at a time
 	quit    chan struct{}
+	tidying sync.WaitGroup // of old pictures and reports
 
 	mu  sync.RWMutex
 	cfg Config
@@ -193,7 +194,7 @@ func New(opt Options) (*Server, error) {
 		s.down.Start()
 		s.startLinks()
 	}
-	go func() {
+	s.tidying.Go(func() {
 		for {
 			s.sweepImages(24 * time.Hour)
 			s.sweepFaces()
@@ -205,7 +206,7 @@ func New(opt Options) (*Server, error) {
 				return
 			}
 		}
-	}()
+	})
 	if opt.Demo != 0 {
 		s.demoFull() // notes how large it is now
 	}
@@ -223,6 +224,8 @@ func (s *Server) Close() error {
 	}
 	s.idx.close()
 	s.books.close()
+	s.lib.Close()
+	s.tidying.Wait()
 	return s.db.Close()
 }
 

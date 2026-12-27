@@ -3208,6 +3208,7 @@
 {"text":"plugin names use a-z, 0-9 and -, and start with a letter","where":"plugins/plugins.go"},
 {"text":"{1} already exists","where":"plugins/plugins.go"},
 {"text":"What this plugin does.","where":"plugins/plugins.go"},
+{"text":"the library was closed","where":"library/library.go"},
 {"text":"Description","where":"library/library.go"},
 {"text":"Creator","where":"library/library.go"},
 {"text":"Untitled","where":"library/library.go"},

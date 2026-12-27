@@ -17,6 +17,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"openoutpost/internal/epub"
@@ -140,6 +141,10 @@ type Library struct {
 	scan           sync.Mutex // one scan at a time
 	sumMu, cacheMu sync.Mutex
 
+	jobMu sync.Mutex // starting a job, or no longer
+	jobs  sync.WaitGroup
+	ended atomic.Bool
+
 	mu   sync.RWMutex
 	docs map[string]*Doc
 	list []*Doc
@@ -155,6 +160,39 @@ func Open(dir, cacheFile string) (*Library, error) {
 	}
 	l := &Library{dir: dir, cacheFile: cacheFile}
 	return l, l.Rescan()
+}
+
+// background runs f, unless the library was closed.
+func (l *Library) background(f func()) {
+	l.jobMu.Lock()
+	defer l.jobMu.Unlock()
+	if !l.ended.Load() {
+		l.jobs.Go(f)
+	}
+}
+
+// Close waits for work in the background, so that nothing is written after
+// it. A check of a large file stops, and starts over the next time.
+func (l *Library) Close() {
+	l.jobMu.Lock()
+	l.ended.Store(true)
+	l.jobMu.Unlock()
+	l.jobs.Wait()
+}
+
+var errClosed = errors.New("the library was closed")
+
+// untilClosed is a file that cannot be read any more once the library closes.
+type untilClosed struct {
+	io.Reader
+	l *Library
+}
+
+func (r untilClosed) Read(b []byte) (int, error) {
+	if r.l.ended.Load() {
+		return 0, errClosed
+	}
+	return r.Reader.Read(b)
 }
 
 // Rescan rebuilds the index. Archives that have not changed stay open.
@@ -279,7 +317,7 @@ func (l *Library) Rescan() error {
 	l.mu.Lock()
 	l.docs, l.list, l.zims, l.bad = docs, list, zims, bad
 	l.mu.Unlock()
-	go l.verify(list, zims)
+	l.background(func() { l.verify(list, zims) })
 	return nil
 }
 
@@ -329,9 +367,16 @@ func (l *Library) verify(docs []*Doc, zims []*Archive) {
 		}
 		c := cache[rel]
 		if c.Sum == "" || c.Size != size || c.Mod != mod.UnixNano() {
-			sum, err := HashFile(file)
+			f, err := os.Open(file)
+			sum := ""
+			if err == nil {
+				sum, err = hash(untilClosed{f, l})
+				f.Close()
+			}
 			if err != nil {
-				log.Print("library: ", err)
+				if !errors.Is(err, errClosed) {
+					log.Print("library: ", err)
+				}
 				return
 			}
 			c = checked{size, mod.UnixNano(), sum}
@@ -362,8 +407,12 @@ func HashFile(file string) (string, error) {
 		return "", err
 	}
 	defer f.Close()
+	return hash(f)
+}
+
+func hash(r io.Reader) (string, error) {
 	h := sha256.New()
-	if _, err := io.Copy(h, f); err != nil {
+	if _, err := io.Copy(h, r); err != nil {
 		return "", err
 	}
 	return hex.EncodeToString(h.Sum(nil)), nil

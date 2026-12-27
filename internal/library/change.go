@@ -28,7 +28,7 @@ func (l *Library) freeing(rel string, f func() error) error {
 	l.hide(rel)
 	z.Zim.Close()
 	if err = f(); err != nil { // still there, so open it again
-		go l.rescan()
+		l.background(l.rescan)
 	}
 	return err
 }
@@ -57,12 +57,12 @@ func (l *Library) Remove(z Archive) error {
 		return err
 	}
 	l.hide(z.rel)
-	go func() {
+	l.background(func() {
 		if err := l.unrecord(z.rel); err != nil {
 			log.Print("library: ", err)
 		}
 		l.rescan()
-	}()
+	})
 	return nil
 }
 
@@ -127,11 +127,11 @@ func (l *Library) RemoveDoc(d Doc) error {
 	delete(docs, d.Path)
 	l.docs, l.list = docs, slices.DeleteFunc(slices.Clone(l.list), func(x *Doc) bool { return x.Path == d.Path })
 	l.mu.Unlock()
-	go func() {
+	l.background(func() {
 		if err := l.unrecord(d.Path); err != nil {
 			log.Print("library: ", err)
 		}
 		l.rescan()
-	}()
+	})
 	return nil
 }
