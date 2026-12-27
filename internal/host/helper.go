@@ -413,6 +413,9 @@ func (h *helper) change(n Network) error {
 	if dev != "" && n.Mode != Off && (n.Mode == Own || !n.Alone) && !canOwn(dev) {
 		return errors.New("this Wi-Fi adapter cannot make a network of its own")
 	}
+	if (n.Mode != Off || n.USB) && !has("dnsmasq") {
+		return errors.New("a program is missing, which gives addresses to visitors. With Internet, run \"sudo apt install dnsmasq-base\" on this computer")
+	}
 	if n.USB && !usbModel(read(modelFile)) {
 		return errors.New("the USB port of this model cannot do that")
 	}

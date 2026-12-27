@@ -59,6 +59,10 @@ sudo ./openoutpost setup
 
 It starts the outpost with the computer, at the usual web addresses, and shows the code to set it up with. If the Wi-Fi is not in use, it asks what to do with it. The Wi-Fi can be changed only if NetworkManager looks after it, as in Raspberry Pi OS since 2023. Otherwise it stays as it is.
 
+**If an outpost runs on it already**, setup finds it and asks if you want to keep its name, accounts, posts and library. It stops the old one, copies the data to `/var/lib/openoutpost/data`, and leaves the old folder as it is. Large library files take no space twice. An old service is moved to `/etc/openoutpost/before-setup`. Delete the old folder once everything works. If you start the old one in another way, such as with cron, remove that yourself. The operator password and passkeys stay the same.
+
+If you are connected to it through the Wi-Fi that you change, the connection ends a few seconds after the last question.
+
 Something else may use the web ports 80 and 443 already. Then the outpost does not start, and `journalctl -u openoutpost` says so.
 
 ## Changing things later

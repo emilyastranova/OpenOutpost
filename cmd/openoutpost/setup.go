@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"errors"
 	"fmt"
 	"os"
@@ -17,12 +18,18 @@ func setup(card string) error {
 	if err != nil {
 		return err
 	}
-	err = host.Install(version, exe, card, func(data string, c host.Card) (string, error) {
+	name := ""
+	in := bufio.NewReader(os.Stdin) // one for all questions, as it reads ahead
+	err = host.Install(version, exe, card, in, func(data string, c host.Card) (string, error) {
 		var sheets server.Sheets
 		if c.Mode == host.Own {
 			sheets.WiFi, sheets.Password = c.Own.Name, c.Own.Password
 		}
-		return server.Prepare(data, c.Name, c.Code, sheets)
+		made, err := server.Prepare(data, c.Name, c.Code, sheets)
+		if now, err := server.ReadConfig(data); err == nil {
+			name = now.Name
+		}
+		return made, err
 	})
 	if err != nil {
 		if card != "" {
@@ -34,17 +41,36 @@ func setup(card string) error {
 		return nil
 	}
 	a, err := host.Ask(host.Request{Do: "status"})
-	if err != nil || !a.Status.Managed || !a.Status.HasWiFi || a.Status.Network.Mode != host.Off && a.Status.Network.Mode != "" {
+	if err != nil {
+		return err
+	}
+	if !a.Status.Managed {
+		fmt.Println("The Wi-Fi was left as it is, because NetworkManager does not look after it on this system.")
 		return nil
 	}
-	n, err := host.AskNetwork(os.Stdin, "Outpost")
-	if err != nil || n == nil {
-		return err
+	if !a.Status.HasWiFi || a.Status.Network.Mode != host.Off && a.Status.Network.Mode != "" {
+		return nil
 	}
-	if _, err := host.Ask(host.Request{Do: "network", Network: n}); err != nil {
-		return err
+	if name == "" || len(name) > 32 {
+		name = "Outpost"
 	}
-	fmt.Println("The Wi-Fi changes in a few seconds. If you are connected through it, you have to join the new one.")
+	for tries := 0; ; tries++ {
+		n, err := host.AskNetwork(in, name)
+		if n == nil {
+			return err
+		}
+		if err == nil {
+			_, err = host.Ask(host.Request{Do: "network", Network: n})
+		}
+		if err == nil {
+			break
+		}
+		fmt.Printf("\nThat did not work: %v.\n", err)
+		if tries == 4 {
+			return err
+		}
+	}
+	fmt.Println("The Wi-Fi changes in a few seconds. If you are connected through it, this connection ends, and you have to join the new one.")
 	return nil
 }
 

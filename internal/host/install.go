@@ -23,7 +23,7 @@ import (
 // again at any time, for a newer version or after something broke, and keeps
 // what is there. exe is the program to install. card is the folder on the boot
 // partition with someone's answers, or "".
-func Install(version, exe, card string, prepare func(data string, c Card) (string, error)) error {
+func Install(version, exe, card string, in io.Reader, prepare func(data string, c Card) (string, error)) error {
 	if runtime.GOOS != "linux" {
 		return errors.New("this is for a Raspberry Pi or another computer with Linux")
 	}
@@ -62,6 +62,14 @@ func Install(version, exe, card string, prepare func(data string, c Card) (strin
 	uid, gid, err := owner()
 	if err != nil {
 		return err
+	}
+	if card == "" {
+		if err := os.MkdirAll(home, 0o755); err != nil {
+			return err
+		}
+		if err := adopt(in); err != nil {
+			return err
+		}
 	}
 	if err := errors.Join(os.MkdirAll(home+"/data", 0o755), os.Chown(home, uid, gid), os.Chown(home+"/data", uid, gid)); err != nil {
 		return err

@@ -3820,6 +3820,7 @@
 "the part that looks after this computer did not answer in time": "la parte que cuida de este ordenador no respondió a tiempo",
 "What works, and the plan for Android, ESP32, routers and others": "Lo que funciona, y el plan para Android, ESP32, routers y otros",
 "Outpost on a Raspberry Pi": "Un puesto en una Raspberry Pi",
-"A card that sets itself up, its own Wi-Fi, a USB cable, and getting back in": "Una tarjeta que se prepara sola, su propia wifi, un cable USB y cómo volver a entrar"
+"A card that sets itself up, its own Wi-Fi, a USB cable, and getting back in": "Una tarjeta que se prepara sola, su propia wifi, un cable USB y cómo volver a entrar",
+"a program is missing, which gives addresses to visitors. With Internet, run \"sudo apt install dnsmasq-base\" on this computer": "falta un programa que da direcciones a los visitantes. Con Internet, ejecuta “sudo apt install dnsmasq-base” en este ordenador"
 }
 }

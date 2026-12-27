@@ -48,7 +48,7 @@ func head(id, kind, device string, auto bool, more string) string {
 }
 
 func ownFile(w WiFi, device string, channel int, auto bool) string {
-	s := head(ownID, "wifi", device, auto, "autoconnect-retries=0\n")
+	s := head(ownID, "wifi", device, auto, "autoconnect-priority=20\nautoconnect-retries=0\n")
 	s += fmt.Sprintf("[wifi]\nmode=ap\nband=bg\nchannel=%d\nssid=%s\npowersave=2\n\n", channel, ssidValue(w.Name))
 	if w.Password != "" {
 		// Older built-in Wi-Fi fails with anything newer than this.
@@ -197,7 +197,7 @@ func serviceFile(memory int64) string {
 	if memory > 0 {
 		limit = fmt.Sprintf("Environment=GOMEMLIMIT=%dMiB\n", min(max(memory>>20*2/5, 48), 2048))
 	}
-	return `# Written by "openoutpost setup".
+	return ours + `
 [Unit]
 Description=OpenOutpost
 After=network.target openoutpost-host.service
@@ -243,6 +243,9 @@ RestartSec=5
 [Install]
 WantedBy=multi-user.target
 `
+
+// ours is how the services start that were made here.
+const ours = `# Written by "openoutpost setup".`
 
 const (
 	home     = "/var/lib/openoutpost"

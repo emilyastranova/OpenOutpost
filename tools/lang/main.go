@@ -77,7 +77,7 @@ func main() {
 	for _, dir := range []string{"server", "accounts", "store", "carry", "plugins", "library", "content", "link", "certs", "picture", "tiles", "backup", "meshcore", "line", "serial", "sound", "host"} {
 		files, _ := filepath.Glob("internal/" + dir + "/*.go")
 		for _, f := range files {
-			if b := filepath.Base(f); !strings.HasSuffix(b, "_test.go") && b != "demo.go" && b != "export.go" && (dir != "host" || b != "install.go" && b != "countries.go") {
+			if b := filepath.Base(f); !strings.HasSuffix(b, "_test.go") && b != "demo.go" && b != "export.go" && (dir != "host" || b != "install.go" && b != "adopt.go" && b != "countries.go") {
 				inGo(f)
 			}
 		}
