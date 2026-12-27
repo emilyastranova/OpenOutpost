@@ -42,6 +42,8 @@ type saved struct {
 type helper struct {
 	version string
 
+	card sync.Mutex // one is written at a time
+
 	mu       sync.Mutex
 	set      saved
 	problem  string
@@ -171,6 +173,10 @@ func Serve(version string) error {
 			if json.NewDecoder(&limited{c, 64 << 10}).Decode(&q) != nil {
 				return
 			}
+			if q.Do == "write" {
+				h.write(c, q)
+				return
+			}
 			r, err := h.do(q)
 			if err != nil {
 				r.Error = err.Error()
@@ -214,6 +220,16 @@ func (h *helper) do(q Request) (r Reply, err error) {
 		r.Drives, err = h.drives()
 	case "library":
 		err = h.library(q.Drive)
+	case "disks":
+		h.mu.Lock()
+		used := h.set.Drive
+		h.mu.Unlock()
+		var l []disk
+		if l, err = disks(used); err == nil {
+			for _, d := range l {
+				r.Disks = append(r.Disks, d.Disk)
+			}
+		}
 	case "restart":
 		log.Print("Restarting the computer, as asked.")
 		later("systemctl", "reboot")

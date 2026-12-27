@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"html/template"
+	"io"
 	"io/fs"
 	"log"
 	"mime"
@@ -53,7 +54,9 @@ type Options struct {
 	Restart    func()                                 // starts the program again after an update, or nil
 	Proxies    []netip.Prefix                         // in front of the outpost, believed about who is visiting
 	Host       func(host.Request) (host.Reply, error) // looks after the computer this runs on, or nil
-	Demo       time.Duration                          // a public demo that starts over this often, or 0
+	// WriteDisk erases a card on this computer and writes to it, or is nil.
+	WriteDisk func(id string, size int64, fill func(io.Writer) error, checking func()) error
+	Demo      time.Duration // a public demo that starts over this often, or 0
 }
 
 // Config is saved as config.json in the data folder.
@@ -114,6 +117,7 @@ type Server struct {
 	kiwix    editions
 	welcomed welcomed
 	getting  getting    // programs for a Raspberry Pi
+	writing  writing    // a card for one
 	packing  sync.Mutex // large downloads are put together one at a time
 	quit     chan struct{}
 	tidying  sync.WaitGroup // of old pictures and reports
@@ -765,7 +769,11 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("POST /welcome", s.welcome)
 	m.HandleFunc("GET /pi", s.piPage)
 	m.HandleFunc("POST /pi", s.piCard)
-	m.HandleFunc("POST /operator/pi", s.need(accounts.Technician, s.piFetch))
+	m.HandleFunc("GET /pi/files/{name}", s.cardFile)
+	m.HandleFunc("POST /operator/pi", s.need(accounts.Technician, s.cardGet))
+	m.HandleFunc("POST /operator/pi/upload", s.need(accounts.Technician, s.cardUpload))
+	m.HandleFunc("GET /operator/card", s.need(accounts.Technician, s.cardPage))
+	m.HandleFunc("POST /operator/card", s.need(accounts.Technician, s.cardWrite))
 	m.HandleFunc("GET /operator/first", s.need(accounts.Steward, s.first))
 	m.HandleFunc("POST /operator/first", s.need(accounts.Steward, s.firstSave))
 	m.HandleFunc("GET /operator/host", s.need(accounts.Technician, s.hostPage))

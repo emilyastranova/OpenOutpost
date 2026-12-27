@@ -247,7 +247,7 @@ func copyData(from, to string) error {
 			return nil
 		}
 		top, _, _ := strings.Cut(rel, "/")
-		return copyOne(p, filepath.Join(to, rel), d, top == "library" || top == "kit")
+		return copyOne(p, filepath.Join(to, rel), d, top == "library" || top == "kit" || top == "cards")
 	})
 }
 

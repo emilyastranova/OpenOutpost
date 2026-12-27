@@ -9,6 +9,7 @@ package host
 import (
 	"encoding/json"
 	"errors"
+	"io"
 	"net"
 	"regexp"
 	"strings"
@@ -114,12 +115,14 @@ func (n Network) Check() error {
 
 // Request is everything that the helper can be asked to do.
 type Request struct {
-	Do      string   `json:"do"` // status, scan, network, clock, names, drives, library, restart or off
+	Do      string   `json:"do"` // status, scan, network, clock, names, drives, library, disks, write, restart or off
 	Network *Network `json:"network,omitempty"`
 	Time    int64    `json:"time,omitempty"` // in milliseconds
 	Zone    string   `json:"zone,omitempty"`
 	Names   []string `json:"names,omitempty"` // that belong to the outpost, ending in .local
 	Drive   string   `json:"drive,omitempty"` // the UUID of a drive for the library, or "" for the card
+	Disk    string   `json:"disk,omitempty"`  // a card to write, see WriteDisk
+	Size    int64    `json:"size,omitempty"`  // of what is written to it
 }
 
 type Reply struct {
@@ -127,6 +130,7 @@ type Reply struct {
 	Status *Status `json:"status,omitempty"`
 	Seen   []Seen  `json:"seen,omitempty"`
 	Drives []Drive `json:"drives,omitempty"`
+	Disks  []Disk  `json:"disks,omitempty"`
 }
 
 // Seen is a Wi-Fi network in range.
@@ -143,6 +147,14 @@ type Drive struct {
 	Kind  string `json:"kind"`
 	Size  int64  `json:"size"`
 	Used  bool   `json:"used,omitempty"` // the library is on it
+}
+
+// Disk is a memory card or USB stick that can be erased.
+type Disk struct {
+	ID    string   `json:"id"` // changes with the card, not only with the reader
+	Model string   `json:"model,omitempty"`
+	Size  int64    `json:"size"`
+	Has   []string `json:"has,omitempty"` // names of what is on it
 }
 
 type Status struct {
@@ -189,6 +201,74 @@ func ask(socket string, q Request) (r Reply, err error) {
 		err = errors.New(r.Error)
 	}
 	return r, err
+}
+
+// WriteDisk erases a card and writes size bytes to it, which fill provides.
+// Afterwards the card is read again and compared. checking is called before.
+func WriteDisk(id string, size int64, fill func(io.Writer) error, checking func()) error {
+	return writeDisk(Socket, id, size, fill, checking)
+}
+
+func writeDisk(socket, id string, size int64, fill func(io.Writer) error, checking func()) error {
+	c, err := net.DialTimeout("unix", socket, 2*time.Second)
+	if err != nil {
+		return errors.New("the part that looks after this computer does not answer")
+	}
+	defer c.Close()
+	if err := json.NewEncoder(c).Encode(Request{Do: "write", Disk: id, Size: size}); err != nil {
+		return err
+	}
+	in := json.NewDecoder(c)
+	answer := func(limit time.Duration) error {
+		var r Reply
+		c.SetReadDeadline(time.Now().Add(limit))
+		if err := in.Decode(&r); err != nil {
+			return errors.New("the part that looks after this computer stopped answering")
+		}
+		if r.Error != "" {
+			return errors.New(r.Error)
+		}
+		return nil
+	}
+	if err := answer(time.Minute); err != nil { // it is ready
+		return err
+	}
+	w := &slow{c: c}
+	if err := fill(w); err != nil {
+		if w.err != nil { // the other side gave up, and says why
+			if why := answer(10 * time.Second); why != nil {
+				return why
+			}
+		}
+		return err
+	}
+	if w.n != size {
+		return errors.New("the image is not whole")
+	}
+	if err := answer(diskWait); err != nil { // everything is on the card
+		return err
+	}
+	checking()
+	return answer(3 * time.Hour)
+}
+
+// diskWait is how long a slow card may take for one piece.
+const diskWait = 5 * time.Minute
+
+type slow struct {
+	c   net.Conn
+	n   int64
+	err error
+}
+
+func (s *slow) Write(b []byte) (int, error) {
+	s.c.SetWriteDeadline(time.Now().Add(diskWait))
+	n, err := s.c.Write(b)
+	s.n += int64(n)
+	if err != nil {
+		s.err = err
+	}
+	return n, err
 }
 
 // Probes are the addresses that phones and computers open to find out if a

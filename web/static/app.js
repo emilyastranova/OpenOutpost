@@ -594,7 +594,7 @@
           if (n && n.innerHTML !== e.innerHTML && !e.contains(doc.activeElement)) e.innerHTML = n.innerHTML;
         });
         resting = !d.querySelector("[data-refresh]");
-        if (resting) clearTimeout(due); else later(2000);
+        if (resting) { clearTimeout(due); if (working.hasAttribute("data-then-reload")) location.reload(); } else later(2000);
       }).catch(function () { if (mine === turn) later(5000); });
     };
     later(1000);
@@ -815,7 +815,7 @@
       var m = new DOMParser().parseFromString(x.responseText, "text/html").querySelector("main p, h1 + p");
       end(m ? m.textContent : "That did not work. Try again.");
     };
-    x.onerror = function () { end("The connection was lost. Files that had arrived whole are in the library. Send the others again."); };
+    x.onerror = function () { end(!up.elements["in"] ? "The connection was lost. Send it again." : "The connection was lost. Files that had arrived whole are in the library. Send the others again."); };
     x.open("POST", up.action); x.send(new FormData(up));
   });
 

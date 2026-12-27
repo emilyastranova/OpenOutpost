@@ -31,4 +31,4 @@
 <p class="hint">Files that are in the library already are not moved. They show again when you change back.</p><button name="do" value="library">Use this one</button></form>{{else}}<p>No drive is plugged in.{{if not $s.Library}} The library is on the memory card.{{end}}</p>{{end}}</section>
 <section id="power"><h2>Power</h2><p>Shut it down before you unplug it. That protects the memory card.</p>
 <form method="post" action="/operator/host" class="form"><label class="radio"><input type="checkbox" name="sure" value="1" required> <span>I know that nobody can use the outpost until it is on again</span></label><p><button name="do" value="off" class="quiet">Shut down</button> <button name="do" value="restart" class="quiet">Restart</button></p></form></section>
-<p><a href="/pi">Set up another Raspberry Pi</a></p>{{end}}</div>{{end}}
+<section id="cards"><h2>Another outpost</h2><p>This computer can write the memory card for the next Raspberry Pi. <a href="/pi">Set up another Raspberry Pi</a></p></section>{{end}}</div>{{end}}

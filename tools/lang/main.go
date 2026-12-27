@@ -74,7 +74,7 @@ func main() {
 	for d := time.Sunday; d <= time.Saturday; d++ {
 		add("dates", d.String(), d.String()[:3])
 	}
-	for _, dir := range []string{"server", "accounts", "store", "carry", "plugins", "library", "content", "link", "certs", "picture", "tiles", "backup", "meshcore", "line", "serial", "sound", "host"} {
+	for _, dir := range []string{"server", "accounts", "store", "carry", "plugins", "library", "content", "link", "certs", "picture", "tiles", "backup", "meshcore", "line", "serial", "sound", "host", "card"} {
 		files, _ := filepath.Glob("internal/" + dir + "/*.go")
 		for _, f := range files {
 			if b := filepath.Base(f); !strings.HasSuffix(b, "_test.go") && b != "demo.go" && b != "export.go" && (dir != "host" || b != "install.go" && b != "adopt.go" && b != "countries.go") {

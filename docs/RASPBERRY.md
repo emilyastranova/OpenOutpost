@@ -48,6 +48,29 @@ A list then leads through the rest: name, clock, Wi-Fi, certificate, your accoun
 
 If that page says that it has no copy of the program, a technician can download it there. Without Internet, put the files `openoutpost-…-linux-arm` and `openoutpost-…-linux-arm64` in the folder `data/kit`.
 
+## Without the Internet
+
+An outpost can prepare the next one with nothing from outside. It needs Raspberry Pi OS for that, about 560 MB, which is **not there by default**. While there is Internet, a technician opens **Set up a Raspberry Pi** and presses **Download it** under **Without the Internet**. Raspberry Pi Imager for Windows, Mac and Linux is a second download there, about 80 MB. Both can be removed again, and neither is part of a backup.
+
+Raspberry Pi OS can also come from a USB stick or from another outpost. Choose the `.img.xz` file under **Add Raspberry Pi OS from this device**, or put it in the folder `data/cards`. It is Raspberry Pi OS Lite (32-bit) as it was downloaded, from December 2025 or later. A file added in this way is not compared with a checksum.
+
+Then there are two shorter ways to a card. Nothing has to be copied to `bootfs` in either.
+
+**The outpost writes the card.** This works where the outpost was set up with `openoutpost setup` or from a card, so that it has the page **This computer**.
+
+1. Plug a card reader with the card into the computer of the outpost.
+2. Fill in the page as a technician, and choose **Write a card at this outpost**.
+3. Choose the card. The page shows its size and what is on it. **Everything on it is erased.**
+4. Wait. The outpost reads the card again afterwards and compares it. Then take it out.
+
+Only memory cards and USB sticks are listed, and never the ones that this computer uses itself. Hard disks are left out.
+
+**You write a finished image.** Sign in, fill in the page, and choose **Download the finished image**. Write `outpost-card.img.gz` to the card with Raspberry Pi Imager, under **Use custom**. The image holds your Wi-Fi password, so delete it afterwards. A small Pi can take a long time to make it.
+
+Do not copy the card of an outpost that is running. The copy would have the same identity and keys.
+
+This part was tried with a made-up system and a pretend card, and not yet with a real card or on a Pi.
+
 ## A system that is already there
 
 On a Raspberry Pi with a system that you want to keep, or on another computer with Linux and systemd, run this in the folder with the program:
@@ -91,12 +114,14 @@ This also means that whoever can take the card out can get in. Keep the Pi where
 | People get thrown off | The built-in Wi-Fi manages about 8 devices at once on many models. Use an access point at the network cable for more. |
 | “The power supply is too weak” | Use the right one, with a short cable. |
 | Nothing happens with the USB cable | Many cables only charge. Try another one, and the port marked USB on a Zero. |
+| “The card gives back something else” | The card is worn out, or it is a fake that says it is larger than it is. Use another one. |
 | The code is lost | On the Pi: `sudo -u openoutpost openoutpost password -data /var/lib/openoutpost/data`, then `sudo systemctl restart openoutpost` |
 
 ## How it works
 
 - The outpost runs as the user `openoutpost`, and can write only in `/var/lib/openoutpost` and on the library drive.
-- A second process, `openoutpost-host`, has full rights, and does only what [This computer](#changing-things-later) offers. It listens on a socket that only the outpost can open.
+- A second process, `openoutpost-host`, has full rights, and does only what [This computer](#changing-things-later) offers, and writes cards. It listens on a socket that only the outpost can open.
+- A finished image is made while it is written or downloaded. The files go into the first partition, and the rest stays as it was. Nothing is unpacked to the card of the outpost. See `internal/card`.
 - The page makes four kinds of file. `user-data` and `meta-data` are read by cloud-init, which is part of the system. `openoutpost/start.sh` starts the setup, and `openoutpost/settings.json` holds the answers. After the setup, the folder with the answers is deleted.
 - The networks are ordinary NetworkManager connections with names that start with `openoutpost-`. Its own Wi-Fi uses 10.73.0.x and the USB cable 10.73.1.x.
 - Phones ask certain addresses if there is Internet. On its own Wi-Fi, the outpost answers for those, which opens the welcome page.

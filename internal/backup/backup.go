@@ -41,7 +41,7 @@ const (
 
 // left are parts of the data folder that a backup leaves out and a restore
 // leaves alone. They are large and can be had again, or only matter here.
-var left = []string{"library", "index", "kit", "updates", "incoming", staging, lastFile, "verified.json", "downloads.json", "demo-copy"}
+var left = []string{"library", "index", "kit", "cards", "updates", "incoming", staging, lastFile, "verified.json", "downloads.json", "demo-copy"}
 
 func leftOut(name string) bool {
 	return slices.Contains(left, name) || strings.HasPrefix(name, Before) || strings.HasPrefix(name, ".") || strings.HasSuffix(name, ".tmp")

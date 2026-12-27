@@ -26,6 +26,7 @@ type fakeHost struct {
 	asked []host.Request
 	st    host.Status
 	fail  string
+	disks []host.Disk
 }
 
 func (f *fakeHost) ask(q host.Request) (host.Reply, error) {
@@ -39,6 +40,8 @@ func (f *fakeHost) ask(q host.Request) (host.Reply, error) {
 	case "status":
 		st := f.st
 		return host.Reply{Status: &st}, nil
+	case "disks":
+		return host.Reply{Disks: f.disks}, nil
 	case "scan":
 		return host.Reply{Seen: []host.Seen{{Name: "Town <b>", Signal: 70, Locked: true}}}, nil
 	case "drives":

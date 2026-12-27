@@ -135,6 +135,7 @@ Everything it saves goes in `data/`. Back up that folder and you have backed up 
 | `data/plugins/`, `data/plugin-data/` | Plugins and what they store |
 | `data/lang/` | Languages added or corrected here |
 | `data/kit/` | Copies of OpenOutpost and its dev kit for others to download |
+| `data/cards/` | Raspberry Pi OS and the programs that write it to a card, if a technician downloaded them |
 | `data/certs/` | The outpost's certificate authority. Keep `ca.key` private. |
 | `data/identity.json` | The key that signs parcels. Keep it private, and back it up. |
 | `data/outposts.json` | Other outposts, and which ones you trust |

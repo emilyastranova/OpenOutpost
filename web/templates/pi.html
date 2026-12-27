@@ -1,4 +1,5 @@
-{{define "content"}}{{$d := .Data}}{{$c := $d.C}}<div class="wrap read"><h1>Set up a Raspberry Pi</h1>
+{{define "getting"}}{{if .Busy}}<p role="status">{{if .Total}}{{size .Got}} of {{size .Total}} are here.{{else}}The download begins.{{end}}</p><progress max="100" value="{{.Percent}}">{{.Percent}}%</progress><form method="post" action="/operator/pi"><button name="do" value="stop">Stop</button></form>{{else if .Fault}}<p class="error" role="alert">{{t .Fault}}</p>{{end}}{{end}}
+{{define "content"}}{{$d := .Data}}{{$c := $d.C}}<div class="wrap read"{{if $d.Get.Busy}} data-refresh="/pi"{{if not $d.Ready}} data-then-reload{{end}}{{end}}><h1>Set up a Raspberry Pi</h1>
 <p>A Raspberry Pi is a small computer that can run an outpost day and night. It sets itself up from a memory card that you prepare here. It needs no screen, keyboard or Internet.</p>
 {{if $d.Error}}<p class="error" role="alert">{{t $d.Error}}</p>{{end}}
 <details><summary>Which models work?</summary><p>All of them, back to the first. Only the Pico is something else.</p>
@@ -10,14 +11,15 @@
 <tr><td>Zero</td><td>With an adapter</td><td>Yes, at the port marked USB</td></tr>
 <tr><td>2, 1</td><td>With an adapter</td><td>No</td></tr></tbody></table>
 <p class="hint">Every model with a network socket also works with a network cable. The Zero, the Zero W and model 1 take about 10 minutes to set up, newer ones about 3.</p></details>
-{{if not $d.Ready}}<section><h2>First, get the program</h2>
-{{if $d.Busy}}<p role="status">It is being downloaded, about 50 MB. <a href="/pi">Look again</a></p>{{else}}<p>This outpost has no copy of the program for a Raspberry Pi yet.</p>{{if $d.Fault}}<p class="error" role="alert">{{t $d.Fault}}</p>{{end}}
-{{if and $d.CanGet .Duty.Technician}}<form method="post" action="/operator/pi"><button class="main">Download it, about 50 MB</button></form>{{else if $d.CanGet}}<p>A technician can download it here, after signing in under <a href="/operator">Duties</a>.</p>{{else}}<p>Whoever runs this outpost can add it. See <a href="/docs/DEVELOPING#make-a-kit">Make a kit</a>.</p>{{end}}{{end}}</section>
-{{else}}{{if not $d.All}}<p class="notice">This outpost has the program only for newer models, from the Zero 2 W and the 3 on.{{if and $d.CanGet .Duty.Technician}} It can download the one for all models too.</p><form method="post" action="/operator/pi"><button>Download it, about 50 MB</button></form>{{else}}</p>{{end}}{{end}}
+{{$g := $d.Get}}{{$tech := .Duty.Technician}}
+{{if not $d.Ready}}<section data-live="programs"><h2>First, get the program</h2>
+{{if and $g.Busy (eq $g.What "programs")}}{{template "getting" $g}}{{else}}<p>This outpost has no copy of the program for a Raspberry Pi yet.</p>{{if eq $g.What "programs"}}{{template "getting" $g}}{{end}}
+{{if and $d.CanGet $tech}}<form method="post" action="/operator/pi"><button class="main"{{if $g.Busy}} disabled{{end}}>Download it, about 50 MB</button></form>{{else if $d.CanGet}}<p>A technician can download it here, after signing in under <a href="/operator">Duties</a>.</p>{{else}}<p>Whoever runs this outpost can add it. See <a href="/docs/DEVELOPING#make-a-kit">Make a kit</a>.</p>{{end}}{{end}}</section>
+{{else}}{{if not $d.All}}<div data-live="programs"><p class="notice">This outpost has the program only for newer models, from the Zero 2 W and the 3 on.{{if and $d.CanGet $tech}} It can download the one for all models too.{{end}}</p>{{if eq $g.What "programs"}}{{template "getting" $g}}{{end}}{{if and $d.CanGet $tech (not $g.Busy)}}<form method="post" action="/operator/pi"><button>Download it, about 50 MB</button></form>{{end}}</div>{{end}}
 <ol class="steps">
-<li><h2>Write the normal system to a card</h2><p>Use a memory card of 16 GB or more, and <strong>Raspberry Pi Imager</strong> or another tool that writes images.</p>
+<li data-live="first">{{if $d.System}}<h2>Get a memory card</h2><p>It needs 16 GB or more. Everything on it will be erased.</p>{{else}}<h2>Write the normal system to a card</h2><p>Use a memory card of 16 GB or more, and <strong>Raspberry Pi Imager</strong> or another tool that writes images.</p>
 <p>Choose <strong>Raspberry Pi OS Lite (32-bit)</strong>, which works on every model. If Imager asks for settings, skip them. This page makes them.</p>
-<p class="hint">It has to be a version from December 2025 or later. The ones called Legacy do not work with this page.</p></li>
+<p class="hint">It has to be a version from December 2025 or later. The ones called Legacy do not work with this page.</p>{{end}}</li>
 <li><h2>Choose how people reach it</h2>
 {{if not $d.Secure}}<p class="notice">This connection is not encrypted, so others on the network could read the passwords you type here.</p>{{end}}
 <form method="post" action="/pi" class="form" data-net>
@@ -27,10 +29,18 @@
 <details{{if $d.Key}} open{{end}}><summary>For technicians: access over SSH</summary><label>Public key <span class="hint">optional. You can then sign in as the user outpost. Without a key, SSH stays off.</span><input name="key" value="{{$d.Key}}" placeholder="ssh-ed25519 AAAA..." autocomplete="off" spellcheck="false"></label></details>
 <input type="hidden" name="zone" data-zone value="{{$c.Zone}}"><input type="hidden" name="code" value="{{$c.Code}}">
 <div class="confirm"><h3>Write this code down</h3><p class="address"><code class="long">{{$c.Code}}</code></p><p>You need it to set up the outpost, and to get back in if nobody can sign in. Keep it like a key.</p></div>
-<button class="main">Download the files for the card</button></form></li>
-<li><h2>Copy the files to the card</h2><p>Take the card out and put it back in. Your computer shows a small drive called <strong>bootfs</strong>.</p>
+<div class="form" data-live="ways">{{if $d.System}}{{if $d.Write}}<div><button class="main" name="do" value="write">Write a card at this outpost</button><p class="hint">For a card or a card reader that is plugged into the computer the outpost runs on.</p></div>
+{{end}}{{if $d.Image}}<div><button name="do" value="image" class="{{if $d.Write}}quiet{{else}}main{{end}}">Download the finished image</button><p class="hint">For a card that you write with your own computer. It is about {{size $d.System.Size}}, and can take a long time to make on a small outpost.</p></div>
+{{else}}<p>This outpost can also make a finished image, so that nothing has to be copied to the card. <a href="/account?back=/pi">Sign in</a> for that.</p>{{end}}
+<div><button name="do" value="files" class="quiet">Download only the files</button><p class="hint">For a card that has Raspberry Pi OS on it already.</p></div>
+{{else}}<button class="main" name="do" value="files">Download the files for the card</button>{{end}}</div></form></li>
+<li data-live="write">{{if $d.System}}<h2>Write the card</h2><p>If the outpost writes the card, it shows you when it is ready. Otherwise do one of these.</p>
+<p><strong>With the finished image:</strong> open Raspberry Pi Imager, choose <strong>Use custom</strong>, and choose <strong>outpost-card.img.gz</strong>. If it asks for settings, skip them. This erases the card. The image holds your Wi-Fi password, so delete it afterwards.</p>
+{{if $d.Tools}}<p>Raspberry Pi Imager is here too:</p><ul>{{range $d.Tools}}<li><a href="/pi/files/{{path .Name}}">{{t .Label}}</a>, {{size .Size}}</li>{{end}}</ul>{{end}}
+<details><summary>With only the files</summary><p>Write <a href="/pi/files/{{path $d.System.Name}}">Raspberry Pi OS</a>, {{size $d.System.Size}}, to the card in the same way. Then take the card out and put it back in. Your computer shows a small drive called <strong>bootfs</strong>.</p><p>Open <strong>outpost-card.zip</strong>, and copy everything in it to that drive. If it asks, <strong>replace</strong> the files. Then eject the card.</p></details>
+{{else}}<h2>Copy the files to the card</h2><p>Take the card out and put it back in. Your computer shows a small drive called <strong>bootfs</strong>.</p>
 <p>Open <strong>outpost-card.zip</strong>, and copy everything in it to that drive, next to the files that are there. If it asks, <strong>replace</strong> the files.</p><p>Then eject the card.</p>
-<p class="hint">The files hold your Wi-Fi password. Delete the zip afterwards. The outpost deletes them from the card when it is done.</p></li>
+<p class="hint">The files hold your Wi-Fi password. Delete the zip afterwards. The outpost deletes them from the card when it is done.</p>{{end}}</li>
 <li><h2>Start it</h2><p>Put the card in the Raspberry Pi, and plug in the power. It restarts once or twice by itself.</p>
 <p>Its green light <strong>blinks quickly</strong> while it sets itself up. Do not unplug it then. When the light <strong>beats like a heart</strong>, it is ready.</p></li>
 <li><h2>Go on with your phone</h2><p>If the outpost makes its own Wi-Fi, join that. A welcome page opens by itself. If it does not, open <strong>http://outpost.internal</strong>.</p>
@@ -39,4 +49,13 @@
 <li>Nothing after 15 minutes: put the card in your computer again. A file called <strong>openoutpost-report.txt</strong> says what happened. If it is not there, the system did not start. Write the card again.</li>
 <li>It cannot join your Wi-Fi: it makes its own after a few minutes, with the name you chose. The Zero W, the 3 B and older adapters only see networks at 2.4 GHz.</li>
 <li>You cannot get in any more: put an empty file called <strong>rescue.txt</strong> on the card. At the next start, the outpost makes an open Wi-Fi. Nothing is lost.</li></ul></details>{{end}}
+{{if $tech}}<section id="offline"><h2>Without the Internet</h2>{{if eq $d.Done "system"}}<p class="notice" role="status">Raspberry Pi OS is here now.</p>{{end}}
+<p>Both of these are optional. With them, this outpost can prepare cards when there is no Internet. They are not part of backups.</p>
+<div data-live="offline">{{if ne $g.What "programs"}}{{template "getting" $g}}{{end}}
+<ul class="list"><li class="item"><strong>Raspberry Pi OS</strong>{{with $d.System}}<p class="meta">{{.Name}}, {{size .Size}}</p>{{else}}<p class="meta">Not here. About 560 MB.</p>{{end}}
+{{if not $g.Busy}}<form method="post" action="/operator/pi" class="row"><button name="do" value="system">{{if $d.System}}Get the newest{{else}}Download it{{end}}</button>{{if $d.System}} <button name="do" value="remove-system" class="quiet">Remove</button>{{end}}</form>{{end}}</li>
+<li class="item"><strong>Raspberry Pi Imager</strong><p class="meta">{{if $d.Tools}}{{range $i, $f := $d.Tools}}{{if $i}}, {{end}}{{t $f.Label}} {{size $f.Size}}{{end}}{{else}}Not here. About 80 MB for Windows, Mac and Linux.{{end}}</p>
+{{if not $g.Busy}}<form method="post" action="/operator/pi" class="row"><button name="do" value="tools">{{if $d.Tools}}Get the newest{{else}}Download it{{end}}</button>{{if $d.Tools}} <button name="do" value="remove-tools" class="quiet">Remove</button>{{end}}</form>{{end}}</li></ul></div>
+<details><summary>Add Raspberry Pi OS from this device</summary><p>For example from a USB stick, or from another outpost. It has to be Raspberry Pi OS Lite (32-bit) from December 2025 or later, as it was downloaded.</p>
+<form method="post" action="/operator/pi/upload" enctype="multipart/form-data" class="form" data-upload{{if $d.FreeKnown}} data-free="{{$d.Free}}"{{end}}><label>File ending in .img.xz<input type="file" name="file" required></label><button class="main">Add it</button><div data-upload-status hidden><p role="status"></p><progress max="100" value="0"></progress></div></form></details></section>{{end}}
 <p>Does the Raspberry Pi already run a system that you want to keep? <a href="/docs/RASPBERRY#a-system-that-is-already-there">Set it up with one command</a></p></div>{{end}}

@@ -53,7 +53,7 @@ func CopyForDemo(data string) (string, error) {
 		if skip[e.Name()] || strings.HasPrefix(e.Name(), backup.Before) {
 			continue
 		}
-		if e.Name() == "kit" || e.Name() == "index" { // large, and only read
+		if e.Name() == "kit" || e.Name() == "cards" || e.Name() == "index" { // large, and only read
 			if abs, err := filepath.Abs(from); err == nil && os.Symlink(abs, at) == nil {
 				continue
 			}

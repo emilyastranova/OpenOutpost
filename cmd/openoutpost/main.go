@@ -310,13 +310,14 @@ func serve(data, libDir, httpAddr, httpsAddr, name string, tell bool, every time
 	}
 	restart := make(chan bool, 1)
 	var askHost func(host.Request) (host.Reply, error)
+	var writeDisk func(string, int64, func(io.Writer) error, func()) error
 	if os.Getenv("OPENOUTPOST_HOST") != "" && every == 0 {
-		askHost = host.Ask
+		askHost, writeDisk = host.Ask, host.WriteDisk
 	}
 	names := &answering{on: map[string]*announce.Responder{}}
 	defer names.set(nil)
 	s, err := server.New(server.Options{DataDir: data, LibraryDir: libDir, PluginDirs: pluginDirs(data), Name: name, Version: version, HTTPPort: webPort, HTTPSPort: port, Unlisted: !tell,
-		Restart: func() { restart <- true }, Host: askHost, Named: names.also, Proxies: proxies, Demo: every, Idle: every != 0})
+		Restart: func() { restart <- true }, Host: askHost, WriteDisk: writeDisk, Named: names.also, Proxies: proxies, Demo: every, Idle: every != 0})
 	if err != nil {
 		return err
 	}
