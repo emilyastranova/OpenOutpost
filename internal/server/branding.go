@@ -201,19 +201,19 @@ func (s *Server) update(f func(*Config) error) error {
 	return nil
 }
 
-func (s *Server) showBranding(w http.ResponseWriter, r *http.Request, status int, name string, b Branding, limit int, msg string) {
+func (s *Server) showBranding(w http.ResponseWriter, r *http.Request, status int, name, short string, b Branding, limit int, msg string) {
 	if limit <= 0 {
 		limit = defaultMax
 	}
 	s.render(w, r, status, "branding", "Name and contacts", "operator", map[string]any{
-		"Address": s.config().Address, "Port": s.opt.HTTPSPort, "Next": s.addressFor(name), "New": s.unnamed(), "Handle": slug(s.config().Name),
+		"Address": s.config().Address, "Port": s.opt.HTTPSPort, "Next": s.addressFor(handleOf(name, short)), "New": s.unnamed(), "Short": short,
 		"Name": name, "B": b, "Error": msg, "Saved": r.URL.Query().Get("saved") != "", "ImageLimit": limit, "ImageUse": s.imageUse(),
 	})
 }
 
 func (s *Server) brandingForm(w http.ResponseWriter, r *http.Request) {
 	c := s.config()
-	s.showBranding(w, r, 200, c.Name, c.Branding, c.ImageLimit, "")
+	s.showBranding(w, r, 200, c.Name, c.Short, c.Branding, c.ImageLimit, "")
 }
 
 func (s *Server) brandingSave(w http.ResponseWriter, r *http.Request) {
@@ -221,6 +221,8 @@ func (s *Server) brandingSave(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	name := strings.Join(strings.Fields(r.FormValue("name")), " ")
+	short := strings.ToLower(strings.Join(strings.Fields(r.FormValue("short")), "-"))
+	short = strings.TrimPrefix(short, "@")
 	limit, _ := strconv.Atoi(r.FormValue("image_limit"))
 	next := Branding{
 		Tagline: strings.Join(strings.Fields(r.FormValue("tagline")), " "),
@@ -234,7 +236,7 @@ func (s *Server) brandingSave(w http.ResponseWriter, r *http.Request) {
 		next.About, next.Contacts = c.Branding.About, c.Branding.Contacts
 	}
 	if !duty.Steward() {
-		name, limit, next.Tagline, next.Colour = c.Name, c.ImageLimit, c.Branding.Tagline, c.Branding.Colour
+		name, short, limit, next.Tagline, next.Colour = c.Name, c.Short, c.ImageLimit, c.Branding.Tagline, c.Branding.Colour
 		if limit <= 0 {
 			limit = defaultMax
 		}
@@ -242,6 +244,9 @@ func (s *Server) brandingSave(w http.ResponseWriter, r *http.Request) {
 	err := func() error {
 		if name == "" || len(name) > 80 {
 			return errors.New("Give the outpost a name of up to 80 characters.")
+		}
+		if short != "" && !isShort(short) {
+			return errors.New("Use 2 to 30 small letters from a to z, digits and dashes for the short name. It cannot start or end with a dash.")
 		}
 		if next.Colour == defaultColour {
 			next.Colour = ""
@@ -282,13 +287,16 @@ func (s *Server) brandingSave(w http.ResponseWriter, r *http.Request) {
 	// The first real name also gives the outpost its address. After that people
 	// may rely on it, so it only changes if the operator says so.
 	if err == nil && duty.Steward() && (s.unnamed() || r.FormValue("move") != "") {
-		err = s.moveAddress(s.addressFor(name))
+		err = s.moveAddress(s.addressFor(handleOf(name, short)))
 	}
 	if err == nil {
-		err = s.update(func(c *Config) error { c.Name, c.Branding, c.ImageLimit = name, next, limit; return nil })
+		err = s.update(func(c *Config) error {
+			c.Name, c.Short, c.Branding, c.ImageLimit = name, short, next, limit
+			return nil
+		})
 	}
 	if err != nil {
-		s.showBranding(w, r, 400, name, next, limit, err.Error())
+		s.showBranding(w, r, 400, name, short, next, limit, err.Error())
 		return
 	}
 	http.Redirect(w, r, "/operator/branding?saved=1", http.StatusSeeOther)

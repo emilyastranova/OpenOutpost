@@ -73,7 +73,7 @@ func apiError(w http.ResponseWriter, r *http.Request, status int, msg string) {
 
 func (s *Server) apiStatus(w http.ResponseWriter, r *http.Request) {
 	cursor := s.db.Seq()
-	reply(w, r, 200, map[string]any{"name": s.config().Name, "software": "openoutpost", "version": s.opt.Version, "api": 1, "app": s.speak(r).v, "guests": !s.config().AccountsOnly, "about": s.config().Branding.Tagline, "outpost": s.sid(), "address": s.ownURL(), "key": s.net.id.Key, "code": s.ownCode(), "time": time.Now().Unix(), "cursor": cursor, "pulse": s.pulse()})
+	reply(w, r, 200, map[string]any{"name": s.config().Name, "handle": s.config().handle(), "software": "openoutpost", "version": s.opt.Version, "api": 1, "app": s.speak(r).v, "guests": !s.config().AccountsOnly, "about": s.config().Branding.Tagline, "outpost": s.sid(), "address": s.ownURL(), "key": s.net.id.Key, "code": s.ownCode(), "time": time.Now().Unix(), "cursor": cursor, "pulse": s.pulse()})
 }
 
 func (s *Server) apiLibrary(w http.ResponseWriter, r *http.Request) {

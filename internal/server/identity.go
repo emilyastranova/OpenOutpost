@@ -5,6 +5,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -35,6 +36,33 @@ func slug(name string) string {
 	return "outpost"
 }
 
+var isShort = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,28}[a-z0-9]$`).MatchString
+
+// handleOf is what follows the @ in the usernames of an outpost's people. It
+// is the short name, or made from the whole one.
+func handleOf(name, short string) string {
+	if isShort(short) {
+		return short
+	}
+	return slug(name)
+}
+
+func (c Config) handle() string { return handleOf(c.Name, c.Short) }
+
+func (n *neighbour) handle() string { return handleOf(n.Name, n.Short) }
+
+// call notes the short name that an outpost gave itself at some time. Without a
+// time it only counts as long as nothing better is known.
+func (n *neighbour) call(short string, at int64) {
+	if at < n.ShortAt {
+		return
+	}
+	if !isShort(short) {
+		short = ""
+	}
+	n.Short, n.ShortAt = short, at
+}
+
 const defaultName = "OpenOutpost"
 
 func (s *Server) unnamedName() string { return "Outpost " + s.ownCode()[:5] }
@@ -45,8 +73,9 @@ func (s *Server) unnamed() bool {
 	return n == defaultName || n == s.unnamedName()
 }
 
-func (s *Server) addressFor(name string) string {
-	n, end := slug(name), strings.ToLower(s.ownCode()[:4])
+// addressFor makes an address from the part after the @.
+func (s *Server) addressFor(handle string) string {
+	n, end := handle, strings.ToLower(s.ownCode()[:4])
 	if !strings.HasSuffix(n, "-"+end) && !strings.Contains(n, "-"+strings.ToLower(s.ownCode()[:5])) {
 		n += "-" + end
 	}
@@ -64,7 +93,7 @@ func (s *Server) settle() error {
 			c.Name = s.unnamedName()
 		}
 		if c.Address == "" {
-			c.Address = s.addressFor(c.Name)
+			c.Address = s.addressFor(c.handle())
 		}
 		return nil
 	})
@@ -204,6 +233,7 @@ func (h hiding) posts(l []post) []post {
 type knownOutpost struct {
 	neighbour
 	Shown  string
+	Handle string
 	Count  int
 	Hidden bool
 }
@@ -217,11 +247,11 @@ func (s *Server) knownOutposts(w http.ResponseWriter, r *http.Request) {
 	var l []knownOutpost
 	for _, n := range s.net.list() {
 		if n.Trust != blocked {
-			l = append(l, knownOutpost{n, s.outpostName(n.Key, n.Name), count[n.Code], h[n.Code]})
+			l = append(l, knownOutpost{n, s.outpostName(n.Key, n.Name), s.handleAt(n.Key, n.Name), count[n.Code], h[n.Code]})
 		}
 	}
 	c := s.config()
-	s.render(w, r, 200, "known", "Outposts", "outposts", map[string]any{"List": l, "Code": s.ownCode(), "About": c.Branding.Tagline, "Own": s.ownURL()})
+	s.render(w, r, 200, "known", "Outposts", "outposts", map[string]any{"List": l, "Code": s.ownCode(), "Handle": c.handle(), "About": c.Branding.Tagline, "Own": s.ownURL()})
 }
 
 // heardFrom lists the codes behind everything here that came from elsewhere.
@@ -301,6 +331,23 @@ func (s *Server) sameName(name string) bool {
 	n := s.net.names[k]
 	s.net.mu.Unlock()
 	return n > 1 || k == accounts.Key(s.config().Name)
+}
+
+// sameHandle reports whether more than one outpost has a handle.
+func (s *Server) sameHandle(handle string) bool {
+	s.net.mu.Lock()
+	n := s.net.handles[handle]
+	s.net.mu.Unlock()
+	return n > 1 || handle == s.config().handle()
+}
+
+// signFrom fills in which outpost an item is from.
+func (s *Server) signFrom(i *carry.Item) {
+	c := s.config()
+	i.Outpost = c.Name
+	if i.Type == carry.Contribution || i.Type == carry.Someone && !i.Person.Gone {
+		i.Short = c.Short
+	}
 }
 
 // keepCookies moves someone from the cookie of an earlier version, which had

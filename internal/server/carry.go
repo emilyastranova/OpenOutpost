@@ -80,11 +80,10 @@ func (p *packing) add(f carry.File, disk string) error {
 // lines gathers signed contributions that changed after a point in this
 // outpost's log.
 func (s *Server) lines(since int64) ([]carry.Line, []store.Image, int64, error) {
-	name := s.config().Name
 	var out []carry.Line
 	var images []store.Image
 	sign := func(i carry.Item) error {
-		i.Outpost = name
+		s.signFrom(&i)
 		x, err := s.net.id.Sign("item", i)
 		out = append(out, carry.Line{Signed: x})
 		return err
@@ -166,7 +165,7 @@ func (s *Server) pack(o order) (*packing, error) {
 	if len(p.items) > carry.MaxItems {
 		return nil, errors.New("there is too much for one parcel")
 	}
-	p.Manifest = carry.Manifest{ID: randomHex(10), Outpost: s.config().Name, About: s.config().Branding.Tagline, Version: s.opt.Version, Address: s.ownURL(), Made: time.Now().Unix(), For: o.For,
+	p.Manifest = carry.Manifest{ID: randomHex(10), Outpost: s.config().Name, Short: s.config().Short, About: s.config().Branding.Tagline, Version: s.opt.Version, Address: s.ownURL(), Made: time.Now().Unix(), For: o.For,
 		Since: since, Through: cursor, Got: got, Have: s.lib.Sums(), Count: count}
 	p.Files = []carry.File{{Path: "items.jsonl", Kind: carry.Items, Size: int64(len(p.items)), SHA256: sumOf(p.items)}}
 	if o.Pictures {
@@ -458,6 +457,7 @@ func (s *Server) receive(in io.Reader, runner string, approved bool, then ...fun
 			return
 		}
 		n := s.net.meet(p.Key, rc.Outpost)
+		n.call(p.Short, p.Made)
 		if p.Made >= n.Seen {
 			n.About, n.Address = clip(p.About, 140), ownAddress(p.Address)
 		}
@@ -491,7 +491,8 @@ func (s *Server) takeItems(in io.Reader, p *carry.Parcel, all bool, rc *receipt)
 	var entries, who []arrival
 	var list []store.Arrival
 	var keys []string
-	seen := map[string]bool{} // the same thing over and over would only fill the memory
+	said := map[string]string{} // short names, by key
+	seen := map[string]bool{}   // the same thing over and over would only fill the memory
 	err := carry.EachLine(in, func(l carry.Line) error {
 		if l.Key == s.net.id.Key {
 			return nil // our own words coming home
@@ -541,7 +542,7 @@ func (s *Server) takeItems(in io.Reader, p *carry.Parcel, all bool, rc *receipt)
 				rc.Refused++
 				return nil
 			}
-			a.Record = i.Record
+			a.Record, said[l.Key] = i.Record, i.Short
 		} else if i.Type != carry.Withdraw || !imageID.MatchString(i.Target) {
 			rc.Refused++
 			return nil
@@ -567,10 +568,18 @@ func (s *Server) takeItems(in io.Reader, p *carry.Parcel, all bool, rc *receipt)
 			s.net.takePerson(a.l, a.i)
 		}
 		for _, a := range list { // so that every outpost named on a page can be looked up
-			s.net.meet(a.From.Key, a.From.Outpost)
+			n := s.net.meet(a.From.Key, a.From.Outpost)
+			if short, ok := said[a.From.Key]; ok {
+				n.call(short, 0)
+			}
 		}
 		for _, e := range entries {
 			s.net.meet(e.l.Key, clip(e.i.Outpost, 80))
+		}
+		for _, a := range who {
+			if n := s.net.find(a.l.Key, carry.Code(a.l.Key)); n != nil && !a.i.Person.Gone {
+				n.call(a.i.Short, a.i.Stamp)
+			}
 		}
 	})
 	for _, d := range did {

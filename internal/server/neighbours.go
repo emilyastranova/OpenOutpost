@@ -33,8 +33,10 @@ type neighbour struct {
 	Key      string   `json:"key,omitempty"` // empty until its first parcel arrives
 	Code     string   `json:"code"`
 	Name     string   `json:"name"`
-	About    string   `json:"about,omitempty"`   // what it is for, in its own words
-	Address  string   `json:"address,omitempty"` // the secure one that only it has
+	Short    string   `json:"short,omitempty"`    // what follows the @ there, if it chose something
+	ShortAt  int64    `json:"short_at,omitempty"` // when it said so
+	About    string   `json:"about,omitempty"`    // what it is for, in its own words
+	Address  string   `json:"address,omitempty"`  // the secure one that only it has
 	Trust    string   `json:"trust,omitempty"`
 	Software bool     `json:"software,omitempty"` // may offer new versions of OpenOutpost
 	Seen     int64    `json:"seen,omitempty"`     // when its last parcel was packed
@@ -89,8 +91,9 @@ type network struct {
 	People   map[string]away   `json:"people"`  // by key/username
 	Sent     map[string]mine   `json:"sent"`    // descriptions of people here, by username
 
-	counts map[string][]map[string]int // reactions, by post; made when needed
-	names  map[string]int              // how many outposts go by each name
+	counts  map[string][]map[string]int // reactions, by post; made when needed
+	names   map[string]int              // how many outposts go by each name
+	handles map[string]int              // and by what follows the @
 }
 
 func openNetwork(dir string) (*network, error) {
@@ -142,9 +145,10 @@ func (n *network) change(f func()) {
 }
 
 func (n *network) count() {
-	n.names = map[string]int{}
+	n.names, n.handles = map[string]int{}, map[string]int{}
 	for _, x := range n.Outposts {
 		n.names[accounts.Key(x.Name)]++
+		n.handles[x.handle()]++
 	}
 }
 

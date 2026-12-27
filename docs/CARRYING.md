@@ -108,7 +108,7 @@ Under **Bulletins**, an announcer can publish notices that appear at the top of 
 
 Reactions travel as numbers, such as three likes, and never say who they are from. Each outpost sends its own numbers, and only those of confirmed outposts are added up. Edits travel with all earlier versions, so people elsewhere can see what changed too. When you hide or delete something, that travels as well, and other outposts stop showing it. Pins, passwords, passkeys, contact methods, codes, settings and sample content never do.
 
-People who wrote something that travels are described along with it: username, display name, pronouns, bio and, if pictures are ticked, their picture. They are shown as `ana@longmont`. If two outposts have the same name, part of the code is added, as in `ana@longmont-jnhrl`. Changes follow with the next parcel. Anyone can keep their pronouns, bio and picture at home, under **My account**. Listings from plugins show only the name they were given.
+People who wrote something that travels are described along with it: username, display name, pronouns, bio and, if pictures are ticked, their picture. They are shown as `ana@longmont`. What follows the `@` is the short name of their outpost, which a steward can set under **Name and contacts**, or else its whole name. If it is the same for two outposts, part of the code is added, as in `ana@longmont-jnhrl`. Changes follow with the next parcel. Anyone can keep their pronouns, bio and picture at home, under **My account**. Listings from plugins show only the name they were given.
 
 ### Removing something from elsewhere
 
@@ -164,6 +164,7 @@ A parcel that a runner made in the app has an empty `key` and `sig` in its manif
 | --- | --- |
 | `format` | 1 |
 | `id`, `outpost`, `version`, `made` | A random ID, the packing outpost's name and version, and the time in seconds |
+| `short` | The short name of the packing outpost, if it chose one |
 | `address` | The secure address that only the packing outpost has, if it told, so that a runner's app can find it nearby |
 | `about` | What the packing outpost is for, in one line, if it says |
 | `for` | The key of the outpost it was packed for, if any |
@@ -175,7 +176,7 @@ A parcel that a runner made in the app has an empty `key` and `sig` in its manif
 
 ### Contributions
 
-`items.jsonl` holds one signed item per line, with `path` added for the outposts it passed through. In a parcel made by a runner, `via` can prove that an outpost passed the item on: `key` is that outpost, and `blob` is the item as it came [over a link](LINKS.md), in Base64 with padding. The signed part has a `type`:
+`items.jsonl` holds one signed item per line, with `path` added for the outposts it passed through. In a parcel made by a runner, `via` can prove that an outpost passed the item on: `key` is that outpost, and `blob` is the item as it came [over a link](LINKS.md), in Base64 with padding. The signed part has a `type`, and the name of the outpost it is from in `outpost`. Contributions and people also have its short name in `short`, if it chose one:
 
 - `contribution` carries a `record`, in the same form as in `data/community/log.jsonl`
 - `withdraw` takes back the contribution named in `target`

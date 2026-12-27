@@ -189,7 +189,7 @@ To start, make an account, open **Duties** at the foot of the page, enter the op
 
 ### Several outposts
 
-Give each outpost a name and a line about what it is for, under Duties, **Name and contacts**. Both are shown at other outposts too. Until you do, it is called something like “Outpost JNHRL”, after its code.
+Give each outpost a name and a line about what it is for, under Duties, **Name and contacts**. Both are shown at other outposts too. If the name is long, add a short name for what follows the `@` in usernames, so that people from “Longmont Public Library” can appear as `ana@longmont`. Until you do, it is called something like “Outpost JNHRL”, after its code.
 
 Two outposts can easily have the same address. Each one answers to `outpost.local`, and many Wi-Fi boxes hand out the same numbers. A browser then takes them for one site, so OpenOutpost keeps them apart itself:
 
@@ -198,7 +198,7 @@ Two outposts can easily have the same address. Each one answers to `outpost.loca
 - Something you wrote out of range waits for the outpost you wrote it for, and is never sent to another.
 - When you arrive at a different one, the app says so.
 
-Each outpost also has an address of its own, such as `https://longmont-jnhr.local:8443`, made from its name and code. It is the better one to use for passkeys and the app, because nothing is shared there. It is listed on the Offline page. Devices that accepted the certificate before outposts had these addresses have to accept it again to use them, and the old addresses keep working.
+Each outpost also has an address of its own, such as `https://longmont-jnhr.local:8443`, made from its short name, or else its whole name, and its code. It is the better one to use for passkeys and the app, because nothing is shared there. It is listed on the Offline page. Devices that accepted the certificate before outposts had these addresses have to accept it again to use them, and the old addresses keep working.
 
 Under **Outposts**, at the foot of every page, anyone can hide outposts they do not want to hear from. It changes only what they see.
 

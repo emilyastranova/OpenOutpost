@@ -53,22 +53,31 @@ func (s *Server) outpostCalled(name, from string) (key string, ok bool) {
 	if from == "" {
 		from = own
 	}
-	var found []string
+	var found, long []string
 	exact := ""
-	try := func(key, called string) {
-		if n := slug(called); name == n+"-"+strings.ToLower(short(key)) {
+	try := func(key, handle, called string) {
+		switch end := "-" + strings.ToLower(short(key)); name {
+		case handle + end:
 			exact = key
-		} else if name == n {
+		case handle:
 			found = append(found, key)
+		case slug(called): // it was called that before it had a short name
+			long = append(long, key)
+		case slug(called) + end:
+			exact = key
 		}
 	}
-	try(own, s.config().Name)
+	c := s.config()
+	try(own, c.handle(), c.Name)
 	s.net.mu.Lock()
 	defer s.net.mu.Unlock()
 	for _, n := range s.net.Outposts {
 		if n.Key != "" {
-			try(n.Key, n.Name)
+			try(n.Key, n.handle(), n.Name)
 		}
+	}
+	if len(found) == 0 {
+		found = long
 	}
 	switch {
 	case exact != "":

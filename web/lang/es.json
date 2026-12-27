@@ -236,9 +236,6 @@
 "Older posts": "Mensajes más antiguos",
 "Name and contacts": "Nombre y contactos",
 "Name of this outpost": "Nombre de este puesto",
-"such as the place or the group it serves, like “Longmont Library”. People from here appear as name@": "como el lugar o el grupo al que sirve, por ejemplo “Biblioteca de Longmont”. La gente de aquí aparece como nombre@",
-"your-outpost": "tu-puesto",
-"elsewhere.": "en otros lugares.",
 "What it is for": "Para qué es",
 "one line, such as “Emergency information for residents”. It is shown under the name, and at other outposts.": "una línea, como “Información de emergencia para residentes”. Se muestra debajo del nombre y en otros puestos.",
 "Its own address is {1}https://{2}:{3}{4}. No other outpost has it.": "Su propia dirección es {1}https://{2}:{3}{4}. Ningún otro puesto la tiene.",
@@ -3128,6 +3125,13 @@
 ". {1}Who does what{2}": ". {1}Quién hace qué{2}",
 "Contributing": "Colaborar",
 "Ways to help, with or without writing code": "Formas de ayudar, escribiendo código o no",
-"the library was closed": "la biblioteca se cerró"
+"the library was closed": "la biblioteca se cerró",
+"such as the place or the group it serves, like “Longmont Library”.": "como el lugar o el grupo al que sirve, por ejemplo “Longmont Library”.",
+"Short name": "Nombre corto",
+"Elsewhere, people from here appear as {1}name@{2}{3}": "En otros lugares, la gente de aquí aparece como {1}nombre@{2}{3}",
+"People from there appear as {1}name@{2}{3}": "La gente de allí aparece como {1}nombre@{2}{3}",
+"Use 2 to 30 small letters from a to z, digits and dashes for the short name. It cannot start or end with a dash.": "Usa de 2 a 30 letras minúsculas de la a a la z, números y guiones para el nombre corto. No puede empezar ni terminar con un guion.",
+"optional, for usernames at other outposts, as in ana@longmont. Without one, the whole name is used.": "opcional, para los nombres de usuario en otros puestos, como en ana@longmont. Si no hay uno, se usa el nombre completo.",
+"If you change it, older mentions of it stop working as links.": "Si lo cambias, las menciones anteriores dejan de funcionar como enlaces."
 }
 }

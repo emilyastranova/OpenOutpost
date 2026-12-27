@@ -408,7 +408,7 @@ func (s *Server) showAccount(w http.ResponseWriter, r *http.Request, status int,
 			d.KeyAddress = "https://outpost.local:" + s.opt.HTTPSPort
 		}
 	}
-	if d.Home = slug(s.config().Name); s.sharedAddress(r) {
+	if d.Home = s.config().handle(); s.sharedAddress(r) {
 		d.Own = s.ownURL()
 	}
 	if d.User != nil && d.Code == "" {

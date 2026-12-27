@@ -327,6 +327,88 @@ func TestOutpostNames(t *testing.T) {
 	}
 }
 
+func TestShortName(t *testing.T) {
+	a, b, c := start(t).named("Cedar Hollow Library"), start(t).named("Birch"), start(t).named("Alder")
+	b.trust(a)
+	c.trust(b)
+	a.login()
+	ann, sam := a.join("Ann"), b.join("Sam")
+	set := func(short string) int {
+		code, _ := a.form("/operator/branding", "name", "Cedar Hollow Library", "short", short, "image_limit", "10")
+		return code
+	}
+	carryAll := func() {
+		t.Helper()
+		if _, msg := b.drop(a.parcel("")); msg != "" {
+			t.Fatal(msg)
+		}
+		if _, msg := c.drop(b.parcel("")); msg != "" {
+			t.Fatal(msg)
+		}
+	}
+	_, p := ann.post(map[string]string{"title": "Bridge", "body": "It is closed."})
+	id := p["id"].(string)
+	carryAll()
+	has(t, b.get("/board/"+id), "ann@cedar-hollow-library")
+
+	for _, bad := range []string{"é", "x", "-cedar", "a.b", "a_b", strings.Repeat("x", 31), "<b>"} {
+		if code := set(bad); code != 400 || a.s.config().Short != "" {
+			t.Error(bad, code, a.s.config().Short)
+		}
+	}
+	old := a.s.Address()
+	if code := set("@Cedar "); code != 200 || a.s.config().Short != "cedar" || a.s.config().Name != "Cedar Hollow Library" || a.s.Address() != old {
+		t.Fatal(code, a.s.config().Short, a.s.config().Name, a.s.Address())
+	}
+	has(t, ann.get("/account"), "ann@cedar<")
+	has(t, a.get("/api/v1/status"), `"handle":"cedar"`)
+	// It gets around with the next parcel, also through another outpost, and
+	// without anything new from Ann.
+	carryAll()
+	for _, x := range []*site{b, c} {
+		has(t, x.get("/board/"+id), "ann@cedar<", "Cedar Hollow Library")
+		hasNot(t, x.get("/board/"+id), "ann@cedar-hollow-library")
+		has(t, x.get("/outposts"), "name@cedar<")
+		has(t, x.get("/api/v1/people"), `"handle":"ann@cedar"`)
+	}
+	// Both names work in what people write, there and at home.
+	_, p = sam.post(map[string]string{"title": "Thanks", "body": "To @ann@cedar and @ann@cedar-hollow-library."})
+	away := `<a href="/people/ann@` + a.s.ownCode() + `">`
+	has(t, b.get("/board/"+p["id"].(string)), away+"@ann@cedar</a>", away+"@ann@cedar-hollow-library</a>")
+
+	// Two that look the same get part of their code.
+	d := start(t).named("Cedar")
+	b.trust(d)
+	_, p = d.join("Bo").post(map[string]string{"title": "Mill", "body": "Open."})
+	if _, msg := b.drop(d.parcel("")); msg != "" {
+		t.Fatal(msg)
+	}
+	has(t, b.get("/board/"+p["id"].(string)), "bo@cedar-"+strings.ToLower(d.s.ownCode()[:5])+"<")
+	has(t, b.get("/board/"+id), "ann@cedar-"+strings.ToLower(a.s.ownCode()[:5])+"<")
+
+	// An older parcel does not bring an older name back, and leaving it empty
+	// goes back to the whole name.
+	b.s.net.change(func() {
+		n := b.s.net.find(a.s.net.id.Key, "")
+		n.call("older", n.ShortAt-1)
+		if n.Short != "cedar" {
+			t.Error(n.Short)
+		}
+		n.ShortAt -= 5 // the next one comes some seconds later
+	})
+	set("")
+	carryAll()
+	has(t, b.get("/board/"+id), "ann@cedar-hollow-library<")
+
+	// The first name and short name make the address.
+	e := start(t)
+	e.login()
+	e.form("/operator/branding", "name", "Elm Street Clinic", "short", "elm", "image_limit", "10")
+	if want := "elm-" + strings.ToLower(e.s.ownCode()[:4]) + ".local"; e.s.Address() != want {
+		t.Error(e.s.Address(), want)
+	}
+}
+
 func TestPreview(t *testing.T) {
 	x := start(t)
 	r, b := x.do("POST", "/api/v1/preview", "application/json", `{"body":"# Hi\none\ntwo <script>x</script>"}`)

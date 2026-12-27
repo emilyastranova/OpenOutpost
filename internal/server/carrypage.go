@@ -246,10 +246,10 @@ func (s *Server) apiOutposts(w http.ResponseWriter, r *http.Request) {
 	out := []map[string]any{}
 	for _, n := range s.net.list() {
 		if n.Trust != blocked {
-			out = append(out, map[string]any{"name": n.Name, "code": n.Code, "key": n.Key, "about": n.About, "address": n.Address, "trusted": n.Trust == trusted, "last_parcel": n.Seen})
+			out = append(out, map[string]any{"name": n.Name, "handle": s.handleAt(n.Key, n.Name), "code": n.Code, "key": n.Key, "about": n.About, "address": n.Address, "trusted": n.Trust == trusted, "last_parcel": n.Seen})
 		}
 	}
-	reply(w, r, 200, map[string]any{"name": s.config().Name, "about": s.config().Branding.Tagline, "address": s.ownURL(), "code": s.ownCode(), "key": s.net.id.Key, "outposts": out})
+	reply(w, r, 200, map[string]any{"name": s.config().Name, "handle": s.config().handle(), "about": s.config().Branding.Tagline, "address": s.ownURL(), "code": s.ownCode(), "key": s.net.id.Key, "outposts": out})
 }
 
 // --- For the operator ---------------------------------------------------

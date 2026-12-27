@@ -56,8 +56,9 @@ type Options struct {
 // Config is saved as config.json in the data folder.
 type Config struct {
 	Name       string          `json:"name"`
-	Address    string          `json:"address,omitempty"` // a name on the network that no other outpost has
-	Password   string          `json:"operator_password"` // salted hash
+	Short      string          `json:"short_name,omitempty"` // follows the @ in usernames, instead of the whole name
+	Address    string          `json:"address,omitempty"`    // a name on the network that no other outpost has
+	Password   string          `json:"operator_password"`    // salted hash
 	SessionKey string          `json:"session_key"`
 	Plugins    map[string]bool `json:"plugins"`
 	Branding   Branding        `json:"branding"`

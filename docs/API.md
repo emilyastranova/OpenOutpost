@@ -16,7 +16,7 @@ To leave out what came from certain outposts, send their codes in an `X-Hide` he
 
 | Address | Returns |
 | --- | --- |
-| `GET status` | `name`, `about` (what it is for), `outpost` (a short ID), `address` (one that no other outpost has, or empty), `version`, `api`, `app` (changes when pages and scripts do), `time`, `cursor`, `pulse` (differs when anything that pages show may have changed, so ask for this often and for the rest only then) |
+| `GET status` | `name`, `handle` (what follows the `@` in usernames from here), `about` (what it is for), `outpost` (a short ID), `address` (one that no other outpost has, or empty), `version`, `api`, `app` (changes when pages and scripts do), `time`, `cursor`, `pulse` (differs when anything that pages show may have changed, so ask for this often and for the rest only then) |
 | `GET library` | `documents` and `archives`. `collection` is the ID of the collection a document is in, if any |
 | `GET docs/PATH` | A library page, or details of a file |
 | `GET articles/ARCHIVE/NS/PATH` | An archive article |
@@ -32,7 +32,7 @@ To leave out what came from certain outposts, send their codes in an `X-Hide` he
 | `GET bulletins` | Official notices, from here and from trusted outposts |
 | `GET places` | Places on the map, as GeoJSON |
 | `GET apps` | Installers on the app shelf |
-| `GET outposts` | This outpost's `name`, `about`, `key` and `code`, and the others it knows |
+| `GET outposts` | This outpost's `name`, `handle`, `about`, `key` and `code`, and the others it knows |
 | `GET parcel` | A [parcel](#parcels) |
 
 Files are at `/files/PATH`, and support range requests for resuming and seeking.

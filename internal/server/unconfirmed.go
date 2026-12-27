@@ -201,7 +201,11 @@ func (s *Server) unconfirmed() []heldItem {
 				}
 			}
 			if r.User != "" {
-				h.Author += " (" + s.handle(r.User, l.key, h.Outpost) + ")"
+				from := h.Outpost
+				if isShort(i.Short) {
+					from = i.Short
+				}
+				h.Author += " (" + s.handle(r.User, l.key, from) + ")"
 			}
 			if r.Kind == store.Bulletin {
 				h.Author = "" // it is not official here

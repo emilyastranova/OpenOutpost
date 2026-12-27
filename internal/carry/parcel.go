@@ -29,8 +29,9 @@ const (
 // Item is what an outpost signs: one contribution, or news about one.
 type Item struct {
 	Type     string          `json:"type"`
-	Outpost  string          `json:"outpost"` // name of the outpost it is from
-	Stamp    int64           `json:"stamp"`   // rises with every change, so old copies lose
+	Outpost  string          `json:"outpost"`         // name of the outpost it is from
+	Short    string          `json:"short,omitempty"` // with contributions and people: what follows the @ in their usernames
+	Stamp    int64           `json:"stamp"`           // rises with every change, so old copies lose
 	Endorsed bool            `json:"endorsed,omitempty"`
 	Record   *store.Record   `json:"record,omitempty"`
 	Target   string          `json:"target,omitempty"` // for withdraw: the contribution or entry
@@ -120,6 +121,7 @@ type Manifest struct {
 	Format  int    `json:"format"`
 	ID      string `json:"id"`
 	Outpost string `json:"outpost"`
+	Short   string `json:"short,omitempty"` // its short name, if it chose one
 	About   string `json:"about,omitempty"` // what the outpost is for
 	Version string `json:"version"`
 	Address string `json:"address,omitempty"` // where the app can reach it nearby

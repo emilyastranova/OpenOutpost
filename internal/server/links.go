@@ -481,7 +481,6 @@ func (s *Server) linkQueue(peer string, t link.Traits, better []link.Traits, mos
 		kinds, since = append(kinds, store.Page, store.Place), 0
 	}
 	samples := s.samples()
-	name := s.config().Name
 	own := s.net.id.Key
 	type candidate struct {
 		queued
@@ -595,7 +594,7 @@ func (s *Server) linkQueue(peer string, t link.Traits, better []link.Traits, mos
 			if c.from != nil {
 				l = carry.Line{Signed: carry.Signed{Data: c.from.Data, Key: c.from.Key, Sig: c.from.Sig}, Path: c.from.Path}
 			} else {
-				c.item.Outpost = name
+				s.signFrom(&c.item)
 				l.Signed, err = s.net.id.Sign("item", c.item)
 			}
 			if err == nil {

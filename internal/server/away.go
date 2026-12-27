@@ -78,7 +78,11 @@ func (s *Server) ownPeople() (lines []carry.Line, faces map[string]string) {
 		}
 		who[i.User] = p
 	}
-	name := s.config().Name
+	c := s.config()
+	from := c.Name
+	if c.Short != "" {
+		from += "\n" + c.Short
+	}
 	var items []carry.Item
 	s.net.change(func() {
 		now := time.Now().Unix()
@@ -88,11 +92,11 @@ func (s *Server) ownPeople() (lines []carry.Line, faces map[string]string) {
 				m = mine{hash, max(m.Stamp+1, now)}
 				s.net.Sent[p.Username] = m
 			}
-			items = append(items, carry.Item{Type: carry.Someone, Outpost: name, Stamp: m.Stamp, Target: p.Username, Person: &p})
+			items = append(items, carry.Item{Type: carry.Someone, Stamp: m.Stamp, Target: p.Username, Person: &p})
 		}
 		for _, p := range who {
 			b, _ := json.Marshal(p)
-			add(p, sumOf(append(b, name...)))
+			add(p, sumOf(append(b, from...)))
 		}
 		for u, m := range s.net.Sent {
 			if _, ok := who[u]; ok {
@@ -106,6 +110,7 @@ func (s *Server) ownPeople() (lines []carry.Line, faces map[string]string) {
 		}
 	})
 	for _, i := range items {
+		s.signFrom(&i)
 		if x, err := s.net.id.Sign("item", i); err == nil {
 			lines = append(lines, carry.Line{Signed: x})
 		}
@@ -229,14 +234,21 @@ func (s *Server) awayFaceURL(p carry.Person) string {
 
 // handle is what someone from another outpost is called here.
 func (s *Server) handle(username, key, outpost string) string {
-	if n := s.net.get(key).Name; n != "" {
-		outpost = n
+	return username + "@" + s.handleAt(key, outpost)
+}
+
+// handleAt is what follows the @ for people of another outpost. Outposts that
+// would look the same are told apart by their code.
+func (s *Server) handleAt(key, outpost string) string {
+	n := s.net.get(key)
+	if n.Name == "" {
+		n.Name = outpost
 	}
-	at := slug(outpost)
-	if s.sameName(outpost) {
+	at := n.handle()
+	if s.sameHandle(at) {
 		at += "-" + strings.ToLower(short(key))
 	}
-	return username + "@" + at
+	return at
 }
 
 // dress adds what is known about an author from another outpost.
