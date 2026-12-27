@@ -95,6 +95,9 @@
     ["roads", ["minor_road"], "minor", [0, 2.2, 17]], ["roads", ["major_road"], "major", [1.1, 4, 23]], ["roads", ["highway"], "highway", [2, 5.4, 28]],
     ["boundaries", ["country", "region", "county"], "border", [1, 1.4, 2], [6, 4]]
   ];
+  // The same by layer, so that reading a tile only looks at what can fit.
+  var BY = {};
+  RULES.forEach(function (r, i) { var kinds = null; if (r[1]) { kinds = {}; r[1].forEach(function (k) { kinds[k] = true; }); } (BY[r[0]] = BY[r[0]] || []).push({ i: i, area: !r[3], kinds: kinds }); });
   var LIGHT = { back: "#dfe5e6", land: "#f6f3ec", green: "#d8e6cd", built: "#efeae0", health: "#f3dcd8", sand: "#f2e8c6", water: "#a9cbdc", building: "#dfd6c8", quiet: "#7fa3b5", path: "#a08a6a", foot: "#b0361f", track: "#7a4f12", bike: "#1f63ad", horse: "#7a3f98", shut: "#8d8d8d", sign: "#2f4d3a", drop: "#1f63ad", glow: "#ffd23f", route: "#c2006e", rail: "#8d8d8d", edge: "#c9bda8", minor: "#ffffff", major: "#fdf0c4", highway: "#f4c77c", border: "#8c7a99", text: "#2d2a26", halo: "#fffdf8", sea: "#2f6076" };
   var DARK = { back: "#151a1c", land: "#1d2122", green: "#22302a", built: "#25282a", health: "#3a2826", sand: "#33301f", water: "#1b3a4a", building: "#33383a", quiet: "#3d6275", path: "#7d6d53", foot: "#ff9478", track: "#d9a55a", bike: "#7ab5f5", horse: "#d39cf0", shut: "#7d7d7d", sign: "#a9d3b8", drop: "#7ab5f5", glow: "#8a6d00", route: "#ff7ac0", rail: "#6b6b6b", edge: "#15181a", minor: "#4a5053", major: "#6b6346", highway: "#94703a", border: "#8877a0", text: "#e8e6e1", halo: "#15181a", sea: "#8fc1d8" };
   var PAPER = { back: "#ffffff", land: "#ffffff", green: "#ffffff", built: "#ffffff", health: "#eeeeee", sand: "#ffffff", water: "#cccccc", building: "#dddddd", quiet: "#888888", path: "#555555", foot: "#000000", track: "#000000", bike: "#000000", horse: "#000000", shut: "#888888", sign: "#000000", drop: "#000000", glow: "#bbbbbb", route: "#000000", rail: "#555555", edge: "#000000", minor: "#ffffff", major: "#ffffff", highway: "#ffffff", border: "#000000", text: "#000000", halo: "#ffffff", sea: "#000000" };
@@ -127,9 +130,9 @@
         var trail = name === "roads" ? trailKind(tags) : "", sign = name === "pois" && SIGNS[tags.kind];
         if (trail && trail !== "town") out.trails.push({ t: label ? String(label) : "", kind: trail, lines: lines.map(function (l) { return l.map(function (v) { return v * k; }); }) });
         if (name === "roads" && type === 2 && tags.kind !== "rail" && tags.kind !== "ferry" && tags.kind !== "aeroway") out.ways.push.apply(out.ways, k === 1 ? lines : lines.map(function (l) { return l.map(function (v) { return v * k; }); }));
-        if (type > 1) RULES.forEach(function (rule, i) {
-          if (rule[0] !== name || !rule[3] !== (type === 3) || (rule[1] && rule[1].indexOf(trail || tags.kind) < 0)) return;
-          var p = out.paths[i] || (out.paths[i] = new Path2D());
+        if (type > 1) (BY[name] || []).forEach(function (rule) {
+          if (rule.area !== (type === 3) || rule.kinds && rule.kinds[trail || tags.kind] !== true) return;
+          var i = rule.i, p = out.paths[i] || (out.paths[i] = new Path2D());
           lines.forEach(function (l) {
             for (var j = 0; j < l.length; j += 2) if (j) p.lineTo(l[j] * k, l[j + 1] * k); else p.moveTo(l[0] * k, l[1] * k);
             if (l.closed) p.closePath();
@@ -235,19 +238,28 @@
     var lat = toLat(view.y), lon = toLon(view.x), l = load("maps", {}), m = maps.filter(function (m) { return m !== map && (m.own || l[m.path]) && (!m.box || lon >= m.box[0] && lon <= m.box[2] && lat >= m.box[1] && lat <= m.box[3]); })[0];
     if (m) { chosen = true; choose(m.path, true); }
   }
+  // Tiles are read one after the other, with room for the map to move between.
+  var queue = Promise.resolve();
+  function read(b) {
+    if (!b || !b.byteLength) return null;
+    if (busy) return decode(b);
+    var d = queue.then(function () { return new Promise(function (ok) { setTimeout(ok, 0); }); }).then(function () { return decode(b); });
+    queue = d.catch(function () {}); return d;
+  }
   function tile(z, x, y) {
     var k = z + "/" + x + "/" + y, t = tiles[k];
     if (!t) {
       t = tiles[k] = { state: "wait", data: null };
-      t.wait = fetchTile(z, x, y).then(function (b) { t.state = "ready"; t.data = b && b.byteLength ? decode(b) : null; draw(); return t.data; });
+      t.wait = fetchTile(z, x, y).then(read).then(function (d) { t.state = "ready"; t.data = d; draw(); return d; });
       t.wait.catch(function () { t.state = "failed"; if (api.failed) api.failed(); instead(); setTimeout(function () { if (tiles[k] === t) { delete tiles[k]; draw(); } }, 5000); });
     }
     t.used = Date.now();
     return t;
   }
+  var need = 0; // tiles that one picture takes
   function tidy() {
-    var l = Object.keys(tiles);
-    if (l.length > 220 && !busy) l.sort(function (a, b) { return tiles[a].used - tiles[b].used; }).slice(0, 80).forEach(function (k) { delete tiles[k]; });
+    var l = Object.keys(tiles), over = l.length - need - 140;
+    if (over > 80 && !busy) l.sort(function (a, b) { return tiles[a].used - tiles[b].used; }).slice(0, over).forEach(function (k) { delete tiles[k]; });
   }
 
   // --- Drawing -------------------------------------------------------------
@@ -258,13 +270,16 @@
   // Trails, and above all trailheads, are only in the most detailed tiles, so
   // the trail style reads further ahead than a street map needs to.
   function depth(z) { return Math.max(0, Math.min(map.max, Math.floor(z + .01) + (style === "trail" && z >= 11.5 ? 2 : 0))); }
-  var due = false;
-  function draw() { if (!due) { due = true; requestAnimationFrame(function () { due = false; paint(); }); } }
+  // move shows the map again, and draw also when something on it changed.
+  var due = false, dirty = true;
+  function move() { if (!due) { due = true; requestAnimationFrame(function () { due = false; paint(); }); } }
+  function draw() { dirty = true; move(); }
   // render draws a stretch of map: x and y are its middle, z the zoom, w and h
   // its size, tz the tiles to use. Paper uses it too, at a higher density.
-  function render(g, o) {
-    var c = o.colours, size = SIZE * Math.pow(2, o.z), W = o.w, H = o.h, ox = o.x * size - W / 2, oy = o.y * size - H / 2, names = [], tz = o.tz, n = Math.pow(2, tz), side = size / n;
-    g.fillStyle = c.back; g.fillRect(0, 0, W, H);
+  function render(g, o) { var r = drawing(o); r.fill(g, 0, 0, o.w, o.h); return r; }
+  // drawing looks up what is there, and its fill draws any part of it.
+  function drawing(o) {
+    var list = [], c = o.colours, size = SIZE * Math.pow(2, o.z), W = o.w, H = o.h, ox = o.x * size - W / 2, oy = o.y * size - H / 2, names = [], tz = o.tz, n = Math.pow(2, tz), side = size / n;
     var x0 = Math.max(0, Math.floor(ox / side)), x1 = Math.min(n - 1, Math.floor((ox + W) / side)), y0 = Math.max(0, Math.floor(oy / side)), y1 = Math.min(n - 1, Math.floor((oy + H) / side));
     for (var x = x0; x <= x1; x++) for (var y = y0; y <= y1; y++) {
       var t = tile(tz, x, y), d = t.data, z = tz, X = x, Y = y;
@@ -272,21 +287,7 @@
       while (!d && z > 0) { z--; X >>= 1; Y >>= 1; var up = tiles[z + "/" + X + "/" + Y]; if (t.state === "ready" && !up && z >= tz - 6) up = tile(z, X, Y); d = up && up.data; }
       if (!d) continue;
       var s = size / Math.pow(2, z), k = s / 4096, left = X * s - ox, top = Y * s - oy;
-      g.save();
-      g.beginPath(); g.rect(x * side - ox - .3, y * side - oy - .3, side + .6, side + .6); g.clip();
-      g.translate(left, top); g.scale(k, k);
-      g.lineJoin = "round";
-      for (var i = 0; i < RULES.length; i++) {
-        var p = d.paths[i], r = RULES[i];
-        if (!p) continue;
-        if (!r[3]) { g.fillStyle = c[r[2]]; g.fill(p); continue; }
-        var w = width(o.trail && r[5] || r[3], o.z);
-        if (w < .3) continue;
-        g.strokeStyle = c[r[2]]; g.lineWidth = w / k; g.lineCap = r[4] ? "butt" : "round";
-        g.setLineDash(r[4] ? r[4].map(function (v) { return v / k; }) : []);
-        g.stroke(p);
-      }
-      g.restore();
+      list.push({ d: d, k: k, left: left, top: top, x: x * side - ox - .3, y: y * side - oy - .3 });
       d.names.forEach(function (l) {
         var lx = left + l.x * k, ly = top + l.y * k;
         if (lx < x * side - ox || lx >= (x + 1) * side - ox || ly < y * side - oy || ly >= (y + 1) * side - oy) return;
@@ -296,18 +297,86 @@
         names.push({ l: l, x: lx, y: ly });
       });
     }
-    return { ox: ox, oy: oy, size: size, names: names };
+    function fill(g, left, top, w, h) {
+      g.fillStyle = c.back; g.fillRect(left, top, w, h);
+      list.forEach(function (q) {
+        if (q.x > left + w || q.y > top + h || q.x + side < left - 1 || q.y + side < top - 1) return;
+        var d = q.d, k = q.k;
+        g.save();
+        g.beginPath(); g.rect(q.x, q.y, side + .6, side + .6); g.clip();
+        g.translate(q.left, q.top); g.scale(k, k);
+        g.lineJoin = "round";
+        for (var i = 0; i < RULES.length; i++) {
+          var p = d.paths[i], r = RULES[i];
+          if (!p || r[0] === "buildings" && o.trail && !o.all && o.z < 14) continue; // specks, by the thousand
+          if (!r[3]) { g.fillStyle = c[r[2]]; g.fill(p); continue; }
+          var wide = width(o.trail && r[5] || r[3], o.z);
+          if (wide < .3) continue;
+          g.strokeStyle = c[r[2]]; g.lineWidth = wide / k; g.lineCap = r[4] ? "butt" : "round";
+          g.setLineDash(r[4] ? r[4].map(function (v) { return v / k; }) : []);
+          g.stroke(p);
+        }
+        g.restore();
+      });
+    }
+    return { ox: ox, oy: oy, size: size, names: names, fill: fill, tiles: list.length };
+  }
+  // The map is drawn once, somewhat larger than the screen, and that picture is
+  // moved and stretched under a finger. A new one is made in the background when
+  // the edge comes near, the zoom has settled, or something changed. It is in
+  // squares, a few for every frame, as browsers put off the work of drawing
+  // until a canvas is used, and one large canvas would hold everything up.
+  var shot = null, next = null, spare = [], stirred = 0, made = 0, SQUARE = 256;
+  function forget() { shot = next = null; dirty = true; }
+  function begin(c) {
+    var pad = 256;
+    while (pad > 48 && (W + 2 * pad) * (H + 2 * pad) * dpr * dpr > 8e6) pad *= .85;
+    pad = Math.round(pad); dirty = false;
+    var w = W + 2 * pad, h = H + 2 * pad, todo = [];
+    var r = drawing({ colours: c, x: view.x, y: view.y, z: view.z, w: w, h: h, tz: depth(view.z), trail: style === "trail" });
+    for (var x = 0; x < w; x += SQUARE) for (var y = 0; y < h; y += SQUARE) todo.push({ x: x, y: y, d: Math.abs(x + SQUARE / 2 - w / 2) + Math.abs(y + SQUARE / 2 - h / 2) });
+    todo.sort(function (a, b) { return b.d - a.d; }); // the middle comes first
+    need = r.tiles;
+    next = { x: view.x, y: view.y, z: view.z, w: w, h: h, pad: pad, dpr: dpr, r: r, c: c, words: words(ctx, r.names, c), todo: todo, done: [] };
+  }
+  // square draws one, with a little of its neighbours so that no gap shows
+  // between them when they are stretched.
+  function square() {
+    var q = next.todo.pop(), n = next, k = spare.pop() || doc.createElement("canvas"), g, px = Math.round((SQUARE + 2) * n.dpr), x = Math.round(q.x * n.dpr), y = Math.round(q.y * n.dpr);
+    if (k.width !== px || k.height !== px) k.width = k.height = px;
+    g = k.getContext("2d"); g.setTransform(n.dpr, 0, 0, n.dpr, -x, -y);
+    n.r.fill(g, q.x - 1, q.y - 1, SQUARE + 4, SQUARE + 4);
+    if (found) glow(g, n.r, n.c);
+    routes(g, n.r, n.c);
+    n.words.forEach(function (l) { if (l.x + l.r > q.x && l.x - l.r < q.x + SQUARE + 2 && l.y + l.r > q.y && l.y - l.r < q.y + SQUARE + 2) l.draw(g); });
+    q = { k: k, x: x / n.dpr, y: y / n.dpr, s: px / n.dpr }; n.done.push(q); return q;
+  }
+  function picture(c, size) {
+    var now = performance.now(), quiet = now - stirred > 110;
+    if (!next) {
+      var f = shot && Math.pow(2, view.z - shot.z), zoomed = shot && Math.abs(view.z - shot.z) > .001;
+      var room = shot && Math.min(shot.w * f / 2 - W / 2 - Math.abs(view.x - shot.x) * size, shot.h * f / 2 - H / 2 - Math.abs(view.y - shot.y) * size);
+      if (!shot || !zoomed && room < shot.pad / 2 || zoomed && (quiet || room < 0 || Math.abs(view.z - shot.z) > 1) || dirty && (quiet || now - made > 400)) begin(c);
+      else if (zoomed || dirty) { clearTimeout(picture.t); picture.t = setTimeout(move, 60); }
+    } else {
+      // Showing a square, under what covers it again, has the browser draw it.
+      for (var i = quiet ? 4 : 1; i && next.todo.length && performance.now() - now < (quiet ? 12 : 6); i--) ctx.drawImage(square().k, 0, 0, 32, 32);
+      ctx.fillStyle = c.back; ctx.fillRect(0, 0, 33, 33);
+      if (!next.todo.length) {
+        if (shot) spare = shot.done.map(function (q) { return q.k; });
+        shot = next; next = null; made = now;
+      }
+    }
+    if (next || dirty || Math.abs(view.z - shot.z) > .001) move();
+    var p = shot || next, k = Math.pow(2, view.z - p.z), x = (p.x - view.x) * size + (W - p.w * k) / 2, y = (p.y - view.y) * size + (H - p.h * k) / 2;
+    if (k === 1) { x = Math.round(x * dpr) / dpr; y = Math.round(y * dpr) / dpr; }
+    p.done.forEach(function (q) { var l = x + q.x * k, t = y + q.y * k, s = q.s * k; if (l < W && t < H && l + s > 0 && t + s > 0) ctx.drawImage(q.k, l, t, s, s); });
   }
   function paint() {
     var c = colours(), size = px(), ox = view.x * size - W / 2, oy = view.y * size - H / 2;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.fillStyle = c.back; ctx.fillRect(0, 0, W, H);
-    if (map) {
-      var r = render(ctx, { colours: c, x: view.x, y: view.y, z: view.z, w: W, h: H, tz: depth(view.z), trail: style === "trail" });
-      if (found) glow(ctx, r, c);
-      routes(ctx, r, c);
-      label(ctx, r.names, c);
-    }
+    if (map) picture(c, size);
     if (!map) routes(ctx, { ox: ox, oy: oy, size: size }, c);
     place(size, ox, oy);
     var lat = toLat(view.y), per = 40075 * Math.cos(lat * Math.PI / 180) / size, bar = $("[data-map-scale]"), FOOT = .0003048,
@@ -351,26 +420,29 @@
     else word(kind === "wc" ? "WC" : kind === "ranger" ? "R" : "P");
     g.restore();
   }
-  function label(g, names, c, edge) {
-    var taken = [], seen = {};
+  function label(g, names, c, edge) { words(g, names, c, edge).forEach(function (l) { l.draw(g); }); }
+  // words finds room for the names, and tells how to draw each.
+  function words(g, names, c, edge) {
+    var out = [], taken = [], seen = {};
     function free(x, y, w, h) {
       if (edge && (x - w / 2 < 0 || y - h / 2 < 0 || x + w / 2 > edge.w || y + h / 2 > edge.h)) return false;
       if (taken.some(function (o) { return Math.abs(o.x - x) * 2 < o.w + w && Math.abs(o.y - y) * 2 < o.h + h; })) return false;
       return true;
     }
     names.sort(function (a, b) { return b.l.rank - a.l.rank; });
-    g.textBaseline = "middle"; g.lineJoin = "round"; g.setLineDash([]);
+    g.textBaseline = "middle";
     names.forEach(function (n) {
       var l = n.l, size = l.layer === "places" ? (l.big ? 15 : 12.5) : l.layer === "trails" ? 12 : 11.5, x = n.x, y = n.y;
       if (l.pin || l.sign) {
         if (!l.pin && !free(x, y, 15, 15)) return;
-        if (l.pin) l.pin(g, x, y); else sign(g, l.sign, x, y, c);
+        (function (x, y) { out.push({ x: x, y: y, r: 20, draw: function (g) { if (l.pin) l.pin(g, x, y); else sign(g, l.sign, x, y, c); } }); })(x, y);
         n.shown = true; taken.push({ x: x, y: y, w: 17, h: 17 }); y += 18;
         if (!l.t) return;
       }
       g.textAlign = "center";
       g.font = (l.big || l.pin ? "600 " : l.layer === "trails" ? "italic 600 " : "") + size + "px system-ui, sans-serif";
-      var w = g.measureText(l.t).width + 8, a = l.angle || 0, bw = Math.abs(Math.cos(a)) * w + Math.abs(Math.sin(a)) * size, bh = Math.abs(Math.sin(a)) * w + Math.abs(Math.cos(a)) * size * 1.4, near = seen[l.t] || [];
+      if (!l.wide) l.wide = g.measureText(l.t).width + 8;
+      var w = l.wide, a = l.angle || 0, bw = Math.abs(Math.cos(a)) * w + Math.abs(Math.sin(a)) * size, bh = Math.abs(Math.sin(a)) * w + Math.abs(Math.cos(a)) * size * 1.4, near = seen[l.t] || [];
       if (!l.pin && near.some(function (o) { return Math.abs(o.x - x) + Math.abs(o.y - y) < 260; })) return;
       if (l.pin || l.sign) { // below it, or else above, right or left
         var spots = [[x, y], [x, y - 36], [x + bw / 2 + 10, y - 18], [x - bw / 2 - 10, y - 18]].filter(function (o) { return free(o[0], o[1], bw, bh); });
@@ -378,11 +450,16 @@
       }
       if (!free(x, y, bw, bh)) return;
       taken.push({ x: x, y: y, w: bw, h: bh }); near.push({ x: x, y: y }); seen[l.t] = near;
-      g.save(); g.translate(x, y); g.rotate(a); if (l.layer === "trails") g.translate(0, -10); // beside the line
-      g.strokeStyle = c.halo; g.lineWidth = 3; g.strokeText(l.t, 0, 0);
-      g.fillStyle = l.layer === "water" ? c.sea : l.layer === "trails" ? c[l.kind] : c.text; g.fillText(l.t, 0, 0);
-      g.restore();
+      var font = g.font;
+      out.push({ x: x, y: y, r: w / 2 + 16, draw: function (g) {
+        g.save(); g.translate(x, y); g.rotate(a); if (l.layer === "trails") g.translate(0, -10); // beside the line
+        g.font = font; g.textAlign = "center"; g.textBaseline = "middle"; g.lineJoin = "round"; g.setLineDash([]);
+        g.strokeStyle = c.halo; g.lineWidth = 3; g.strokeText(l.t, 0, 0);
+        g.fillStyle = l.layer === "water" ? c.sea : l.layer === "trails" ? c[l.kind] : c.text; g.fillText(l.t, 0, 0);
+        g.restore();
+      } });
     });
+    return out;
   }
 
   // --- Picking a trail ------------------------------------------------------
@@ -568,7 +645,7 @@
   // --- Moving about ----------------------------------------------------------
   function fix() {
     view.z = Math.max(0, Math.min(MAXZOOM, view.z)); view.x = Math.max(0, Math.min(1, view.x)); view.y = Math.max(0, Math.min(1, view.y));
-    draw(); clearTimeout(fix.t); if (!CUT) fix.t = setTimeout(function () { keep("mapview", view); }, 400);
+    stirred = performance.now(); move(); clearTimeout(fix.t); if (!CUT) fix.t = setTimeout(function () { keep("mapview", view); }, 400);
   }
   function go(lat, lon, z) { view = { x: toX(lon), y: toY(lat), z: z }; fix(); }
   function zoomAt(dz, x, y) {
@@ -710,7 +787,7 @@
 
   function choose(path, stay) {
     map = maps.filter(function (m) { return m.path === path; })[0] || maps[0] || null;
-    tiles = {}; held = null; found = null;
+    tiles = {}; held = null; found = null; forget();
     if (!map) { draw(); return; }
     if (map.own) map.credit = "© OpenStreetMap";
     $("[data-map-credit]").textContent = map.credit || "© OpenStreetMap";
@@ -792,7 +869,7 @@
     api: api, frame: frame, km: km, metric: function () { return metric; }, far: far, pack: pack, unpack: unpack, long: long, bounds: bounds, show: show, course: course, routes: routes, gpx: gpx, asFile: asFile, paper: colours,
     choose: choose, go: go, clip: clip, resize: size,
     box: box, el: el, load: load, keep: keep, toX: toX, toY: toY, toLon: toLon, toLat: toLat, render: render, label: label, sign: sign, tile: tile, pins: pins,
-    signs: SIGNS, trails: TRAILS, rules: RULES, colours: { colour: LIGHT, black: INK }, width: width, SIZE: SIZE, extra: extra, draw: draw,
+    signs: SIGNS, trails: TRAILS, rules: RULES, colours: { colour: LIGHT, black: INK }, width: width, SIZE: SIZE, extra: extra, draw: move,
     now: function () { return { map: map, view: view, w: W, h: H }; }, hold: function (on) { busy += on ? 1 : -1; }
   };
   // --- Full screen -----------------------------------------------------------
