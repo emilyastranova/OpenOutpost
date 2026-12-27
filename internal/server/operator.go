@@ -195,6 +195,7 @@ func (s *Server) showOperator(w http.ResponseWriter, r *http.Request, status int
 	}
 	if duty.Technician() {
 		d["LastBackup"], d["NeedsBackup"] = s.needsBackup()
+		d["TownAsks"], d["TownOffer"] = s.townNews()
 	}
 	if duty != 0 {
 		// Machines without a clock battery start up in the past.

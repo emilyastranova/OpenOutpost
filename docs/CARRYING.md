@@ -26,7 +26,7 @@ A phone keeps the app of each outpost apart, so the app of the next outpost cann
 If you often go between outposts, turn on **Run automatically** on the **Runner** page. Whenever the app is open and in range of an outpost, it hands over what you have from others and picks up what is new. This is off unless you turn it on, and only counts for that device. While it is on, two arrows show in the top bar, and they turn while the app looks around. A line at the top of the page shows what is being handed over or picked up, and what came of it. **Sync now** does a round at once, also when automatic running is off.
 
 - Each address is an app of its own to a phone. Use the same app on the whole round. It also looks for outposts at other addresses: those your outpost trusts are found by themselves if they have told their address, and you can add more.
-- A phone only talks to an outpost whose certificate it has accepted. Open each one once in the browser.
+- A phone only talks to an outpost whose certificate it has accepted. Open each one once in the browser, or let the outposts [share one](MAINTAINING.md#share-one-certificate-in-a-town).
 - Phones stop apps that are not open, so open it when you arrive.
 - Library files and maps are not included. Take those along in a parcel file.
 - Liaisons see these deliveries in their log like any other, and unconfirmed outposts still have to wait.
@@ -152,7 +152,7 @@ Signed data always has this form:
 {"data": "{\"outpost\":\"Cedar\"}", "key": "BASE64", "sig": "BASE64"}
 ```
 
-`data` is JSON kept as a string, so that it can be passed on byte for byte. `key` is an Ed25519 public key. Base64 has no padding. The signature covers `openoutpost PURPOSE v1`, a line break, and then `data`. The purpose is `parcel` for the manifest, `item` for contributions and `file` for the origin of a file.
+`data` is JSON kept as a string, so that it can be passed on byte for byte. `key` is an Ed25519 public key. Base64 has no padding. The signature covers `openoutpost PURPOSE v1`, a line break, and then `data`. The purpose is `parcel` for the manifest, `item` for contributions `file` for the origin of a file, and `town` for a shared certificate.
 
 An outpost's code is the first 100 bits of the SHA-256 of `openoutpost code`, a line break and the raw key. It is written five bits at a time with the letters `23456789ABCDEFGHJKLMNPQRSTUVWXYZ`.
 
@@ -172,7 +172,17 @@ A parcel that a runner made in the app has an empty `key` and `sig` in its manif
 | `got` | How far the packing outpost has received from each other key. This works as a receipt. |
 | `have` | Checksums of library files it already has |
 | `count` | The number of contributions |
+| `town` | About [sharing a certificate](#a-shared-certificate), signed by itself |
 | `files` | Each with `path`, `kind` (`items`, `picture`, `face`, `library` or `program`, and from runners also `notes` or `note-picture`), `size`, `sha256`, and for library files and programs a `proof` signed by the outpost that first added it |
+
+### A shared certificate
+
+`town` holds a signed note, and a file that ends in `.town` is the same note by itself. It has the `outpost` and a `stamp` in milliseconds. Certificates are X.509 in Base64 with padding.
+
+- The outpost that looks after a town's certificate sends its `name`, the certificate in `root`, and in `links` what it signed for others, by their key.
+- An outpost that wants a share sends its own certificate in `cert`, and in `want` the SHA-256 fingerprint of the one it chose. A file may leave out `want`.
+
+A link has the same name and key as the outpost's own certificate, but is signed by the town's. So a device opens the outpost if it trusts either one. It is limited to private addresses and to the names of that outpost that end in `.local`, `.internal`, `.home.arpa` or `.lan`. An offer counts only if it comes from an outpost that is trusted, and a request always needs a person, except when an outpost with a share has a new address that ends with its own code. Private keys are never sent.
 
 ### Contributions
 

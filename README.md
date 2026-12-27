@@ -162,15 +162,17 @@ Then copy what is in `dist/` to `data/kit/`. No downloads are needed, because Go
 
 ## Offline use in browsers needs HTTPS
 
-Browsers only allow offline web apps on secure sites, and public certificates need the Internet. OpenOutpost makes its own certificate authority, limited to private network addresses, its own names and any that a technician adds. Visitors who want the app accept it once, following the steps on the Offline page. Everyone else can use the downloads, which need no setup.
+Browsers only allow offline web apps on secure sites, and public certificates need the Internet. OpenOutpost makes its own certificate authority, limited to private network addresses, its own names and any that a technician adds. Visitors who want the app accept it once, and **Set up this device** in the menu leads them through it. A notice at the top of the page offers the next step: the certificate first, and the secure address only when the device trusts it, so nobody has to go past a warning. A [lesson in the library](docs/basics/DEVICE.md) has the same steps, to read or print. Everyone else can use the downloads, which need no setup.
 
 ## Accounts and passkeys
 
 People make an account on the sign-in page with a username and a passkey, so there is no password to remember. A password is the other choice, and either can be added or removed later. Everyone gets a recovery code to keep on paper. If they lose that too, the operator can give them a new one under Duties, **Accounts and roles**. The same page can suspend an account, close sign-ups, or limit posting to people with an account.
 
-Browsers only allow passkeys on secure sites with a name, never at a number such as 192.168.1.5. So the outpost answers to `outpost.local` on the network. After accepting the certificate, visitors open `https://outpost.local:8443`. At other addresses the forms ask for a password, which works everywhere. A passkey works only at the address where it was made, so someone who uses several needs one for each, or a password. If another device should have that name, start the outpost with `-announce=false`.
+Browsers only allow passkeys on secure sites with a name, never at a number such as 192.168.1.5. So the outpost answers to names on the network. Visitors open `http://outpost.local:8080` first, and after [setting up their device](docs/basics/DEVICE.md) the secure address of the outpost, such as `https://longmont-jnhr.local:8443`. At other addresses the forms ask for a password, which works everywhere. A passkey works only at the address where it was made, so someone who uses several needs one for each, or a password. If another device should have that name, start the outpost with `-announce=false`.
 
 To use other names, such as `library.lan`, add them under Duties, **Certificate**. Devices that already accepted the certificate keep working at the old addresses, and accept the new one only to use a new name. The same page can replace the certificate, for example if someone may have copied its key.
+
+If they like, the outposts of a town can share one certificate, so that people accept it once and every outpost opens. Nothing happens unless someone starts one and the others choose to join. Start it at one outpost, under Duties, **Certificate**, **One certificate for the town**, and join from the others with a button or a file. No secret key is copied, and devices that were set up before keep working. [How to do it](docs/MAINTAINING.md#share-one-certificate-in-a-town).
 
 An account belongs to one outpost. Passwords, passkeys, contact methods and the list of who owns what never travel in parcels. What someone wrote does, and so do their username, display name, pronouns, bio and picture. At other outposts they appear as `ana@longmont`: Ana, who was signed in at Longmont. The outpost signs this, so no other outpost can speak for its people. Anyone can keep their pronouns, bio and picture at home, under **My account**.
 
@@ -200,7 +202,7 @@ Two outposts can easily have the same address. Each one answers to `outpost.loca
 - Something you wrote out of range waits for the outpost you wrote it for, and is never sent to another.
 - When you arrive at a different one, the app says so.
 
-Each outpost also has an address of its own, such as `https://longmont-jnhr.local:8443`, made from its short name, or else its whole name, and its code. It is the better one to use for passkeys and the app, because nothing is shared there. It is listed on the Offline page. Devices that accepted the certificate before outposts had these addresses have to accept it again to use them, and the old addresses keep working.
+Each outpost also has an address of its own, such as `https://longmont-jnhr.local:8443`, made from its short name, or else its whole name, and its code. It is the better one to use for passkeys and the app, because nothing is shared there. **Set up this device** leads there. Devices that accepted the certificate before outposts had these addresses have to accept it again to use them, and the old addresses keep working.
 
 Under **More**, **Outposts**, anyone can hide outposts they do not want to hear from. It changes only what they see.
 
@@ -220,7 +222,7 @@ Under **More**, **Outposts**, anyone can hide outposts they do not want to hear 
 - Entries in plugins, such as the market, cannot be hidden. A moderator can change or delete them, and that is not listed under **Who does what**.
 - Two outposts on the same network cannot both be `outpost.local`. The second one notices and stays quiet, but still answers to its own address.
 - A browser sends its cookies to whatever has the address. So a dishonest outpost could use an address it shares with yours to pick up your sign-in there. At an outpost's own secure address this cannot happen.
-- Each outpost has its own certificate. If your device accepted only the first one, the second does not open at the same `https://` address. Use its own address or `http://`.
+- Outposts that do not share a certificate each have their own. If your device accepted only the first one, the second does not open at the same `https://` address. Use its own address or `http://`.
 - A deep search reads every article, so it is slow on large archives. An index avoids that, but building one needs about 300 MB of memory. On a small computer, build it elsewhere with `openoutpost index` and copy the `data/index/` folder over.
 - A PGP signature covers the words of a contribution, not its pictures.
 - Pictures can be JPEG, PNG or GIF. Browsers with scripts turned on convert other kinds first.

@@ -137,6 +137,8 @@ type Manifest struct {
 	Have  []string         `json:"have,omitempty"` // checksums of larger files already here
 	Count int              `json:"count"`          // contributions inside
 	Files []File           `json:"files"`
+	// Town is about sharing one certificate between outposts.
+	Town *Signed `json:"town,omitempty"`
 }
 
 func (m Manifest) Size() (n int64) {

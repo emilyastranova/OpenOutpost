@@ -55,7 +55,7 @@
     });
   }
   function failed(e) {
-    if (e.name === "NotAllowedError") say("Nothing was changed. If your device never asked you, accept this outpost's certificate on the Offline page first.");
+    if (e.name === "NotAllowedError") say("Nothing was changed. If your device never asked you, open Set up this device in the menu first.");
     else if (e.name === "InvalidStateError") say("This device already has a passkey for this account.");
     else say(e.message.charAt(0).toUpperCase() + e.message.slice(1) + ".");
   }

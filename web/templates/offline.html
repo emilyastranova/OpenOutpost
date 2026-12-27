@@ -36,10 +36,6 @@
 <p class="hint">Taking news to another outpost? <a href="/carry/pick-up">Pick up a parcel</a> instead. Single pages have download links at the bottom.</p>
 {{if $d.Archives}}<h3>Whole archives</h3><p>These open in the free Kiwix app, if you already have it.</p><ul class="list">{{range $d.Archives}}<li class="item"><a href="/archive/{{.Name}}.zim">{{.Title}}</a><p class="meta">{{size .Size}}, .zim</p></li>{{end}}</ul>{{end}}</section>
 <section id="secure" data-insecure data-in-range hidden><h2>Install the app</h2>
-<p>Browsers only keep a site for offline use if it is secure. This outpost makes its own certificate, which your device has to accept once.</p>
-{{if $d.Secure}}<ol><li><a href="/outpost-ca.crt">Download the certificate</a>.</li>
-<li><strong>Android:</strong> open Settings, search for “CA certificate”, then choose the file.<br><strong>iPhone or iPad:</strong> open Settings, tap Profile Downloaded and install it. Then go to General, About, Certificate Trust Settings and turn it on.<br><strong>Computer:</strong> import it as an authority in your browser's certificate settings.</li>
-<li>Open <a href="{{$d.Secure}}">{{$d.Secure}}</a>.</li></ol>
-{{with $d.Own}}<p>Even better, open <a href="{{.}}/offline">{{.}}</a>. No other outpost has that address, so nothing you save there gets mixed up with another one.</p>{{end}}
-<p class="hint">The certificate is limited to private network addresses and these names: {{range $i, $n := $d.Names}}{{if $i}}, {{end}}{{$n}}{{end}}. It cannot vouch for any other site. If a name was added since you accepted it, accept it again to use that name. Your device may still show a general warning. If you would rather not, use the downloads above.</p>{{else}}<p>The secure address is turned off on this outpost, so use the downloads above.</p>{{end}}</section>
+<p>Browsers only keep a site for offline use at a secure address, on a device that trusts this outpost.</p>
+<p><a class="button main" href="/setup">Set up this device</a></p></section>
 </div>{{end}}

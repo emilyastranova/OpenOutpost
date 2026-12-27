@@ -23,7 +23,8 @@ Give this part to someone who has never seen it, with only the README. Do not he
 | The phone stays on the Wi-Fi without Internet | | | |
 | The number address opens | | | |
 | The `.local` address opens | | | |
-| The certificate can be accepted, following the Offline page | | | |
+| The certificate can be accepted, following **Set up this device** | | | |
+| At a second outpost that shares the certificate, step 1 of **Set up this device** is already done | | | |
 | The app can be put on the home screen | | | |
 | An account with a passkey works | | | |
 | Writing a post with a photo from the camera works | | | |

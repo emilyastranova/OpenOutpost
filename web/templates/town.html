@@ -1,0 +1,44 @@
+{{define "content"}}{{$d := .Data}}<div class="wrap read"><h1>One certificate for the town</h1>{{template "tabs" args "certificate" .Duty}}
+{{if not $d.On}}<p>The secure address is turned off, so no certificate is in use. Start the outpost without <code>-https ""</code> to turn it on.</p>{{else}}
+{{if $d.Error}}<p class="error" role="alert">{{t $d.Error}}</p>{{end}}
+{{if eq $d.Done "start"}}<p class="notice" role="status">The certificate is ready, and this outpost uses it. <a href="/operator/backup">Make a backup now</a>, because no other outpost has its key.</p>
+{{else if eq $d.Done "add"}}<p class="notice" role="status">Added. The next parcel from here to that outpost brings its share. To hand it over sooner, download the file below and open it there.</p>
+{{else if eq $d.Done "joined"}}<p class="notice" role="status">Done. This outpost now shares the town's certificate.</p>
+{{else if eq $d.Done "asks"}}<p class="notice" role="status">That outpost asks for a share. Its request is below.</p>
+{{else if eq $d.Done "has"}}<p class="notice" role="status">That outpost has its share. Download the file below, and open it there.</p>
+{{else if eq $d.Done "offer"}}<p class="notice" role="status">That outpost offers a share. Its offer is below.</p>
+{{else if eq $d.Done "nothing"}}<p class="notice" role="status">There was nothing new in that file for this outpost.</p>
+{{else if eq $d.Done "leave"}}<p class="notice" role="status">This outpost uses only its own certificate again.</p>{{end}}
+<p>Before the app and passkeys work, people have to accept a certificate on their device. When the outposts of a town share one, they do that once, and every outpost opens.</p>
+<p>This is optional. An outpost with its own certificate works just as well, and can join later.</p>
+<p>Devices that are set up already keep working. Every outpost keeps its own secret key, so nobody has to copy one.</p>
+{{if $d.Made}}
+<section><h2>{{$d.Town}}</h2><p>This outpost looks after the certificate. Keep it backed up. If it is lost without a backup, the others go on working, but none can be added.</p></section>
+{{if $d.Asks}}<section id="asks"><h2>Asking for a share</h2><p>Compare the code with someone from that outpost before you add it. It is on their Outposts page.</p><ul class="list">{{range $d.Asks}}<li class="item"><strong>{{.Outpost}}</strong>{{if .Link}} <span class="tag">New names or a new key</span>{{end}}<p class="fp">{{.Code}}</p><p class="meta">For {{range $i, $n := .AskNames}}{{if $i}}, {{end}}{{$n}}{{end}}</p>
+<form method="post" action="/operator/town" class="moderate"><input type="hidden" name="key" value="{{.Key}}"><button name="do" value="add" class="main">Add</button> <button name="do" value="turndown">Turn it down</button></form></li>{{end}}</ul></section>{{end}}
+<section><h2>Outposts with a share</h2>{{if $d.Members}}<ul class="list"><li class="item"><strong>{{.Site}}</strong> <span class="tag outpost">You are here</span></li>{{range $d.Members}}<li class="item"><strong>{{.Outpost}}</strong><p class="fp">{{.Code}}</p>
+<form method="post" action="/operator/town" class="moderate"><input type="hidden" name="key" value="{{.Key}}"><button name="do" value="remove">Take off the list</button></form></li>{{end}}</ul><p class="hint">An outpost that you take off keeps the share it has, but gets no new one. To shut one out, start over below.</p>{{else}}<p>Only this one so far.</p>{{end}}</section>
+<section><h2>Add an outpost</h2><p><strong>With runners.</strong> Once the other outpost trusts this one and gets a parcel from here, it sees the offer on this same page. Someone presses <strong>Join</strong> there, its next parcel brings the request here, and you press <strong>Add</strong>.</p>
+<p><strong>By hand, in two trips.</strong></p><ol><li>At the other outpost, open Duties, Certificate, <strong>One certificate for the town</strong>, and download its file.</li><li>Open that file here, and press <strong>Add</strong>.</li><li>Download the file here, and open it there.</li></ol>{{template "townfiles" .}}</section>
+{{else if and $d.Join $d.Waiting}}
+<section><h2>Waiting for {{$d.Join.Outpost}}</h2><p>This outpost asks for a share in the certificate of <strong>{{$d.Join.Name}}</strong>.</p>
+<ol><li>The next parcel from here to {{$d.Join.Outpost}} brings the request.</li><li>Someone there presses <strong>Add</strong>.</li><li>A parcel from there brings the answer.</li></ol>
+<p>To do it sooner, download the file here and open it on this same page at {{$d.Join.Outpost}}. Then bring the file from there back.</p>{{template "townfiles" .}}
+<form method="post" action="/operator/town"><button name="do" value="cancel">Stop asking</button></form></section>
+{{else if $d.Town}}
+<section><h2>{{$d.Town}}</h2><p>{{with $d.Join}}This outpost shares the certificate that <strong>{{.Outpost}}</strong> looks after.{{else}}This outpost shares the certificate.{{end}} There is nothing more to do.</p></section>
+{{end}}
+{{if $d.Offers}}<section id="offers"><h2>{{if $d.Town}}Another certificate{{else}}Join one{{end}}</h2><ul class="list">{{range $d.Offers}}<li class="item"><strong>{{.Name}}</strong><p>Looked after by {{.Outpost}}</p><p class="fp">{{.Code}}</p>
+<form method="post" action="/operator/town" class="moderate"><input type="hidden" name="key" value="{{.Key}}"><button name="do" value="join" class="main">Join</button> <button name="do" value="no">No, thanks</button></form></li>{{end}}</ul><p class="hint">Join only with an outpost that you know. Whoever looks after the certificate could pretend to be any outpost in the town.</p></section>{{end}}
+{{if not (or $d.Made $d.Town $d.Join)}}
+<section><h2>Start one here</h2><p>Do this at one outpost only. Choose one that is backed up and that few people can get at.</p>
+<form method="post" action="/operator/town" class="form"><label>Name <span class="hint">people see it in their device's settings, so use the name of the town</span><input name="name" maxlength="60" required></label><button name="do" value="start">Start</button></form></section>
+<section><h2>Join by hand</h2><p>If another outpost has one, and you do not want to wait for a runner:</p><ol><li>Download the file here.</li><li>Open it on this same page at the other outpost, press <strong>Add</strong>, and download the file there.</li><li>Open that file here.</li></ol>{{template "townfiles" .}}</section>
+{{end}}
+{{if $d.Town}}<section><h2>On people's devices</h2><p>New devices get this certificate on the <a href="/setup">Set up this device</a> page. Its fingerprint, for comparing:</p><p><code class="long">{{$d.Fingerprint}}</code></p>
+{{if $d.Outside}}<p>It does not cover these names here:</p><ul>{{range $d.Outside}}<li>{{.}}</li>{{end}}</ul><p class="hint">Names that end in .local, .internal, .home.arpa or .lan are covered after the next round of parcels. For any other name, people need <a href="/outpost-ca.crt?own=1">this outpost's own certificate</a> as well.</p>{{end}}</section>
+<section><h2>{{if $d.Made}}Start over{{else}}Leave{{end}}</h2><details><summary>Stop using this certificate here</summary><form method="post" action="/operator/town" class="form"><p>{{if $d.Made}}Its key is erased. Do this if someone may have copied it, or a file in <code>data/certs/</code> of an outpost that has a share. Then start a new one, let the others join that, and tell people to remove the old certificate from their devices.{{else}}This outpost goes back to its own certificate.{{end}}</p>
+<label class="radio"><input type="checkbox" name="sure" value="1" required> <span>Devices that accepted only the town's certificate have to accept this outpost's own one</span></label><button name="do" value="leave">Stop using it</button></form></details></section>{{end}}
+{{end}}<p><a href="/operator/certificate">Back to this outpost's certificate</a></p></div>{{end}}
+{{define "townfiles"}}<p><a class="button" href="/operator/town/file">Download this outpost's file</a></p>
+<form method="post" action="/operator/town" enctype="multipart/form-data" class="form"><label>File from the other outpost <span class="hint">it ends in .town</span><input type="file" name="file" required></label><button name="do" value="file">Open it</button></form>{{end}}

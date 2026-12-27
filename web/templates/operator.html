@@ -9,6 +9,7 @@
 {{else}}
 {{if $d.Error}}<p class="error" role="alert">{{t $d.Error}}</p>{{end}}{{if and .Unnamed .Duty.Steward}}<p class="notice">This outpost has no name yet, so people cannot tell it from others. <a href="/operator/branding">Name it and say what it is for</a></p>{{end}}
 {{if .Waiting}}<p class="notice">{{count .Waiting "parcel is" "parcels are"}} waiting for you to decide. <a href="/operator/outposts#waiting">See what arrived</a></p>{{end}}
+{{if $d.TownAsks}}<p class="notice">{{count $d.TownAsks "outpost asks" "outposts ask"}} for a share in the town's certificate. <a href="/operator/town#asks">Have a look</a></p>{{end}}{{if $d.TownOffer}}<p class="notice">Another outpost offers a share in the town's certificate, so that people accept only one. <a href="/operator/town#offers">See the offer</a></p>{{end}}
 {{if $d.NeedsBackup}}<p class="notice">{{if $d.LastBackup}}The last backup is from {{date $d.LastBackup}}.{{else}}This outpost has no backup yet.{{end}} <a href="/operator/backup">Make one</a></p>{{end}}
 {{if $d.BadClock}}<p class="error">This machine's clock says {{date $d.Now}}, which is wrong. Set it, or dates on posts and certificates will be wrong too.</p>{{end}}
 {{if $d.Changed}}<div class="error"><p>These files no longer match the checksum recorded for them:</p><ul>{{range $d.Changed}}<li>{{.}}</li>{{end}}</ul></div>{{end}}

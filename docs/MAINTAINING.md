@@ -97,6 +97,34 @@ Save this as `~/Library/LaunchAgents/openoutpost.plist`, with your own folder. I
 
 Then run `launchctl load ~/Library/LaunchAgents/openoutpost.plist`. In System Settings, stop the Mac from sleeping.
 
+## Share one certificate in a town
+
+Before the app and passkeys work, people accept a certificate on their device. If your town has several outposts, they can share one, so that people do this once. It is optional. Each outpost works just as well with its own certificate, and can join later.
+
+**Start it.** Choose one outpost that is backed up and that few people can get at. Under Duties, **Certificate**, open **One certificate for the town**. Give it the name of the town, and press **Start**. Then make a backup, because only this outpost has the key.
+
+**Add the others with runners.** This takes three parcels, and a button at each end:
+
+1. The other outpost has to trust the first one, under Duties, **Outposts**. When a parcel from the first one arrives, it shows the offer. Press **Join** there.
+2. Its next parcel brings the request to the first outpost. Compare the code, and press **Add** there.
+3. The next parcel from the first outpost brings the answer. Nothing more to press.
+
+**Add one by hand.** This is quicker if you look after both. The page has the same buttons at each outpost:
+
+1. At the other outpost, download its file.
+2. At the first outpost, open that file, press **Add**, and download the file there.
+3. Back at the other outpost, open that file.
+
+The files hold no secrets, so you can carry them on your phone.
+
+Devices that accepted an outpost's own certificate before keep working. An outpost that gets a new name asks again by itself, and needs no new permission.
+
+**If the first outpost is lost,** the others go on working, but nobody can be added. Restore it from its backup, or start a new certificate somewhere else and let the others join that.
+
+**If someone may have copied a key,** from the first outpost or any other, the certificate cannot be trusted any more, and there is no way to call it back. Start over on the same page, let the others join the new one, and ask people to remove the old certificate from their devices.
+
+Whoever looks after the certificate could pretend to be any outpost in the town, but not a site on the Internet.
+
 ## Back it up
 
 **In the app.** Under Duties, **Backup**, press **Download a backup**. The outpost keeps running. Give the file a password, because it holds the key the outpost signs with, its certificate key and everyone's accounts. Write the password down. Without it nobody can open the file.

@@ -358,7 +358,7 @@ func serve(data, libDir, httpAddr, httpsAddr, name string, tell bool, every time
 			if ip := ownAddress(); ip != nil {
 				fmt.Printf("  http://%s:%s\n", ip, p)
 				if httpsAddr != "" {
-					fmt.Printf("  https://%s:%s (accept the certificate first, see the Offline page)\n", ip, port)
+					fmt.Printf("  https://%s:%s (for the app and passkeys)\n", ip, port)
 				}
 			}
 		}
@@ -371,8 +371,8 @@ func serve(data, libDir, httpAddr, httpsAddr, name string, tell bool, every time
 	if tell && httpsAddr != "" && (ip == nil && host != "localhost" || ip != nil && !ip.IsLoopback()) {
 		names.start(ip)
 		names.also(extra)
-		fmt.Printf("  https://%s:%s (accept the certificate first, see the Offline page)\n", announceName, port)
-		fmt.Printf("  https://%s:%s (only this outpost has this name)\n", s.Address(), port)
+		fmt.Printf("  http://%s:%s (open this first on every device)\n", announceName, p)
+		fmt.Printf("  https://%s:%s (for the app and passkeys, once a device is set up)\n", s.Address(), port)
 	}
 	if every != 0 {
 		fmt.Printf("\nThis is a public demo. It starts over every %s, and also when you restart it.\n", s.DemoEvery())

@@ -303,7 +303,7 @@ func TestOutpostNames(t *testing.T) {
 	}
 	hasNot(t, x.get("/operator"), "no name yet")
 	has(t, x.get("/account"), "Sign in to Longmont Library", "News for the east side")
-	has(t, x.get("/offline"), "https://"+at+":8443")
+	has(t, x.get("/setup"), "https://"+at+":8443")
 	x.form("/operator/branding", "name", "Longmont", "image_limit", "10") // people may use the address by now
 	if x.s.Address() != at {
 		t.Error(x.s.Address())

@@ -652,6 +652,52 @@
   var live = window.outpostLive;
   if (!live) fetch("/api/v1/status", { cache: "no-store" }).then(function (r) { range(r.ok ? "in" : "out"); }, function () { range("out"); });
 
+  // --- A better address ---------------------------------------------------
+  // Asking for the secure address fails quietly unless this device trusts the
+  // certificate. So people are led to the certificate first, and to the address
+  // only when it opens without a warning.
+  var better = doc.body.getAttribute("data-better"), nearBy = doc.body.getAttribute("data-near-by"), setup = $("[data-setup]"), hint = $("[data-setup-note]"), trusts = "", refused = false, safe = false, trying = null;
+  function opens(at) {
+    if (!at || !window.fetch) return Promise.resolve(false);
+    return Promise.race([fetch(at + "/api/v1/status", { cache: "no-store", credentials: "omit" }).then(function (r) { return r.json(); }).then(function (x) { return x.outpost === me; }), new Promise(function (ok) { setTimeout(ok, 8000, false); })]).catch(function () { return false; });
+  }
+  // is: "own" or "near" for the address that opens, or "none".
+  function look() {
+    if (!better) return Promise.resolve("");
+    if (!trying) trying = Promise.all([opens(better), opens(nearBy)]).then(function (x) { trying = null; trusts = x[0] ? "own" : x[1] ? "near" : "none"; tellSetup(); return trusts; });
+    return trying;
+  }
+  function tellSetup() {
+    if (hint && !setup) {
+      // Someone on https without trust went past a warning, or has an older certificate.
+      var ready = trusts === "own" || trusts === "near", show = ready || trusts === "none" && (location.protocol === "http:" || refused), later = load("setup-later", null);
+      if (later && later.is === (ready ? "ready" : "none") && Date.now() - later.at < 30 * 864e5) show = false;
+      if (!show && later && later.at > performance.timeOrigin) return; // it says where to find this
+      hint.hidden = !show; if (!show) return;
+      $("[data-setup-text]").textContent = !ready ? "Some things do not work at this address, such as the app and passkeys." : location.protocol === "http:" ? "This device is ready for the secure address." : "This outpost has an address that no other outpost shares.";
+      var a = $("[data-setup-go]"); a.textContent = ready ? "Go there" : "Set up this device";
+      a.href = ready ? (trusts === "own" ? better : nearBy) + location.pathname + location.search + location.hash : "/setup";
+      $("[data-setup-later]").onclick = function () { keep("setup-later", { is: ready ? "ready" : "none", at: Date.now() }); $("[data-setup-text]").textContent = "You can do this any time. The menu has it too:"; a.textContent = "Set up this device"; a.href = "/setup"; this.hidden = true; };
+    }
+    if (setup && trusts) {
+      var is = trusts === "none" && safe ? "near" : trusts; // the certificate is fine, but the name does not open
+      stepOne(is !== "none");
+      $("[data-ready]").hidden = is !== "own"; $("[data-near]").hidden = is !== "near";
+      each("[data-wait]", function (e) { e.hidden = is !== "none"; });
+    }
+  }
+  function stepOne(done) { var s = $("[data-step=trust]"); if (!s) return; s.querySelector("[data-done]").hidden = !done; s.querySelector("[data-todo]").hidden = done; }
+  if (setup) {
+    var ua = navigator.userAgent, device = /iPhone|iPad|iPod/.test(ua) || /Macintosh/.test(ua) && navigator.maxTouchPoints > 1 ? "ios" : /Android/.test(ua) ? "android" : /Firefox/.test(ua) ? "firefox" : /Windows/.test(ua) ? "windows" : /Macintosh/.test(ua) ? "mac" : "linux";
+    each("details[data-device]", function (e) { if (e.getAttribute("data-device") === device) { e.open = true; e.parentNode.insertBefore(e, $("details[data-device]")); } });
+    each("[data-only]", function (e) { var d = e.getAttribute("data-device"); e.hidden = d !== (device === "ios" || device === "android" ? device : "computer"); });
+    var retry = $("[data-check]");
+    if (retry) retry.onclick = function () { var o = $("[data-check-said]"); retry.disabled = true; o.textContent = "Checking"; look().then(function (is) { retry.disabled = false; o.textContent = is === "none" ? "Not yet. This device does not trust the certificate." : ""; }); };
+  }
+  look();
+  // Back from the settings, where the certificate may have been accepted.
+  if (better) doc.addEventListener("visibilitychange", function () { if (!doc.hidden && trusts !== "own") look(); });
+
   // --- What is being synced -----------------------------------------------
   // strip shows it at the top of any page: what goes on until it ends, what
   // came of it for a while, and what went wrong until it is closed. The runner
@@ -791,7 +837,7 @@
     // Registered is not yet working: wait until it is ready to answer.
     return reg.active || Promise.race([navigator.serviceWorker.ready, new Promise(function (ok, no) { setTimeout(no, 20000); })]);
   });
-  worker.catch(function () {});
+  worker.then(function () { safe = true; if (setup) { stepOne(true); tellSetup(); } }, function () { refused = true; tellSetup(); });
 
   // The video and sound of a page: the first version this browser can play,
   // with its subtitles and still picture.
@@ -1021,7 +1067,7 @@
     });
   }
   function reason(e) {
-    return e && e.message === "worker" ? "Not saved. This browser has not accepted the outpost's certificate. The Offline page explains how."
+    return e && e.message === "worker" ? "Not saved. This browser has not accepted the outpost's certificate. Set up this device, in the menu, explains how."
       : e && (e.message === "space" || e.name === "QuotaExceededError") ? "Not saved. There is not enough room on this device."
       : "Not saved. The outpost may be out of range. Try again closer to it.";
   }

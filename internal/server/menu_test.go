@@ -32,6 +32,6 @@ func TestMenu(t *testing.T) {
 	// An e-reader gets a link instead of a menu that opens.
 	x.form("/view", "view", "eink")
 	ink := x.get("/")
-	has(t, ink, `href="/menu"`, `data-keep="/bulletins /outposts /keys /x/market/ /who"`)
+	has(t, ink, `href="/menu"`, `data-keep="/bulletins /outposts /keys /setup /x/market/ /who"`)
 	hasNot(t, ink, "<details class=\"more\"")
 }

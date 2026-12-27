@@ -131,6 +131,10 @@ func (s *Server) caCert(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "application/x-x509-ca-cert")
 	w.Header().Set("Content-Disposition", `attachment; filename="outpost-ca.crt"`)
+	if r.URL.Query().Get("own") != "" { // not the one shared with other outposts
+		w.Write(s.auth.Own())
+		return
+	}
 	w.Write(s.auth.DER())
 }
 

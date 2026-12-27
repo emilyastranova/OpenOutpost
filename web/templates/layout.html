@@ -14,7 +14,7 @@
 <script src="/static/app.js?v={{.V}}" defer></script>
 <script src="/static/news.js?v={{.V}}" defer></script>
 {{block "scripts" .}}{{end}}</head>
-<body data-rendered="{{.Rendered}}" data-pulse="{{.Pulse}}" data-outpost="{{.Outpost}}" data-name="{{.Site}}"{{if .Hide}} data-hide="{{.Hide}}"{{end}}{{if .Kept}} data-keep="{{range $i, $u := .Kept}}{{if $i}} {{end}}{{$u}}{{end}}"{{end}}>
+<body data-rendered="{{.Rendered}}" data-pulse="{{.Pulse}}" data-outpost="{{.Outpost}}" data-name="{{.Site}}"{{if .Hide}} data-hide="{{.Hide}}"{{end}}{{if .Better}} data-better="{{.Better}}"{{end}}{{with .Near}} data-near-by="{{.}}"{{end}}{{if .Kept}} data-keep="{{range $i, $u := .Kept}}{{if $i}} {{end}}{{$u}}{{end}}"{{end}}>
 <a class="skip" href="#main">Skip to content</a>
 <header class="top{{if .OnDuty}} operating{{end}}"><div class="wrap">
 <a class="brand" href="/">{{if .Brand.Logo}}<img class="seal" src="/branding/{{.Brand.Logo}}" alt="" height="44">{{else}}<span class="mark" aria-hidden="true"></span>{{end}}{{.Site}}</a>
@@ -37,7 +37,7 @@
 {{template "allpages" .}}<div class="display"><h2>Display</h2>{{template "display" .}}</div></nav></details>{{end}}
 </div></header>
 <div class="strip" data-strip hidden><p><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path class="turning" d="M20 11a8 8 0 0 0-14.3-4L3.5 9.5M3.5 4v5.5h5.5M4 13a8 8 0 0 0 14.3 4l2.2-2.5M20.5 20v-5.5H15"/><path class="tick" d="M4 12.5l5.500 5.500L20 6.5"/><path class="alert" d="M12 3v11M12 19v1"/></svg><span role="status" data-strip-text></span> <span aria-hidden="true" data-strip-count></span><button type="button" data-strip-close hidden>Close</button></p></div>
-{{if .Demo}}<p class="notice demo">This is a public demo. Anyone can write here, and it starts over every {{.Demo}}. Do not post anything private.</p>{{end}}<p class="saved-copy" data-update role="status" hidden></p><p class="saved-copy" data-elsewhere role="status" hidden></p><p class="saved-copy" data-saved-copy hidden></p>
+{{if .Demo}}<p class="notice demo">This is a public demo. Anyone can write here, and it starts over every {{.Demo}}. Do not post anything private.</p>{{end}}<p class="notice setup" data-setup-note hidden><span role="status" data-setup-text></span> <a href="/setup" data-setup-go></a> <button type="button" data-setup-later>Not now</button></p><p class="saved-copy" data-update role="status" hidden></p><p class="saved-copy" data-elsewhere role="status" hidden></p><p class="saved-copy" data-saved-copy hidden></p>
 <main id="main">
 {{if .Fresh}}<div class="wrap"><div class="receipt" role="status"><p>Write down this code. You need it to change or take down what you added, and it is shown only once.</p><p class="code">{{.Fresh}}</p><p class="hint"><a href="/code">Use the code</a> when you want to change something. With an <a href="/account?new=1">account</a> you do not need codes.</p></div></div>{{end}}
 {{template "content" .}}
@@ -59,6 +59,7 @@
 {{define "allpages"}}{{if .Nav}}<div><h2>Apps</h2>{{range .Nav}}<a href="{{.URL}}"{{if eq $.Here .URL}} class="on"{{end}}>{{.Title}}</a>
 {{end}}</div>{{end}}
 <div><h2>This device</h2><a href="/offline"{{if eq .Here "/offline"}} class="on"{{end}}>Offline</a>
+<a href="/setup"{{if eq .Here "/setup"}} class="on"{{end}}>Set up this device</a>
 <a href="/write"{{if eq .Here "/write"}} class="on"{{end}}>Waiting to be sent</a></div>
 <div><h2>This outpost</h2><a href="/bulletins"{{if eq .Section "bulletins"}} class="on"{{end}}>Bulletins</a>
 {{if .Brand.HasContacts}}<a href="/contacts">Official contacts</a>

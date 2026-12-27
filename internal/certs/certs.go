@@ -44,6 +44,7 @@ type Authority struct {
 	cert *x509.Certificate
 	key  *ecdsa.PrivateKey
 	leaf map[string]*tls.Certificate
+	town town // shared with other outposts, see town.go
 }
 
 func (a *Authority) files() (cert, key string) {
@@ -77,8 +78,11 @@ func Load(dir, site string, names []string) (*Authority, error) {
 	}
 	if !a.key.PublicKey.Equal(a.cert.PublicKey) {
 		// The power went out while a new pair was being saved.
-		return a, a.issue(a.key, a.cert.Subject, a.cert.PermittedDNSDomains)
+		if err := a.issue(a.key, a.cert.Subject, a.cert.PermittedDNSDomains); err != nil {
+			return nil, err
+		}
 	}
+	a.loadTown()
 	return a, nil
 }
 
@@ -184,31 +188,31 @@ func serial() *big.Int {
 	return n
 }
 
+func private() (out []*net.IPNet) {
+	for _, c := range []string{"10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16", "127.0.0.0/8", "fc00::/7", "fe80::/10", "::1/128"} {
+		_, n, _ := net.ParseCIDR(c)
+		out = append(out, n)
+	}
+	return
+}
+
+// limited makes t an authority for these names and private addresses only.
+func limited(t *x509.Certificate, names []string) *x509.Certificate {
+	t.SerialNumber = serial()
+	// Wide dates, because either clock may be wrong.
+	t.NotBefore = time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC)
+	t.NotAfter = time.Date(2049, 12, 31, 0, 0, 0, 0, time.UTC)
+	t.IsCA, t.BasicConstraintsValid, t.KeyUsage = true, true, x509.KeyUsageCertSign
+	t.PermittedDNSDomainsCritical, t.PermittedDNSDomains, t.PermittedIPRanges = true, names, private()
+	return t
+}
+
 // issue makes the authority's certificate, saves it and starts using it.
 func (a *Authority) issue(key *ecdsa.PrivateKey, subject pkix.Name, names []string) error {
 	if err := os.MkdirAll(a.dir, 0o700); err != nil {
 		return err
 	}
-	var private []*net.IPNet
-	for _, c := range []string{"10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16", "127.0.0.0/8", "fc00::/7", "fe80::/10", "::1/128"} {
-		_, n, _ := net.ParseCIDR(c)
-		private = append(private, n)
-	}
-	t := &x509.Certificate{
-		SerialNumber: serial(),
-		Subject:      pkix.Name{CommonName: subject.CommonName},
-		// Wide dates, because either clock may be wrong.
-		NotBefore:             time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC),
-		NotAfter:              time.Date(2049, 12, 31, 0, 0, 0, 0, time.UTC),
-		IsCA:                  true,
-		BasicConstraintsValid: true,
-		MaxPathLenZero:        true,
-		KeyUsage:              x509.KeyUsageCertSign,
-
-		PermittedDNSDomainsCritical: true,
-		PermittedDNSDomains:         names,
-		PermittedIPRanges:           private,
-	}
+	t := limited(&x509.Certificate{Subject: pkix.Name{CommonName: subject.CommonName}, MaxPathLenZero: true}, names)
 	der, err := x509.CreateCertificate(rand.Reader, t, t, key.Public(), key)
 	if err != nil {
 		return err
@@ -229,20 +233,39 @@ func (a *Authority) issue(key *ecdsa.PrivateKey, subject pkix.Name, names []stri
 		return err
 	}
 	a.cert, a.key, a.leaf = cert, key, map[string]*tls.Certificate{}
+	if a.town.key != nil {
+		return a.linkSelf()
+	}
+	if a.town.link != nil && a.fits(a.town.cert, a.town.link) != nil {
+		a.town.link = nil // the key is new, so the town has to vouch for it again
+	}
 	return nil
 }
 
-// DER is the certificate people install on their devices.
+// DER is the certificate people install on their devices: the town's if the
+// outpost has a share in one, or else its own.
 func (a *Authority) DER() []byte {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.town.link != nil {
+		return a.town.cert.Raw
+	}
+	return a.cert.Raw
+}
+
+// Own is the outpost's own certificate.
+func (a *Authority) Own() []byte {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	return a.cert.Raw
 }
 
-// Fingerprint is the SHA-256 of the certificate, as devices show it.
-func (a *Authority) Fingerprint() string {
-	return strings.ReplaceAll(fmt.Sprintf("% X", sha256.Sum256(a.DER())), " ", ":")
+// Fingerprint is the SHA-256 of a certificate, as devices show it.
+func Fingerprint(der []byte) string {
+	return strings.ReplaceAll(fmt.Sprintf("% X", sha256.Sum256(der)), " ", ":")
 }
+
+func (a *Authority) Fingerprint() string { return Fingerprint(a.DER()) }
 
 // TLS returns a config that issues a certificate for whichever local address
 // a visitor used, so the outpost keeps working when its address changes.
@@ -290,7 +313,11 @@ func (a *Authority) get(h *tls.ClientHelloInfo) (*tls.Certificate, error) {
 	if err != nil {
 		return nil, err
 	}
-	c := &tls.Certificate{Certificate: [][]byte{der, a.cert.Raw}, PrivateKey: key, Leaf: leaf}
+	next := a.cert.Raw
+	if a.town.link != nil {
+		next = a.town.link.Raw // a device that knows only a.cert finds it by its name
+	}
+	c := &tls.Certificate{Certificate: [][]byte{der, next}, PrivateKey: key, Leaf: leaf}
 	a.leaf[id] = c
 	return c, nil
 }

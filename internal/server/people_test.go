@@ -361,7 +361,7 @@ func TestCertificatePage(t *testing.T) {
 	if len(told) != 3 || told[0] != x.s.Address() || len(x.s.addedNames()) != 2 {
 		t.Error(told)
 	}
-	has(t, x.get("/offline"), "library.lan")
+	has(t, x.get("/setup"), "library.lan")
 	old := x.s.auth.Fingerprint()
 	x.form("/operator/certificate", "do", "renew")
 	if x.s.auth.Fingerprint() != old {

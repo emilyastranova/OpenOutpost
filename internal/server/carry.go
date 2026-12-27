@@ -166,7 +166,7 @@ func (s *Server) pack(o order) (*packing, error) {
 		return nil, errors.New("there is too much for one parcel")
 	}
 	p.Manifest = carry.Manifest{ID: randomHex(10), Outpost: s.config().Name, Short: s.config().Short, About: s.config().Branding.Tagline, Version: s.opt.Version, Address: s.ownURL(), Made: time.Now().Unix(), For: o.For,
-		Since: since, Through: cursor, Got: got, Have: s.lib.Sums(), Count: count}
+		Since: since, Through: cursor, Got: got, Have: s.lib.Sums(), Count: count, Town: s.townNote(o.For, false)}
 	p.Files = []carry.File{{Path: "items.jsonl", Kind: carry.Items, Size: int64(len(p.items)), SHA256: sumOf(p.items)}}
 	if o.Pictures {
 		seen := map[string]bool{}
@@ -468,6 +468,11 @@ func (s *Server) receive(in io.Reader, runner string, approved bool, then ...fun
 			n.Seen, n.Acked, n.Have = p.Made, p.Got[s.net.id.Key], p.Have[:min(len(p.Have), 20000)]
 		}
 	})
+	if p.Town != nil && !rc.Runner && p.Town.Key == p.Key {
+		if _, err := s.takeTown(*p.Town, false); err != nil {
+			log.Print("the town's certificate, from ", rc.Outpost, ": ", err)
+		}
+	}
 	return rc, nil
 }
 

@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+
+	"openoutpost/internal/certs"
 )
 
 func (s *Server) certificate(w http.ResponseWriter, r *http.Request) {
@@ -13,7 +15,9 @@ func (s *Server) certificate(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) showCertificate(w http.ResponseWriter, r *http.Request, status int, d map[string]any) {
 	if s.auth != nil {
-		d["On"], d["Base"], d["Extra"], d["Own"], d["Fingerprint"], d["Port"] = true, s.auth.Base(), s.addedNames(), s.config().Address, s.auth.Fingerprint(), s.opt.HTTPSPort
+		d["On"], d["Base"], d["Extra"], d["Own"], d["Fingerprint"], d["Port"] = true, s.auth.Base(), s.addedNames(), s.config().Address, certs.Fingerprint(s.auth.Own()), s.opt.HTTPSPort
+		d["Town"] = s.townName()
+		_, d["Holds"] = s.auth.Town()
 		if d["Text"] == nil {
 			d["Text"] = strings.Join(s.addedNames(), "\n")
 		}

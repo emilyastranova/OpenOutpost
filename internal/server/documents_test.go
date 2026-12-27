@@ -61,7 +61,10 @@ func TestBasics(t *testing.T) {
 	has(t, home, "/library#basics")
 	for _, g := range basics {
 		has(t, page, "/docs/"+g.ID)
-		has(t, x.get("/docs/"+g.ID), g.Title, "/library#basics", "More basic skills", "not from an official source")
+		has(t, x.get("/docs/"+g.ID), g.Title, "/library#basics", "More basic skills")
+		if g.ID != "DEVICE" { // which is about the outpost itself
+			has(t, x.get("/docs/"+g.ID), "not from an official source")
+		}
 	}
 	hasNot(t, x.get("/kit"), "/docs/RADIO")
 	has(t, x.get("/docs/RADIO"), `href="/docs/LINKS"`, "<table")

@@ -31,6 +31,7 @@ type guide struct{ ID, File, Title, About string }
 // basics are short lessons for beginners, so that an outpost is of use before
 // anything was downloaded. They are part of the library.
 var basics = []guide{
+	{"DEVICE", "docs/basics/DEVICE.md", "Setting up your phone or computer", "Joining, the certificate, the app, passkeys, and what to do when it does not work"},
 	{"WATER", "docs/basics/WATER.md", "Safe water", "Finding, cleaning and storing it"},
 	{"ELECTRICITY", "docs/basics/ELECTRICITY.md", "Electricity basics", "Batteries, solar panels, wires and fuses, and staying safe"},
 	{"RADIO", "docs/basics/RADIO.md", "Using a two-way radio", "Handhelds, CB and ham radio: a first call, bands, antennas and Morse code"},

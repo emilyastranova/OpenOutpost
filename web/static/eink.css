@@ -68,3 +68,4 @@ code{word-wrap:break-word;word-break:break-word}.moderate button{margin-right:.4
 .all h2{font-size:1.1em;margin:1.2em 0 .2em}.all a{display:block;padding:.6em 0;border-bottom:1px solid #000}.all .display a{display:inline;border:0}
 .strip svg{display:none}.strip p{margin:0;padding:.5em 1em;border-bottom:3px solid #000;font-weight:bold}.strip button{padding:.2em .6em}
 .go>a>span{display:block}.go>a{display:block;text-decoration:none}.go>a strong{text-decoration:underline}.go .tag{display:inline-block}.flip input{width:1.6em;height:1.6em;position:absolute;right:0;top:.2em}.flip{display:block;position:relative;padding-right:2.4em}
+.notice.setup{border-width:0 0 3px;margin:0}.notice.setup a{font-weight:bold;margin:0 .6em}.steps details{margin:.6em 0}.steps>li{margin:0 0 1.2em}

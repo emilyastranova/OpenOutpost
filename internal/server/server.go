@@ -423,6 +423,7 @@ type view struct {
 	BrandV               string
 	Data                 any
 	Demo                 string // how often a public demo starts over, or ""
+	Better, Near         string // secure addresses that would serve this visitor better, or ""
 }
 
 func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, page, title, section string, data any) {
@@ -440,7 +441,7 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, page
 		Rendered: time.Now().Unix(), Data: data, Demo: s.DemoEvery(), Pulse: pulse,
 	}
 	if v.Eink { // where the menu is a page of its own, the app cannot see what is in it
-		v.Kept = append([]string{"/bulletins", "/outposts", "/keys"}, v.Kept...)
+		v.Kept = append([]string{"/bulletins", "/outposts", "/keys", "/setup"}, v.Kept...)
 		for _, n := range v.Nav {
 			v.Kept = append(v.Kept, n.URL)
 		}
@@ -451,6 +452,7 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, page
 			v.Kept = append(v.Kept, "/contacts")
 		}
 	}
+	v.Better, v.Near = s.betterURL(r)
 	v.Face = faceURL(v.User)
 	v.OnDuty, v.Serves = v.Duty != 0, v.Demo == "" && v.User.Duty() != 0
 	if v.Duties.Liaison() {
@@ -488,7 +490,11 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, page
 	}
 	h := w.Header()
 	h.Set("Content-Type", "text/html; charset=utf-8")
-	h.Set("Content-Security-Policy", pageCSP)
+	csp := pageCSP
+	if v.Better != "" { // to see if the device trusts the certificate
+		csp += strings.TrimRight("; connect-src 'self' "+v.Better+" "+v.Near, " ")
+	}
+	h.Set("Content-Security-Policy", csp)
 	h.Set("Cache-Control", "no-cache")
 	h.Set("Content-Language", l.code())
 	h.Add("Vary", "Accept-Language")
@@ -686,6 +692,9 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("POST /account/passkey/{step}", s.passkey)
 	m.HandleFunc("GET /operator/certificate", s.need(accounts.Technician, s.certificate))
 	m.HandleFunc("POST /operator/certificate", s.need(accounts.Technician, s.certificateSave))
+	m.HandleFunc("GET /operator/town", s.need(accounts.Technician, s.town))
+	m.HandleFunc("POST /operator/town", s.need(accounts.Technician, s.townSave))
+	m.HandleFunc("GET /operator/town/file", s.need(accounts.Technician, s.townFile))
 	m.HandleFunc("GET /operator/accounts", s.need(accounts.Steward, s.accountsPage))
 	m.HandleFunc("GET /operator/accounts/{username}", s.need(accounts.Steward, s.rolesPage))
 	m.HandleFunc("POST /operator/accounts", s.need(accounts.Steward, s.accountsSave))
@@ -742,6 +751,7 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("GET /offline", s.offline)
 	m.HandleFunc("GET /export", s.export)
 	m.HandleFunc("GET /outpost-ca.crt", s.caCert)
+	m.HandleFunc("GET /setup", s.setup)
 	m.HandleFunc("GET /docs/{name}", s.guidePage)
 	m.HandleFunc("GET /docs/images/{name}", s.guidePicture)
 	m.HandleFunc("GET /docs", func(w http.ResponseWriter, r *http.Request) { http.Redirect(w, r, "/kit", http.StatusSeeOther) })
@@ -803,6 +813,9 @@ func (s *Server) Handler() http.Handler {
 				limit = maxUpload
 				// Photos can take a while over a weak signal.
 				http.NewResponseController(w).SetReadDeadline(time.Now().Add(10 * time.Minute))
+			}
+			if r.URL.Path == "/operator/town" { // a file with a part for every outpost
+				limit = 2 << 20
 			}
 			if isParcel(r) || isLarge(r) {
 				r.Body = steady{r.Body, http.NewResponseController(w)}

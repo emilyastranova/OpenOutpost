@@ -90,6 +90,7 @@ type network struct {
 	Mine     map[string]mine   `json:"mine"`    // by plugin/id
 	People   map[string]away   `json:"people"`  // by key/username
 	Sent     map[string]mine   `json:"sent"`    // descriptions of people here, by username
+	Town     townState         `json:"town"`    // sharing one certificate
 
 	counts  map[string][]map[string]int // reactions, by post; made when needed
 	names   map[string]int              // how many outposts go by each name
