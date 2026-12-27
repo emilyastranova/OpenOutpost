@@ -44,7 +44,7 @@ There is no app yet, but the program runs in [Termux](https://termux.dev). Use 0
 
 ```
 termux-setup-storage
-cp ~/storage/downloads/openoutpost-0.1.3-android-arm64 ~/openoutpost
+cp ~/storage/downloads/openoutpost-0.1.4-android-arm64 ~/openoutpost
 chmod +x ~/openoutpost
 ./openoutpost
 ```

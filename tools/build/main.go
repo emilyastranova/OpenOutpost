@@ -40,7 +40,7 @@ var parts = strings.Fields(`.gitignore .github CONTRIBUTING.md LICENSE README.md
  starter-library tools vendor web`)
 
 // Change this before tagging a release. See docs/DEVELOPING.md.
-var version = "0.1.3"
+var version = "0.1.4"
 
 func main() {
 	if v := os.Getenv("VERSION"); v != "" {
