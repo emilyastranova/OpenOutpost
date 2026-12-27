@@ -258,6 +258,10 @@ Under **More**, **Outposts**, anyone can hide outposts they do not want to hear 
 - Reminders, read marks and greyed-out links need scripts. Greying out also needs the offline app, so HTTPS.
 - Pages in the menu are refreshed on the phone at most every ten minutes while in range.
 
+## Made with help from AI
+
+Large language models (LLMs) were used to assist in developing this project, including its code, guides and translations. They can make mistakes that look right. Try things out before you rely on them, and please [report what is wrong](https://github.com/emilyastranova/OpenOutpost/issues).
+
 ## Help out
 
 Testing on real devices, checking translations and lessons, plugins and code are all welcome. [Contributing](CONTRIBUTING.md) says how.
