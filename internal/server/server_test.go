@@ -107,7 +107,7 @@ func (x *site) form(path string, kv ...string) (int, string) {
 	x.s.limit = limiter{}
 	v := url.Values{}
 	for i := 0; i < len(kv); i += 2 {
-		v.Set(kv[i], kv[i+1])
+		v.Add(kv[i], kv[i+1])
 	}
 	r, b := x.do("POST", path, "application/x-www-form-urlencoded", v.Encode())
 	return r.StatusCode, b

@@ -27,12 +27,10 @@ func (x *site) role(name, do string) {
 		}
 	}
 	switch {
-	case do == "operator" || do == "member":
-		for i := range Roles { // the steward role goes last
-			try("do", map[string]string{"operator": "give", "member": "take"}[do], "role", Roles[len(Roles)-1-i].ID)
-		}
+	case do == "member":
+		try("do", "none")
 	case accounts.Role(do) != 0:
-		try("do", "give", "role", do)
+		try("do", "roles", "role", do)
 	default:
 		try("do", do)
 	}
@@ -51,7 +49,7 @@ func TestOperatorRole(t *testing.T) {
 			}
 		}
 		for _, f := range [][]string{{"/operator/moderate", "target", post, "action", "hide", "reason", "spam"}, {"/operator/accounts", "id", x.id("Bo"), "do", "suspend"},
-			{"/operator/accounts", "id", x.id("Ann"), "do", "give", "role", "steward"}, {"/bulletins", "title", "Fake", "body", "x"}, {"/operator/outposts", "do", "delete", "file", "x.parcel"}} {
+			{"/operator/accounts", "id", x.id("Ann"), "do", "operator"}, {"/operator/accounts", "id", x.id("Ann"), "do", "roles", "role", "steward"}, {"/bulletins", "title", "Fake", "body", "x"}, {"/operator/outposts", "do", "delete", "file", "x.parcel"}} {
 			if st, _ := v.form(f[0], f[1:]...); st != 403 {
 				t.Error(why, f, st)
 			}
@@ -74,7 +72,7 @@ func TestOperatorRole(t *testing.T) {
 	closed(ann, "normal view")
 	has(t, ann.get("/operator"), "Go on duty")
 	hasNot(t, ann.get("/board/"+post), "/operator/moderate")
-	has(t, x.visitor().get("/people/ann"), "Steward</span>", "Librarian</span>")
+	has(t, x.visitor().get("/people/ann"), "Operator</span>")
 
 	if st, page := ann.form("/operator/view", "as", "operator", "back", "/board/"+post); st != 200 || !strings.Contains(page, "/operator/moderate") {
 		t.Error("no operator view:", st)

@@ -16,8 +16,10 @@ A technician needs nearly as much trust as a steward. A backup holds everything 
 ## Getting started
 
 1. Make an account.
-2. Open **Duties** at the foot of the page, enter the operator password, and tick **Give my account every role**.
-3. Open Duties, **Accounts and roles**, and give others their part. A last day is optional, for someone who fills in.
+2. Open **Duties** at the foot of the page, enter the operator password, and tick **Make my account an operator**.
+3. Open Duties, **Accounts and roles**, and choose **Give a role** next to someone. The same button is on their profile. Tick everything they may do. Each role says what it covers, and can have a last day for someone who fills in.
+
+Someone with every role is called an **operator**. **Make them an operator** on the same page gives all six at once.
 
 Aim for three stewards. If one is away and another loses their phone, one is left.
 
@@ -41,7 +43,7 @@ Whoever opens the address of something hidden sees who hid it and why. The perso
 If there is more than one steward, these wait until another one agrees, for up to 30 days:
 
 - Deleting something for good
-- Making someone a steward, or taking that role away
+- Making someone a steward, or taking that role away. If other roles are given at the same time, those count at once
 
 A steward can step down alone, unless they are the last one without an end date. A steward cannot suspend another, delete their account or make them a new recovery code.
 

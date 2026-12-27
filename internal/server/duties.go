@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -47,7 +48,12 @@ func roleName(id string) string {
 	return ""
 }
 
+const operator = "Operator" // what someone with every role is called
+
 func roleNames(d accounts.Duty) (out []string) {
+	if d.All() {
+		return []string{operator}
+	}
 	for _, x := range Roles {
 		if d&x.Duty != 0 {
 			out = append(out, x.Name)
@@ -67,6 +73,9 @@ func heldRoles(a *accounts.Account) (out []heldRole) {
 		if d&x.Duty != 0 {
 			out = append(out, heldRole{x.ID, x.Name, a.Roles[x.ID]})
 		}
+	}
+	if d.All() && !slices.ContainsFunc(out, func(x heldRole) bool { return x.Until != out[0].Until }) {
+		return []heldRole{{"operator", operator, out[0].Until}}
 	}
 	return
 }
@@ -126,13 +135,21 @@ type entry struct {
 	Reason string `json:"reason,omitempty"`
 	Note   string `json:"note,omitempty"`
 	Person string `json:"person,omitempty"` // who got or lost a role
-	Given  string `json:"given,omitempty"`  // which one
+	Given  string `json:"given,omitempty"`  // which ones, with commas between them
 	Until  int64  `json:"until,omitempty"`
 	With   string `json:"with,omitempty"` // the steward who agreed
 }
 
-func (e entry) RoleName() string  { return roleName(e.Role) }
-func (e entry) GivenName() string { return roleName(e.Given) }
+func (e entry) RoleName() string { return roleName(e.Role) }
+
+// Gave is the set of roles that were given or taken.
+func (e entry) Gave() (d accounts.Duty) {
+	for id := range strings.SplitSeq(e.Given, ",") {
+		d |= accounts.Role(id)
+	}
+	return
+}
+func (e entry) GivenNames() []string { return roleNames(e.Gave()) }
 func (e entry) ReasonName() string {
 	if e.Reason == "other" {
 		return ""
@@ -547,59 +564,211 @@ func (s *Server) carryOut(e entry, what, target string, until int64) error {
 			delete(s.book.Hidden, target)
 		})
 	case "give", "take":
-		return s.setRole(e, target, "steward", what == "give", until)
+		if what == "give" {
+			return s.setRoles(e, target, map[string]int64{"steward": until}, nil)
+		}
+		return s.setRoles(e, target, nil, []string{"steward"})
 	}
 	return errors.New("unknown action")
 }
 
-func (s *Server) setRole(e entry, id, role string, on bool, until int64) error {
+// keepsSteward refuses a change after which nobody could give out roles. The
+// operator password may do it all the same.
+func (s *Server) keepsSteward(e entry, id string, give map[string]int64, take []string) error {
+	until, on := give["steward"]
+	if (on && until != 0 || slices.Contains(take, "steward")) && s.lastSteward(id) && e.Role != "" {
+		return errLastSteward
+	}
+	return nil
+}
+
+func (s *Server) setRoles(e entry, id string, give map[string]int64, take []string) error {
 	a := s.acc.Get(id)
 	if a == nil {
 		return accounts.ErrGone
 	}
-	if role == "steward" && s.lastSteward(id) && (!on || until != 0) && e.Role != "" {
-		return errLastSteward
-	}
-	if err := s.acc.SetRole(id, role, on, until); err != nil {
+	if err := s.keepsSteward(e, id, give, take); err != nil {
 		return err
 	}
-	e.What, e.Person, e.Given, e.Until = "give", a.Username, role, until
-	if !on {
-		e.What = "take"
+	if err := s.acc.SetRoles(id, give, take); err != nil {
+		return err
 	}
-	s.note(e)
+	e.Person = a.Username
+	if len(take) > 0 {
+		e.What, e.Given = "take", strings.Join(take, ",")
+		s.note(e)
+	}
+	ends := map[int64][]string{} // those that end together are one entry
+	for _, role := range accounts.RoleIDs {
+		if until, ok := give[role]; ok {
+			ends[until] = append(ends[until], role)
+		}
+	}
+	for _, until := range slices.Sorted(maps.Keys(ends)) {
+		e.What, e.Given, e.Until = "give", strings.Join(ends[until], ","), until
+		s.note(e)
+	}
 	return nil
 }
 
-// roleSave gives or takes a role. Another steward has to agree if it is about
-// who else is one, unless there is none.
-func (s *Server) roleSave(r *http.Request, id string) (waits bool, err error) {
-	role, on := r.FormValue("role"), r.FormValue("do") == "give"
-	if roleName(role) == "" {
-		return false, errors.New("choose a role")
+func lastDay(until int64) string {
+	if until == 0 {
+		return ""
 	}
-	until := int64(0)
-	if d := strings.TrimSpace(r.FormValue("until")); on && d != "" {
-		t, err := time.ParseInLocation(time.DateOnly, d, time.Local)
-		if err != nil {
-			return false, errors.New("write the last day as year, month and day, such as 2027-03-01")
+	return time.Unix(until, 0).Format(time.DateOnly)
+}
+
+func endOf(day string) (int64, error) {
+	if day == "" {
+		return 0, nil
+	}
+	t, err := time.ParseInLocation(time.DateOnly, day, time.Local)
+	if err != nil {
+		return 0, errors.New("write the last day as year, month and day, such as 2027-03-01")
+	}
+	until := t.AddDate(0, 0, 1).Unix() - 1
+	if until < time.Now().Unix() {
+		return 0, errors.New("that day has passed")
+	}
+	return until, nil
+}
+
+// rolesAsked reads which roles to give and take from the form. It says which
+// ones were ticked before, so that only what someone changed is changed, even
+// if another steward was faster.
+func rolesAsked(r *http.Request, a *accounts.Account) (give map[string]int64, take []string, err error) {
+	give = map[string]int64{}
+	switch r.FormValue("do") {
+	case "operator":
+		for _, role := range accounts.RoleIDs {
+			if !a.Lasting(role) {
+				give[role] = 0
+			}
 		}
-		if until = t.AddDate(0, 0, 1).Unix() - 1; until < time.Now().Unix() {
-			return false, errors.New("that day has passed")
+		return
+	case "none":
+		return give, a.Duty().IDs(), nil
+	}
+	was := map[string]string{}
+	for _, x := range r.Form["was"] {
+		role, day, _ := strings.Cut(x, "=")
+		was[role] = day
+	}
+	ticked := r.Form["role"]
+	if len(ticked)+len(was) == 0 {
+		return nil, nil, errors.New("choose a role")
+	}
+	for _, role := range ticked {
+		if accounts.Role(role) == 0 {
+			return nil, nil, errors.New("choose a role")
+		}
+		day := strings.TrimSpace(r.FormValue("until-" + role))
+		if old, ok := was[role]; ok && old == day {
+			continue
+		}
+		if give[role], err = endOf(day); err != nil {
+			return nil, nil, err
 		}
 	}
-	a, u := s.acc.Get(id), s.user(r)
-	if a == nil {
-		return false, accounts.ErrGone
+	for _, role := range accounts.RoleIDs {
+		if _, ok := was[role]; ok && a.Duty()&accounts.Role(role) != 0 && !slices.Contains(ticked, role) {
+			take = append(take, role)
+		}
 	}
-	if on && a.Suspended {
+	return
+}
+
+// rolesSave gives and takes roles. Another steward has to agree if it is about
+// who else is one, unless there is none. The other roles do not wait for that.
+func (s *Server) rolesSave(r *http.Request, a *accounts.Account) (waits bool, err error) {
+	give, take, err := rolesAsked(r, a)
+	if err != nil {
+		return false, err
+	}
+	if a.Suspended && len(give) > 0 {
 		return false, errors.New("that account is suspended")
 	}
-	self := u != nil && u.ID == id
-	if role == "steward" && !s.alone(r) && !(self && !on) {
-		return true, s.propose(r, r.FormValue("do"), id, until)
+	e := s.signed(r, accounts.Steward, "")
+	if err := s.keepsSteward(e, a.ID, give, take); err != nil {
+		return false, err
 	}
-	return false, s.setRole(s.signed(r, accounts.Steward, ""), id, role, on, until)
+	u, what := s.user(r), ""
+	until, on := give["steward"]
+	if s.alone(r) {
+		// nobody else could agree
+	} else if on {
+		what = "give"
+		delete(give, "steward")
+	} else if i := slices.Index(take, "steward"); i >= 0 && (u == nil || u.ID != a.ID) {
+		what = "take"
+		take = slices.Delete(take, i, i+1)
+	}
+	if len(give)+len(take) > 0 {
+		if err := s.setRoles(e, a.ID, give, take); err != nil {
+			return false, err
+		}
+	}
+	if what == "" {
+		return false, nil
+	}
+	if s.stewardWaits(a.ID) != "" && r.FormValue("do") != "roles" {
+		return true, nil // it was asked for before
+	}
+	return true, s.propose(r, what, a.ID, until)
+}
+
+// stewardWaits tells if giving someone the steward role, or taking it, waits
+// for another steward.
+func (s *Server) stewardWaits(id string) string {
+	for _, p := range s.book.waiting() {
+		if p.Target == id && (p.What == "give" || p.What == "take") {
+			return p.What
+		}
+	}
+	return ""
+}
+
+type roleChoice struct {
+	roleInfo
+	Had, On  bool
+	Was, Day string // the last day, as in the form
+	Waits    string // "give" or "take", until another steward agrees
+}
+
+func (s *Server) rolesPage(w http.ResponseWriter, r *http.Request) {
+	a := s.acc.ByName(r.PathValue("username"))
+	if a == nil || a.Username != r.PathValue("username") {
+		s.notFound(w, r)
+		return
+	}
+	s.showRoles(w, r, 200, a, nil)
+}
+
+// showRoles is the page for choosing what someone may do. After a mistake it
+// keeps what was ticked.
+func (s *Server) showRoles(w http.ResponseWriter, r *http.Request, status int, a *accounts.Account, problem error) {
+	var list []roleChoice
+	waits := s.stewardWaits(a.ID)
+	for _, x := range Roles {
+		c := roleChoice{roleInfo: x, Had: a.Duty()&x.Duty != 0}
+		if c.Had {
+			c.Was = lastDay(a.Roles[x.ID])
+		}
+		c.On, c.Day = c.Had, c.Was
+		if x.ID == "steward" {
+			c.Waits = waits
+		}
+		if problem != nil && r.FormValue("do") == "roles" && c.Waits == "" {
+			c.On, c.Day = slices.Contains(r.Form["role"], x.ID), r.FormValue("until-"+x.ID)
+		}
+		list = append(list, c)
+	}
+	d := map[string]any{"A": a, "List": list, "Now": heldRoles(a), "Operator": a.Duty().All() || waits == "give", "Alone": s.alone(r),
+		"Saved": r.URL.Query().Get("saved") != "", "Asked": r.URL.Query().Get("saved") == "asked", "Today": time.Now().Format(time.DateOnly)}
+	if problem != nil {
+		d["Error"] = full(problem)
+	}
+	s.render(w, r, status, "roles", "Roles", "operator", d)
 }
 
 // --- Pausing --------------------------------------------------------------
@@ -686,8 +855,10 @@ func (s *Server) dutyNews(r *http.Request) (out []newsItem) {
 		}
 	}
 	for _, e := range log {
-		if e.What == "give" && e.Person == u.Username && e.Who != u.ID && u.Duty()&accounts.Role(e.Given) != 0 {
-			add("role:"+e.Given, e.Time, "Your roles", "You have a new role", e.GivenName(), "/who")
+		if d := e.Gave() & u.Duty(); e.What == "give" && e.Person == u.Username && e.Who != u.ID {
+			for _, n := range roleNames(d) {
+				add("role:"+strings.ToLower(n), e.Time, "Your roles", "You have a new role", n, "/who")
+			}
 		}
 	}
 	d := s.duties(r)

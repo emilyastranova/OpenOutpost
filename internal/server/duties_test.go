@@ -164,7 +164,13 @@ func TestStewards(t *testing.T) {
 	bo, cy := x.join("Bo"), x.join("Cy")
 	give := func(v *site, name, do, role string, more ...string) (int, string) {
 		t.Helper()
-		return v.form("/operator/accounts", append([]string{"id", x.id(name), "do", do, "role", role}, more...)...)
+		kv := []string{"id", x.id(name), "do", "roles"}
+		if do == "take" {
+			kv = append(kv, "was", role+"=")
+		} else {
+			kv = append(kv, "role", role)
+		}
+		return v.form("/operator/accounts", append(kv, more...)...)
 	}
 	is := func(name string, d accounts.Duty, why string) {
 		t.Helper()
@@ -173,7 +179,7 @@ func TestStewards(t *testing.T) {
 		}
 	}
 	// The last one stays.
-	for _, do := range [][]string{{"take"}, {"give", "until", "2090-01-01"}} {
+	for _, do := range [][]string{{"take"}, {"give", "until-steward", "2090-01-01"}} {
 		if st, page := give(ann, "Ann", do[0], "steward", do[1:]...); st != 400 || !strings.Contains(page, "without an end date") {
 			t.Error(do, st)
 		}
@@ -199,7 +205,7 @@ func TestStewards(t *testing.T) {
 		return ""
 	}
 	_, page := give(ann, "Cy", "give", "steward")
-	has(t, page, "Another steward has to agree")
+	has(t, page, "waits until another steward agrees", "before they get this role")
 	is("Cy", 0, "before the second agreed")
 	if st, _ := give(ann, "Cy", "give", "steward"); st != 400 {
 		t.Error("asked twice:", st)
@@ -280,11 +286,11 @@ func TestRoleEnds(t *testing.T) {
 	ann, bo := x.with("Ann", "steward"), x.join("Bo")
 	day := time.Now().AddDate(0, 0, 3).Format(time.DateOnly)
 	for _, bad := range []string{"tomorrow", "2020-01-01"} {
-		if st, _ := ann.form("/operator/accounts", "id", x.id("Bo"), "do", "give", "role", "moderator", "until", bad); st != 400 {
+		if st, _ := ann.form("/operator/accounts", "id", x.id("Bo"), "do", "roles", "role", "moderator", "until-moderator", bad); st != 400 {
 			t.Error(bad, st)
 		}
 	}
-	ann.form("/operator/accounts", "id", x.id("Bo"), "do", "give", "role", "moderator", "until", day)
+	ann.form("/operator/accounts", "id", x.id("Bo"), "do", "roles", "role", "moderator", "until-moderator", day)
 	until := x.s.acc.ByName("Bo").Roles["moderator"]
 	if got := time.Unix(until, 0).Format(time.DateOnly); got != day {
 		t.Error("ends", got)
@@ -484,4 +490,97 @@ func TestDutyBookLimits(t *testing.T) {
 	if _, err := openDutyBook(filepath.Dir(b.file)); err == nil {
 		t.Error("opened a damaged file")
 	}
+}
+
+// Several roles go together, and only what someone changed is changed.
+func TestSeveralRoles(t *testing.T) {
+	x := start(t)
+	ann, bo := x.with("Ann", "steward"), x.join("Bo")
+	set := func(v *site, name string, kv ...string) (int, string) {
+		t.Helper()
+		return v.form("/operator/accounts", append([]string{"id", x.id(name), "do", "roles"}, kv...)...)
+	}
+	is := func(name, want, why string) {
+		t.Helper()
+		if got := strings.Join(x.s.acc.ByName(name).Duty().IDs(), " "); got != want {
+			t.Errorf("%s: %s is %q, not %q", why, name, got, want)
+		}
+	}
+	page := ann.get("/operator/accounts/bo")
+	for _, y := range Roles {
+		has(t, page, y.Name, `name="role" value="`+y.ID+`"`)
+	}
+	has(t, page, "Make Bo an operator")
+	has(t, ann.get("/people/bo"), "/operator/accounts/bo")
+	hasNot(t, bo.get("/people/bo"), "/operator/accounts/bo")
+	if r, _ := bo.do("GET", "/operator/accounts/bo", "", ""); r.StatusCode != 403 {
+		t.Error(r.StatusCode)
+	}
+	if r, _ := ann.do("GET", "/operator/accounts/nobody", "", ""); r.StatusCode != 404 {
+		t.Error(r.StatusCode)
+	}
+
+	day := time.Now().AddDate(0, 0, 3).Format(time.DateOnly)
+	set(ann, "Bo", "role", "moderator", "role", "librarian", "role", "announcer", "until-announcer", day)
+	is("Bo", "moderator librarian announcer", "three at once")
+	if a := x.s.acc.ByName("Bo"); a.Roles["announcer"] == 0 || a.Roles["moderator"] != 0 {
+		t.Error(a.Roles)
+	}
+	has(t, x.visitor().get("/who"), "Moderator, Librarian")
+	has(t, ann.get("/operator/accounts/bo"), `value="announcer=`+day+`"`)
+
+	// A mistake changes nothing and keeps what was ticked.
+	st, page := set(ann, "Bo", "was", "moderator=", "role", "liaison", "until-liaison", "2020-01-01")
+	if st != 400 || !strings.Contains(page, `value="liaison" checked`) || strings.Contains(page, `value="moderator" checked`) {
+		t.Error("after a mistake:", st)
+	}
+	is("Bo", "moderator librarian announcer", "after a mistake")
+
+	// From a page that was opened before someone else gave the librarian role.
+	set(ann, "Bo", "was", "moderator=", "was", "announcer="+day, "role", "announcer", "until-announcer", day, "role", "liaison")
+	is("Bo", "librarian announcer liaison", "one swapped")
+
+	// Alone, one steward makes an operator, which also ends the last days.
+	ann.form("/operator/accounts", "id", x.id("Bo"), "do", "operator")
+	if a := x.s.acc.ByName("Bo"); !a.Duty().All() || a.Roles["announcer"] != 0 {
+		t.Error("no operator:", a.Roles)
+	}
+	page = x.visitor().get("/people/bo")
+	has(t, page, ">Operator<")
+	hasNot(t, page, "Librarian")
+	hasNot(t, ann.get("/operator/accounts/bo"), "Make Bo an operator")
+	has(t, bo.get("/new"), "You have a new role")
+
+	// With two stewards, only that role waits.
+	cy := x.join("Cy")
+	_, page = ann.form("/operator/accounts", "id", x.id("Cy"), "do", "operator")
+	has(t, page, "waits until another steward agrees")
+	hasNot(t, page, "Make Cy an operator")
+	is("Cy", "moderator librarian announcer liaison technician", "before the second agreed")
+	if st, _ := ann.form("/operator/accounts", "id", x.id("Cy"), "do", "operator"); st != 200 || len(x.s.book.waiting()) != 1 {
+		t.Error("asked again:", st, len(x.s.book.waiting()))
+	}
+	set(ann, "Cy", "was", "librarian=", "was", "moderator=", "role", "moderator")
+	is("Cy", "moderator announcer liaison technician", "others can change meanwhile")
+	bo.form("/operator/view", "as", "operator")
+	bo.form("/operator/agree", "id", x.s.book.waiting()[0].ID, "do", "agree")
+	is("Cy", "steward moderator announcer liaison technician", "both agreed")
+
+	// Everything goes, except that a steward cannot do that to another alone.
+	ann.form("/operator/accounts", "id", x.id("Cy"), "do", "none")
+	is("Cy", "steward", "one steward took everything")
+	cy.form("/operator/view", "as", "operator")
+	cy.form("/operator/accounts", "id", x.id("Cy"), "do", "none")
+	is("Cy", "", "stepped down")
+
+	// The last steward cannot leave, and then nothing else changes either.
+	bo.form("/operator/accounts", "id", x.id("Bo"), "do", "none")
+	set(ann, "Ann", "role", "moderator")
+	if st, _ := ann.form("/operator/accounts", "id", x.id("Ann"), "do", "none"); st != 400 {
+		t.Error("the last steward left:", st)
+	}
+	is("Ann", "steward moderator", "the last steward")
+	bo.form("/account", "do", "roles", "id", x.id("Bo"), "role", "steward")
+	bo.form("/operator/accounts", "id", x.id("Bo"), "do", "operator")
+	is("Bo", "", "helped themselves")
 }

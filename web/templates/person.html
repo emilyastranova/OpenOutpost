@@ -3,6 +3,7 @@
 {{if $d.Paused}}<p class="notice">Posting is paused until {{date $d.PausedUntil}}.</p>{{end}}
 {{if $d.Home}}<aside class="prov community" aria-label="Where this person is from"><p>{{$d.Name}} has an account at <strong>{{$d.Home}}</strong>, not here.{{with $d.HomeAbout}} That outpost says it is for: {{.}}.{{end}}</p>{{if not $d.Trusted}}<p class="warn">Nobody here has confirmed that outpost.</p>{{end}}<p class="fp">Outpost {{$d.HomeCode}}. <a href="/outposts#{{$d.HomeCode}}">About it</a></p></aside>{{end}}
 {{with $d.Bio}}<div class="prose bio">{{.}}</div>{{end}}
+{{if and $d.Account .Duty.Steward}}<p><a class="button" href="/operator/accounts/{{$d.Username}}">{{if $d.Roles}}Change roles{{else}}Give a role{{end}}</a></p>{{end}}
 {{if $d.Self}}<p><a class="button" href="/account">Change this page</a></p>{{end}}
 {{if $d.Contacts}}<section><h2>How to reach {{$d.Name}}</h2><ul class="list">{{range $d.Contacts}}<li class="item"><strong>{{.Name}}</strong><p class="detail way">{{if .Link}}<a href="{{.Link}}">{{.Detail}}</a>{{else}}{{.Detail}}{{end}}</p></li>{{end}}</ul></section>
 {{else if $d.Has}}<p><a href="/account?back={{.Here}}">Sign in</a> to see how to reach {{$d.Name}}.</p>{{end}}

@@ -164,7 +164,7 @@ Browsers only allow offline web apps on secure sites, and public certificates ne
 
 ## Accounts and passkeys
 
-People make an account on the sign-in page with a username and a passkey, so there is no password to remember. A password is the other choice, and either can be added or removed later. Everyone gets a recovery code to keep on paper. If they lose that too, the operator can give them a new one under Duties, **Accounts**. The same page can suspend an account, close sign-ups, or limit posting to people with an account.
+People make an account on the sign-in page with a username and a passkey, so there is no password to remember. A password is the other choice, and either can be added or removed later. Everyone gets a recovery code to keep on paper. If they lose that too, the operator can give them a new one under Duties, **Accounts and roles**. The same page can suspend an account, close sign-ups, or limit posting to people with an account.
 
 Browsers only allow passkeys on secure sites with a name, never at a number such as 192.168.1.5. So the outpost answers to `outpost.local` on the network. After accepting the certificate, visitors open `https://outpost.local:8443`. At other addresses the forms ask for a password, which works everywhere. A passkey works only at the address where it was made, so someone who uses several needs one for each, or a password. If another device should have that name, start the outpost with `-announce=false`.
 
@@ -185,7 +185,7 @@ Several people can look after an outpost, each with their own part of the work. 
 | **Liaison** | Other outposts, waiting parcels, links and signing keys |
 | **Technician** | Backups, the certificate, plugins and the app shelf |
 
-To start, make an account, open **Duties** at the foot of the page, enter the operator password once and tick **Give my account every role**. Then share the work under Duties, **Accounts and roles**. What people decide is signed and listed for everyone under **Who does what**. [Sharing the work](docs/ROLES.md) explains second looks, what takes two stewards, and what the password is for.
+To start, make an account, open **Duties** at the foot of the page, enter the operator password once and tick **Make my account an operator**. Then share the work under Duties, **Accounts and roles**: tick what someone may do, or make them an operator too. What people decide is signed and listed for everyone under **Who does what**. [Sharing the work](docs/ROLES.md) explains second looks, what takes two stewards, and what the password is for.
 
 ### Several outposts
 

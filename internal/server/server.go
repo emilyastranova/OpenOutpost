@@ -670,6 +670,7 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("GET /operator/certificate", s.need(accounts.Technician, s.certificate))
 	m.HandleFunc("POST /operator/certificate", s.need(accounts.Technician, s.certificateSave))
 	m.HandleFunc("GET /operator/accounts", s.need(accounts.Steward, s.accountsPage))
+	m.HandleFunc("GET /operator/accounts/{username}", s.need(accounts.Steward, s.rolesPage))
 	m.HandleFunc("POST /operator/accounts", s.need(accounts.Steward, s.accountsSave))
 	m.HandleFunc("POST /keys", s.keyAdd)
 

@@ -819,8 +819,7 @@ func (s *Server) accountsPage(w http.ResponseWriter, r *http.Request) {
 func (s *Server) showAccounts(w http.ResponseWriter, r *http.Request, status int, d map[string]any) {
 	c := s.config()
 	d["List"], d["AccountsOnly"], d["NoSignUp"], d["Today"] = s.acc.List(), c.AccountsOnly, c.NoSignUp, time.Now().Unix()/86400*86400
-	d["Roles"], d["Alone"], d["Asked"] = Roles, s.alone(r), r.URL.Query().Get("asked") != ""
-	s.render(w, r, status, "accounts", "Accounts", "operator", d)
+	s.render(w, r, status, "accounts", "Accounts and roles", "operator", d)
 }
 
 func (s *Server) accountsSave(w http.ResponseWriter, r *http.Request) {
@@ -852,15 +851,17 @@ func (s *Server) accountsSave(w http.ResponseWriter, r *http.Request) {
 	e := s.signed(r, accounts.Steward, do)
 	var err error
 	switch do {
-	case "give", "take":
-		waits, err := s.roleSave(r, id)
+	case "roles", "operator", "none":
+		waits, err := s.rolesSave(r, a)
 		if err != nil {
-			fail(err)
+			s.showRoles(w, r, 400, s.acc.Get(id), err)
 			return
 		}
-		to := "/operator/accounts"
+		to := "/operator/accounts/" + a.Username + "?saved=1"
 		if waits {
-			to += "?asked=1"
+			to = "/operator/accounts/" + a.Username + "?saved=asked"
+		} else if self && !s.duty(r).Steward() {
+			to = "/operator" // they gave up the role that opens the page
 		}
 		http.Redirect(w, r, to, http.StatusSeeOther)
 		return

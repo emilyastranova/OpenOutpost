@@ -41,6 +41,10 @@ func (d Duty) Announcer() bool  { return d&Announcer != 0 }
 func (d Duty) Liaison() bool    { return d&Liaison != 0 }
 func (d Duty) Technician() bool { return d&Technician != 0 }
 
+// All reports whether every role is in the set. Someone like that is called an
+// operator.
+func (d Duty) All() bool { return d == Every }
+
 // Sees reports whether hidden contributions are shown.
 func (d Duty) Sees() bool { return d&(Steward|Moderator) != 0 }
 
@@ -81,20 +85,31 @@ func (a *Account) IsPaused() bool { return a != nil && a.Paused > time.Now().Uni
 // SetRole gives someone a role until a time, or for good if that is 0, or
 // takes it away at once.
 func (s *Store) SetRole(id, role string, on bool, until int64) error {
-	if Role(role) == 0 {
-		return errors.New("there is no such role")
+	if on {
+		return s.SetRoles(id, map[string]int64{role: until}, nil)
+	}
+	return s.SetRoles(id, nil, []string{role})
+}
+
+// SetRoles gives and takes several roles together. Those to give come with the
+// time when they end, or 0.
+func (s *Store) SetRoles(id string, give map[string]int64, take []string) error {
+	for _, role := range slices.AppendSeq(slices.Clone(take), maps.Keys(give)) {
+		if Role(role) == 0 {
+			return errors.New("there is no such role")
+		}
 	}
 	return s.change(id, func(a *Account) error {
-		if !on {
-			delete(a.Roles, role)
-		} else if a.Suspended {
+		if a.Suspended && len(give) > 0 {
 			return ErrSuspended
-		} else {
-			if a.Roles == nil {
-				a.Roles = map[string]int64{}
-			}
-			a.Roles[role] = until
 		}
+		for _, role := range take {
+			delete(a.Roles, role)
+		}
+		if a.Roles == nil {
+			a.Roles = map[string]int64{}
+		}
+		maps.Copy(a.Roles, give)
 		if a.Duty() == 0 {
 			for k, x := range s.p.Sessions {
 				if x.Account == id {
