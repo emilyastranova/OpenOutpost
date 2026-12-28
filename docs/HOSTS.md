@@ -20,7 +20,7 @@ So there are two kinds of device. Those that run Linux, Android or similar can *
 
 | Device | Role | State |
 | --- | --- | --- |
-| Raspberry Pi, any model | Host | [Sets itself up](RASPBERRY.md) from a card. Tried with its real system in a virtual machine, and not yet on every model. |
+| Raspberry Pi, any model | Host | [Sets itself up](RASPBERRY.md) from a card. Its own Wi-Fi works on a real Pi Zero W. The rest was tried with its real system in a virtual machine, and not yet on other models. |
 | Old laptop, mini PC, NAS with Linux | Host | Works |
 | Android phone or tablet | Host | Runs in Termux. An app is planned. |
 | Router with OpenWrt | Host | Built for one kind. Needs 128 MB of memory and a USB drive. Not tested. |
@@ -34,7 +34,7 @@ Built. See [Outpost on a Raspberry Pi](RASPBERRY.md) for the setup, the three wa
 
 Still to do:
 
-- **Try it on real ones.** Start with a Zero W, which is the slowest with Wi-Fi, then a 3, a 4 and a 5. Measure the time to the first page, how many phones the built-in Wi-Fi takes, and archives over 4 GB on a 32-bit system.
+- **Try it on more real ones.** A Zero W, the slowest with Wi-Fi, works with its own Wi-Fi. A 3, a 4 and a 5 are next. Measure the time to the first page, how many phones the built-in Wi-Fi takes, and archives over 4 GB on a 32-bit system.
 - **The welcome page on real phones.** iPhone and Android treat networks without Internet differently.
 - **The USB cable with Windows and Mac.** The simulated port worked with both kinds of adapter that it offers.
 - **A ready-made image**, only if copying files to a card is still too hard for people. It would have to be made again for every update of the system.

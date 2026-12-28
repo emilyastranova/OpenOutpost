@@ -2,7 +2,7 @@
 
 A Raspberry Pi is a small, cheap computer that can run an outpost day and night on little power. You prepare a memory card, plug the Pi in, and finish the setup with a phone. It needs no screen, keyboard or Internet.
 
-This needs OpenOutpost 0.1.4 or newer. It was tried with the real Raspberry Pi OS and simulated Wi-Fi and USB, and not yet on every model. If something is different on yours, please [tell the project](../CONTRIBUTING.md).
+This needs OpenOutpost 0.1.4 or newer. On a real Pi Zero W, its own Wi-Fi, the welcome page and HTTPS work. Joining another Wi-Fi and the USB cable were tried with the real Raspberry Pi OS, but only simulated, and other models have not been tried yet. If something is different on yours, please [tell the project](../CONTRIBUTING.md).
 
 ## What you need
 
