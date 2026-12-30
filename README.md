@@ -49,7 +49,7 @@ Phones and outposts can turn short news into sound, for anyone who listens with 
 
 ![Three outposts exchange posts by cable, radio and sound, and when the cable breaks the radio takes over](docs/images/links.svg)
 
-Outposts can also exchange bulletins, posts and replies between visits by runners. Several kinds of links work side by side, and plugins can add more. Links have only been tried with simulated equipment so far, and the same goes for sound, so test yours before you rely on it. See [Links between outposts](docs/LINKS.md).
+Outposts can also exchange bulletins, posts and replies between visits by runners. Several kinds of links work side by side, and plugins can add more. Sound works between real devices. Radios and serial cables have only been tried with simulated equipment so far, so test yours before you rely on it. See [Links between outposts](docs/LINKS.md).
 
 ## What is in it
 

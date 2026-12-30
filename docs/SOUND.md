@@ -2,7 +2,7 @@
 
 The **Sound link** plugin sends news through the air, from a speaker to a microphone. A runner with a phone can take news from one outpost to the next this way, without a cable, a file or either outpost's Wi-Fi. Two outposts in the same room can use it as a [link](LINKS.md) too.
 
-**This is new, and has only been tried in simulated rooms.** Please tell the project how it went with real speakers and phones.
+**This is new. It works between real devices, but has not been tried with many kinds yet.** Please tell the project how it went with yours.
 
 ## Setting it up
 

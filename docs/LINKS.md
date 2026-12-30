@@ -17,7 +17,7 @@ Use whatever you have. An outpost can have up to eight links, of any kind, and t
 | **Plugins** | [Plugins](PLUGINS.md#adding-a-kind-of-link) can add more kinds | Depends on the plugin |
 | **A program of yours** | Anything else, through the serial line kind. See [below](#connecting-something-else). | Depends on the program |
 
-**Links are new, and have only been tried with pretend radios, cables and rooms.** If you use them with real ones, please tell the project how it went.
+**Links are new. Sound works between real devices, but radios and cables have only been tried with pretend ones.** If you use real ones, please tell the project how it went.
 
 ## What goes over a link
 
