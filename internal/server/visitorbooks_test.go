@@ -69,6 +69,24 @@ func TestVisitorBooks(t *testing.T) {
 		t.Error(n, "books")
 	}
 
+	// Several at once. What is wrong with one does not stop the others.
+	c, b = ana.send("/books/add", nil, "two.epub", testBook()+" ", "torn.epub", "nothing", "a.pdf", "%PDF", "big.epub", strings.Repeat("x", 1<<20+5), "three.epub", testBook()+"  ", "two again.epub", testBook()+" ")
+	if c != 303 && c != 200 {
+		t.Error(c)
+	}
+	has(t, b, "What arrived", "/library/Books/two.epub", "/library/Books/three.epub", "not a readable e-book", "end in .epub", "too large. One book", "Add more")
+	hasNot(t, b, "Edit details")
+	if n, _ := x.s.booksAdded(); n != 4 { // the last has another name, so it stays
+		t.Error(n, "books")
+	}
+	for _, f := range []string{"two.epub", "three.epub", "two again.epub"} {
+		if d, ok := x.s.lib.Doc("Books/" + f); !ok || d.Prov.Author != "ana" || d.Info.Adder == "" {
+			t.Errorf("%s: %+v", f, d)
+		}
+		ana.form("/books/remove", "path", "Books/"+f, "sure", "1")
+	}
+	hasNot(t, ben.get("/books/add?done=1"), "What arrived")
+
 	// Only the person who added it, and librarians, can remove it.
 	hasNot(t, ben.get("/library/Books/wells.epub"), "/books/remove")
 	if c, _ := ben.form("/books/remove", "path", "Books/wells.epub", "sure", "1"); c != 404 {

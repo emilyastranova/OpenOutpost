@@ -36,28 +36,52 @@ type arrival struct {
 	Doc   *library.Doc // with what was read from it
 }
 
-// arrivals remembers the last files that were sent, for the page that follows.
+// arrivals remembers what was sent lately, for the page that follows. Only who
+// sent it knows the code.
 type arrivals struct {
-	mu   sync.Mutex
-	n    int
-	list []arrival
+	mu    sync.Mutex
+	codes []string
+	lists map[string][]arrival
 }
 
-func (a *arrivals) set(l []arrival) int {
+func (a *arrivals) set(l []arrival) string {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	a.n++
-	a.list = l
-	return a.n
-}
-
-func (a *arrivals) get(n string) []arrival {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	if n != fmt.Sprint(a.n) {
-		return nil
+	if a.lists == nil {
+		a.lists = map[string][]arrival{}
 	}
-	return slices.Clone(a.list)
+	code := randomHex(8)
+	a.codes, a.lists[code] = append(a.codes, code), l
+	if len(a.codes) > 30 {
+		delete(a.lists, a.codes[0])
+		a.codes = a.codes[1:]
+	}
+	return code
+}
+
+func (a *arrivals) get(code string) []arrival {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return slices.Clone(a.lists[code])
+}
+
+// came gives what was sent, as it is in the library by now.
+func (s *Server) came(code string) []arrival {
+	came := s.arrivals.get(code)
+	for i, a := range came {
+		if a.Rel == "" {
+			continue
+		}
+		if d, ok := s.lib.Doc(a.Rel); ok {
+			came[i].URL, came[i].Name, came[i].Doc = "/library/"+escapePath(d.Path), d.Title, &d
+			if d.Kind == "app" {
+				came[i].URL = "/apps"
+			}
+		} else if z, ok := s.lib.ArchiveAt(a.Rel); ok {
+			came[i].URL, came[i].Name = "/read/"+z.Name+"/", z.Title
+		}
+	}
+	return came
 }
 
 func (s *Server) filesPage(w http.ResponseWriter, r *http.Request) {
@@ -69,20 +93,9 @@ func (s *Server) filesPage(w http.ResponseWriter, r *http.Request) {
 			in = &cols[i]
 		}
 	}
-	came := s.arrivals.get(r.FormValue("done"))
-	for i, a := range came {
-		if d, ok := s.lib.Doc(a.Rel); ok {
-			came[i].URL, came[i].Name, came[i].Doc = "/library/"+escapePath(d.Path), d.Title, &d
-			if d.Kind == "app" {
-				came[i].URL = "/apps"
-			}
-		} else if z, ok := s.lib.ArchiveAt(a.Rel); ok {
-			came[i].URL, came[i].Name = "/read/"+z.Name+"/", z.Title
-		}
-	}
 	free, known := content.Free(s.opt.LibraryDir)
 	s.render(w, r, 200, "files", "Add files", "library", map[string]any{"In": in, "Cols": cols, "Shelves": shelves,
-		"Came": came, "Free": max(0, free-keepFree), "FreeKnown": known})
+		"Came": s.came(r.FormValue("done")), "Free": max(0, free-keepFree), "FreeKnown": known})
 }
 
 var (
@@ -209,7 +222,7 @@ func (s *Server) filesUpload(w http.ResponseWriter, r *http.Request) {
 		}
 		a := arrival{Name: p.FileName()}
 		info := d.info
-		if rel, err := s.takeUpload(p, &info, nil); err != nil {
+		if rel, err := s.takeUpload(p, &info, 0, nil); err != nil {
 			a.Error = err.Error()
 		} else if a.Rel = rel; info.SHA256 != "" {
 			keep[rel] = info
@@ -225,11 +238,14 @@ func (s *Server) filesUpload(w http.ResponseWriter, r *http.Request) {
 		keep[came[0].Rel] = i
 	}
 	s.arrived(keep)
-	http.Redirect(w, r, fmt.Sprintf("/operator/files?done=%d&in=%s", s.arrivals.set(came), d.info.Collection), http.StatusSeeOther)
+	http.Redirect(w, r, fmt.Sprintf("/operator/files?done=%s&in=%s", s.arrivals.set(came), d.info.Collection), http.StatusSeeOther)
 }
 
-// takeUpload puts a file in the library as it arrives. check can refuse it.
-func (s *Server) takeUpload(p *multipart.Part, info *library.SourceInfo, check func(file string) error) (string, error) {
+var errTooLarge = errors.New("this is larger than one file can be here")
+
+// takeUpload puts a file in the library as it arrives. It can have a limit, and
+// check can refuse it.
+func (s *Server) takeUpload(p *multipart.Part, info *library.SourceInfo, most int64, check func(file string) error) (string, error) {
 	name := plainName(p.FileName(), 150)
 	switch {
 	case name == "":
@@ -269,8 +285,15 @@ func (s *Server) takeUpload(p *multipart.Part, info *library.SourceInfo, check f
 	defer os.Remove(f.Name())
 	defer f.Close()
 	h := sha256.New()
-	if err := s.copyWithRoom(io.MultiWriter(f, h), p); err != nil {
+	from := io.Reader(p)
+	if most > 0 {
+		from = io.LimitReader(p, most+1)
+	}
+	if err := s.copyWithRoom(io.MultiWriter(f, h), from); err != nil {
 		return "", err
+	}
+	if st, err := f.Stat(); err != nil || most > 0 && st.Size() > most {
+		return "", cmp.Or(err, errTooLarge)
 	}
 	if err = f.Sync(); err == nil {
 		err = f.Chmod(0o644)

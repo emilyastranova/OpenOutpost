@@ -118,7 +118,7 @@ Go on duty as a librarian and open **Library content**. Pick a set that fits you
 
 Every set can teach people to repair and change the outpost itself. Even the smallest has JavaScript lessons, Go by Example, the Linux manual pages, and references for HTML, CSS, JavaScript, Go and Git. From **Solid start** on there are full lessons for the web, and guides to Linux, routers and the Raspberry Pi. The larger sets add questions and answers on Linux and servers. Together with the dev kit, that is all it takes to keep OpenOutpost going without Internet.
 
-On a machine without a screen, `openoutpost get` lists the same choices and `openoutpost get small` downloads a set. You can also add files of any kind from a browser, with **Add files** in the library or on a collection, or copy them into the library folder yourself. E-books (.epub) open chapter by chapter, and a search looks inside them.
+On a machine without a screen, `openoutpost get` lists the same choices and `openoutpost get small` downloads a set. You can also add files of any kind from a browser, several at once, with **Add files** in the library or on a collection, or copy them into the library folder yourself. E-books (.epub) open chapter by chapter, and a search looks inside them.
 
 Search indexes are optional and add up to about 1.2 KB per article. Build them from the same page, or with `openoutpost index`.
 

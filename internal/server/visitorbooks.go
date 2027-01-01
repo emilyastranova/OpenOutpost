@@ -2,10 +2,13 @@ package server
 
 import (
 	"errors"
+	"fmt"
 	"io"
 	"log"
 	"net/http"
+	"os"
 	"path"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -22,6 +25,7 @@ const (
 	booksByAll     = "guests"
 	bookSize       = 50   // MB for one book
 	bookRoom       = 2000 // MB for all that visitors add
+	booksAtOnce    = 20
 )
 
 // bookLimits gives the most that one book, and all of them, may hold.
@@ -84,8 +88,9 @@ func (s *Server) bookAdd(w http.ResponseWriter, r *http.Request) {
 			open = append(open, c)
 		}
 	}
-	one, _ := s.config().bookLimits()
-	s.render(w, r, 200, "addbook", "Add a book", "library", map[string]any{"Cols": open, "In": r.FormValue("in"), "Most": one, "Waits": r.FormValue("done") != ""})
+	one, all := s.config().bookLimits()
+	_, used := s.booksAdded()
+	s.render(w, r, 200, "addbook", "Add books", "library", map[string]any{"Cols": open, "In": r.FormValue("in"), "Most": one, "Left": max(0, all-used), "Many": booksAtOnce, "Came": s.came(r.FormValue("done"))})
 }
 
 func (s *Server) bookTake(w http.ResponseWriter, r *http.Request) {
@@ -94,23 +99,19 @@ func (s *Server) bookTake(w http.ResponseWriter, r *http.Request) {
 	}
 	refuse := func(status int, why string) {
 		w.Header().Set("Connection", "close") // the rest of a large file is not wanted
-		s.message(w, r, status, "The book was not added", why)
+		s.message(w, r, status, "Nothing was added", why)
 	}
 	if !s.limit.allow("book "+visitor(clientIP(r)), 10, 1) {
 		refuse(http.StatusTooManyRequests, tooFast)
 		return
 	}
 	one, all := s.config().bookLimits()
-	tooLarge := "It is too large. One book can hold up to " + sizeText(one) + " here."
-	if r.ContentLength > one+1<<20 {
-		refuse(http.StatusRequestEntityTooLarge, tooLarge)
+	_, used := s.booksAdded()
+	if left := all - used; left <= 0 || r.ContentLength > left+1<<20 {
+		refuse(http.StatusInsufficientStorage, "There is not enough room left for books from visitors. A librarian can make room.")
 		return
 	}
-	if _, used := s.booksAdded(); used+max(0, r.ContentLength) > all {
-		refuse(http.StatusInsufficientStorage, "The space for books from visitors is full. A librarian can make room.")
-		return
-	}
-	r.Body = http.MaxBytesReader(w, r.Body, one+1<<20)
+	r.Body = http.MaxBytesReader(w, r.Body, min(all-used, booksAtOnce*one)+1<<20)
 	m, err := r.MultipartReader()
 	if err != nil {
 		refuse(400, "Choose a file first.")
@@ -123,13 +124,21 @@ func (s *Server) bookTake(w http.ResponseWriter, r *http.Request) {
 	} else if by.duty != 0 {
 		info.By, info.Guest = operator, false
 	}
+	var came []arrival
+	keep := map[string]library.SourceInfo{}
+	status, size := 400, int64(0)
 	for {
 		p, err := m.NextPart()
 		if err != nil {
-			refuse(400, "Choose a file first.")
-			return
+			if err != io.EOF && (len(came) == 0 || came[len(came)-1].Error == "") {
+				came = append(came, arrival{Name: say(r, "The rest"), Error: "the connection was lost before everything arrived"})
+			}
+			break
 		}
 		if p.FormName() != "file" {
+			if len(came) > 0 { // what comes after the books is too late for them
+				continue
+			}
 			b, _ := io.ReadAll(io.LimitReader(p, 4000))
 			switch v := strings.TrimSpace(string(b)); p.FormName() {
 			case "in":
@@ -150,29 +159,48 @@ func (s *Server) bookTake(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		if p.FileName() == "" {
-			refuse(400, "Choose a file first.")
-			return
+			continue
 		}
+		if len(came) == booksAtOnce {
+			came = append(came, arrival{Name: say(r, "The rest"), Error: fmt.Sprintf("you can add %d books at a time", booksAtOnce)})
+			break
+		}
+		a, i := arrival{Name: p.FileName()}, info
 		if !strings.EqualFold(path.Ext(p.FileName()), ".epub") {
-			refuse(400, "Only e-books that end in .epub can be added here. A librarian can add other files.")
-			return
+			a.Error = "only e-books that end in .epub can be added here. A librarian can add other files"
+		} else if rel, err := s.takeUpload(p, &i, min(one, all-used-size), goodBook); err != nil {
+			if large := (*http.MaxBytesError)(nil); errors.Is(err, errTooLarge) || errors.As(err, &large) {
+				status = http.StatusRequestEntityTooLarge
+				if err = fmt.Errorf("it is too large. One book can hold up to %s here", sizeText(one)); all-used-size < one {
+					status = http.StatusInsufficientStorage
+					err = errors.New("there is not enough room left for books from visitors. A librarian can make room")
+				}
+			}
+			a.Error = err.Error()
+		} else {
+			a.Rel, keep[rel] = rel, i
+			if st, err := os.Stat(filepath.Join(s.opt.LibraryDir, filepath.FromSlash(rel))); err == nil {
+				size += st.Size()
+			}
 		}
-		rel, err := s.takeUpload(p, &info, goodBook)
-		if large := (*http.MaxBytesError)(nil); errors.As(err, &large) {
-			refuse(http.StatusRequestEntityTooLarge, tooLarge)
-			return
-		} else if err != nil {
-			refuse(400, full(err))
-			return
-		}
-		s.arrived(map[string]library.SourceInfo{rel: info})
-		to := "/books/add?done=1"
-		if d, ok := s.lib.Doc(rel); ok {
-			to = "/library/" + escapePath(d.Path) + "?done=1"
-		}
-		http.Redirect(w, r, to, http.StatusSeeOther)
+		came = append(came, a)
+	}
+	switch {
+	case len(came) == 0:
+		refuse(400, "Choose a file first.")
+		return
+	case len(came) == 1 && came[0].Error != "":
+		refuse(status, full(errors.New(came[0].Error)))
 		return
 	}
+	s.arrived(keep)
+	to := "/books/add?done=" + s.arrivals.set(came)
+	if len(came) == 1 {
+		if d, ok := s.lib.Doc(came[0].Rel); ok { // straight to the book
+			to = "/library/" + escapePath(d.Path) + "?done=1"
+		}
+	}
+	http.Redirect(w, r, to, http.StatusSeeOther)
 }
 
 // goodBook looks at a book before it goes in the library.

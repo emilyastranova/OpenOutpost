@@ -31,7 +31,7 @@ It starts with what needs someone, such as reports, parcels that wait or a backu
 
 ## Books from visitors
 
-Librarians add files. They can also let others add e-books (.epub), under Duties, **Books from visitors**: nobody, people with an account, or guests too. It is off at first. The same page sets how large one book and all of them may be, and lists what visitors added.
+Librarians add files. They can also let others add e-books (.epub), under Duties, **Books from visitors**: nobody, people with an account, or guests too. It is off at first. The same page sets how large one book and all of them may be, and lists what visitors added. Up to 20 books can be sent at a time. If one of them does not work, the others are still added.
 
 These books are marked as from the community. Librarians can remove any of them, and people with an account can remove their own. Guests cannot, and where only people with an account may post, guests cannot add books either.
 

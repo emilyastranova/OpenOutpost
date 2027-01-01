@@ -1,5 +1,5 @@
 {{define "content"}}{{$d := .Data}}<div class="wrap read"><p class="crumb">{{with $d.In}}<a href="{{.URL}}">{{.Title}}</a>{{else}}<a href="/library">Library</a>{{end}}</p><h1>Add files</h1>
-{{if $d.Came}}<section id="came" role="status"><h2>What arrived</h2><ul class="list">{{range $d.Came}}<li class="item">{{if .Error}}<strong>{{.Name}}</strong><p class="error">Not added: {{t .Error}}.</p>{{else if .URL}}<a href="{{.URL}}"><strong>{{.Name}}</strong></a>{{with .Doc}}{{with .Author}}<p>{{.}}</p>{{end}}<p class="meta">In the library, under {{if eq .Class "books"}}Books{{else if eq .Class "documents"}}Documents{{else if eq .Class "videos"}}Videos{{else if eq .Class "sound"}}Music and sound{{else if eq .Class "pictures"}}Pictures{{else if eq .Class "pages"}}Pages{{else if eq .Kind "app"}}Apps{{else if eq .Kind "map"}}Maps{{else}}Other files{{end}}</p><p><a href="/operator/files/edit?path={{.Path}}">Edit details</a></p>{{if and (eq .Class "books") (not .Author)}}<p class="hint">The file does not say who wrote it.</p>{{end}}{{else}}<p class="meta">In the library</p>{{end}}{{else}}<strong>{{.Name}}</strong><p class="meta">It arrived. It shows up in the library once the check of another file has finished.</p>{{end}}</li>{{end}}</ul></section>{{end}}
+{{template "came" args $d.Came true}}
 <section id="add">{{if $d.Came}}<h2>Add more</h2>{{end}}
 <p>Any kind of file from the device you are holding: books, PDFs, videos, music, photos, and archives from Kiwix (.zim). Each goes where it belongs by itself, and books bring their own title, author and cover.</p>
 <form method="post" action="/operator/files/upload" enctype="multipart/form-data" class="form" data-upload{{if $d.FreeKnown}} data-free="{{$d.Free}}"{{end}}>
@@ -10,7 +10,7 @@
 <label>Title <span class="hint">for a single file, if its own is wrong</span><input name="title" maxlength="200"></label>
 <label>Author <span class="hint">for a single file, if its own is wrong</span><input name="author" maxlength="200"></label></details>
 <label class="radio"><input type="checkbox" name="books" value="1"> PDFs in here are books</label>
-<label>Files<input type="file" name="file" required multiple></label>
+<label>Files <span class="hint">you can choose several at once</span><input type="file" name="file" required multiple></label>
 <button class="main">Add to the library</button><div data-upload-status hidden><p role="status"></p><progress max="100" value="0"></progress></div>
 {{if $d.FreeKnown}}<p class="hint">There is room for {{size $d.Free}}. Keep this page open until everything has arrived.</p>{{else}}<p class="hint">Keep this page open until everything has arrived.</p>{{end}}</form></section>
 {{if and $d.In $d.Shelves}}<section id="gather"><h2>Already in the library</h2><p>Files that were copied to the drive are on a shelf named after their folder. You can put a whole shelf in “{{$d.In.Title}}”.</p>

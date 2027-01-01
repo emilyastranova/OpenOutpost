@@ -822,30 +822,70 @@
   // --- Adding files to the library ---------------------------------------
   // Large files take a while, so show how far they are.
   var up = $("form[data-upload]");
+  function megabytes(n) { return n < 1e5 ? Math.max(1, Math.round(n / 1e3)) + " kB" : (n / 1e6).toFixed(n < 1e7 ? 1 : 0) + " MB"; }
+  // The list of what was chosen. Choosing again adds to it, where the browser
+  // lets a script put files together.
+  if (up) (function () {
+    var pick = up.elements.file, rows = doc.createElement("ul"), said = doc.createElement("p"), have = [], able = false, most = Number(up.getAttribute("data-most")), many = Number(up.getAttribute("data-many"));
+    try { able = !!new DataTransfer().items.add; } catch (e) {}
+    rows.className = "chosen"; said.className = "hint"; said.setAttribute("role", "status");
+    pick.parentNode.parentNode.insertBefore(rows, pick.parentNode.nextSibling); rows.parentNode.insertBefore(said, rows.nextSibling);
+    function wrong(f) { return most && !/\.epub$/i.test(f.name) ? "Not an .epub file" : most && f.size > most ? "Too large" : ""; }
+    function set(l) {
+      if (able) { var d = new DataTransfer(); l.forEach(function (f) { d.items.add(f); }); pick.files = d.files; }
+      have = l; show();
+    }
+    function show() {
+      var sum = 0, bad = 0; rows.textContent = "";
+      have.forEach(function (f, i) {
+        var li = doc.createElement("li"), n = doc.createElement("span"), m = doc.createElement("small"), w = wrong(f), b;
+        sum += f.size; n.textContent = f.name; m.textContent = w || megabytes(f.size); if (w) { bad++; li.className = "bad"; }
+        li.appendChild(n); li.appendChild(m);
+        if (able) {
+          b = doc.createElement("button"); b.type = "button"; b.className = "quiet"; b.textContent = "\u00d7"; b.title = "Take out"; b.setAttribute("aria-label", "Take out " + f.name);
+          b.onclick = function () { set(have.filter(function (x, k) { return k !== i; })); pick.focus(); }; li.appendChild(b);
+        }
+        rows.appendChild(li);
+      });
+      up.wrong = many && have.length > many ? "These are more books than you can add at a time. Take some out." : bad ? "Take out the marked files first." : "";
+      said.textContent = up.wrong || (have.length > 1 ? "Together " + megabytes(sum) : "");
+    }
+    function add(l) {
+      var old = able ? have : [];
+      set(old.concat(Array.prototype.filter.call(l, function (f) { return !old.some(function (o) { return o.name === f.name && o.size === f.size && o.lastModified === f.lastModified; }); })));
+    }
+    pick.addEventListener("change", function () { if (pick.files.length) add(Array.prototype.slice.call(pick.files)); else if (able) set(have); else { have = []; show(); } });
+    if (able) ["dragover", "drop"].forEach(function (k) {
+      up.addEventListener(k, function (e) {
+        if (!e.dataTransfer || Array.prototype.indexOf.call(e.dataTransfer.types, "Files") < 0) return;
+        e.preventDefault(); if (k === "drop" && !up.busy && e.dataTransfer.files.length) add(Array.prototype.slice.call(e.dataTransfer.files));
+      });
+    });
+    if (pick.files.length) add(Array.prototype.slice.call(pick.files)); // after going back
+  })();
   if (up && window.FormData && window.XMLHttpRequest) up.addEventListener("submit", function (ev) {
     ev.preventDefault();
-    var box = up.querySelector("[data-upload-status]"), line = box.querySelector("p"), bar = box.querySelector("progress"), b = up.querySelector("button.main"), l = up.elements.file.files, sum = 0, awake = null, free = up.getAttribute("data-free"), most = up.getAttribute("data-most");
+    var box = up.querySelector("[data-upload-status]"), line = box.querySelector("p"), bar = box.querySelector("progress"), b = up.querySelector("button.main"), l = up.elements.file.files, sum = 0, awake = null, free = up.getAttribute("data-free");
     Array.prototype.forEach.call(l, function (f) { sum += f.size; });
     box.hidden = false;
-    if (most && sum > Number(most)) { line.textContent = "This file is larger than this outpost takes."; return; }
+    if (up.wrong) { line.textContent = up.wrong; return; }
     if (free && sum > Number(free)) { line.textContent = "There is not enough space at the outpost for that."; return; }
     var x = new XMLHttpRequest(), leave = function (e) { e.preventDefault(); e.returnValue = ""; };
-    function end(t) { window.removeEventListener("beforeunload", leave); if (awake) awake.release().catch(function () {}); if (t) { line.textContent = t; b.disabled = false; } }
-    function mb(n) { return (n / 1e6).toFixed(n < 1e7 ? 1 : 0) + " MB"; }
-    b.disabled = true; line.textContent = "Sending…"; window.addEventListener("beforeunload", leave);
+    function end(t) { window.removeEventListener("beforeunload", leave); if (awake) awake.release().catch(function () {}); if (t) { line.textContent = t; b.disabled = up.busy = false; } }
+    b.disabled = up.busy = true; line.textContent = "Sending…"; window.addEventListener("beforeunload", leave);
     // A phone that goes to sleep stops sending.
     if (navigator.wakeLock) navigator.wakeLock.request("screen").then(function (w) { awake = w; }).catch(function () {});
     x.upload.onprogress = function (e) {
       if (!e.lengthComputable) return;
       bar.value = 100 * e.loaded / e.total;
-      line.textContent = e.loaded < e.total ? "Sent " + mb(e.loaded) + " of " + mb(e.total) : "Everything was sent. The outpost is checking it.";
+      line.textContent = e.loaded < e.total ? "Sent " + megabytes(e.loaded) + " of " + megabytes(e.total) : "Everything was sent. The outpost is checking it.";
     };
     x.onload = function () {
       if (/[?]done=/.test(x.responseURL || "")) { end(); location.href = x.responseURL; return; }
       var m = new DOMParser().parseFromString(x.responseText, "text/html").querySelector("main p, h1 + p");
       end(m ? m.textContent : "That did not work. Try again.");
     };
-    x.onerror = function () { end(!up.elements["in"] ? "The connection was lost. Send it again." : "The connection was lost. Files that had arrived whole are in the library. Send the others again."); };
+    x.onerror = function () { end("The connection was lost. Files that had arrived whole are in the library. Send the others again."); };
     x.open("POST", up.action); x.send(new FormData(up));
   });
 
