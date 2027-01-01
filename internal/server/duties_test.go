@@ -59,14 +59,14 @@ func TestEachRole(t *testing.T) {
 	for path, may := range map[string]string{
 		"/operator/content": "librarian", "/operator/files": "librarian", "/operator/apps": "technician", "/operator/plugins": "technician",
 		"/operator/certificate": "technician", "/operator/backup": "technician", "/operator/outposts": "liaison", "/operator/links": "liaison",
-		"/operator/accounts": "steward", "/operator/branding": "steward announcer",
+		"/operator/accounts": "steward", "/operator/branding": "steward announcer", "/operator/books": "librarian", "/operator/posts": "steward moderator", "/operator/keys": "liaison",
 	} {
 		only(path, strings.Fields(may), func(v *site) int {
 			r, _ := v.do("GET", path, "", "")
 			return r.StatusCode
 		})
-		for name, v := range who { // the tabs lead only to what opens
-			if name != "none" && name != "guest" && strings.Contains(v.get("/operator"), `href="`+path+`"`) != strings.Contains(may, name) && path != "/operator/files" {
+		for name, v := range who { // Duties leads only to what opens
+			if name != "none" && name != "guest" && strings.Contains(v.get("/operator"), `href="`+path+`"`) != strings.Contains(may, name) {
 				t.Error(name, "has the wrong tab for", path)
 			}
 		}

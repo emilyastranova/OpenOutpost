@@ -12,7 +12,7 @@ import (
 
 func (x *site) letBooks(who string) {
 	x.t.Helper()
-	if c, b := x.form("/operator/files/visitors", "who", who, "size", "1", "room", "3"); c != 200 || !strings.Contains(b, `id="visitors"`) {
+	if c, b := x.form("/operator/books", "who", who, "size", "1", "room", "3"); c != 200 || !strings.Contains(b, "Saved.") {
 		x.t.Fatal(c, b)
 	}
 }
@@ -25,11 +25,11 @@ func TestVisitorBooks(t *testing.T) {
 	if c, _ := ana.send("/books/add", nil, "wells.epub", testBook()); c != 403 {
 		t.Error("added while it is off", c)
 	}
-	if c, _ := ana.form("/operator/files/visitors", "who", "guests", "size", "1", "room", "3"); c == 200 && x.s.takesBooks() {
+	if c, _ := ana.form("/operator/books", "who", "guests", "size", "1", "room", "3"); c == 200 && x.s.takesBooks() {
 		t.Error("anyone can change who may add books")
 	}
 	x.login()
-	has(t, x.get("/operator/files"), `value="" checked`, `value="50"`, `value="2000"`)
+	has(t, x.get("/operator/books"), `value="" checked`, `value="50"`, `value="2000"`)
 	x.letBooks("accounts")
 	has(t, ana.get("/library"), "/books/add")
 	has(t, ana.get("/books/add"), "Adding as", "@ana", "up to 1")
@@ -48,6 +48,8 @@ func TestVisitorBooks(t *testing.T) {
 		t.Fatalf("%+v", d)
 	}
 	has(t, ana.get("/account"), `href="/library/Books/wells.epub"`)
+	has(t, x.get("/operator/books"), "1 book", "Wells and pumps", "/operator/files/edit?path=Books%2fwells.epub")
+	has(t, x.get("/operator"), `href="/operator/books"`, "can add books")
 	// Parcels say who it is from, but not which account that is.
 	claim, _, ok := carry.File{SHA256: "b", Proof: x.s.proof("a", "b", d.Info)}.Origin()
 	if !ok || claim.Info.Adder != "" || claim.Info.By != "ana" {

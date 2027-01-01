@@ -1,4 +1,4 @@
-{{define "content"}}{{$d := .Data}}{{$a := $d.A}}<div class="wrap read"><h1>Roles of {{$a.Shown}}</h1>{{template "tabs" args "accounts" .Duty}}
+{{define "content"}}{{$d := .Data}}{{$a := $d.A}}<div class="wrap read">{{template "tabs" .}}<h1>Roles of {{$a.Shown}}</h1>
 <p><a href="/operator/accounts">All accounts</a></p>
 {{if $d.Error}}<p class="error" role="alert">{{t $d.Error}}</p>{{end}}{{if $d.Saved}}<p class="notice" role="status">Saved.{{if $d.Asked}} The steward role waits until another steward agrees. They see it under Duties.{{end}}</p>{{end}}
 <p>{{with $d.Now}}Now: {{range $i, $x := .}}{{if $i}}, {{end}}<strong>{{t $x.Name}}</strong>{{if $x.Until}} until {{date $x.Until}}{{end}}{{end}}.{{else}}<strong>{{$a.Shown}}</strong> has no role yet, and can do what everyone can.{{end}}</p>

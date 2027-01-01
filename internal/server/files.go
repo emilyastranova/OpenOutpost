@@ -81,12 +81,8 @@ func (s *Server) filesPage(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	free, known := content.Free(s.opt.LibraryDir)
-	c := s.config()
-	one, all := c.bookLimits()
-	added, used := s.booksAdded()
 	s.render(w, r, 200, "files", "Add files", "library", map[string]any{"In": in, "Cols": cols, "Shelves": shelves,
-		"Came": came, "Free": max(0, free-keepFree), "FreeKnown": known,
-		"Who": c.Books, "BookSize": one >> 20, "BookRoom": all >> 20, "Added": added, "Used": used, "Members": c.AccountsOnly, "Saved": r.FormValue("saved") != ""})
+		"Came": came, "Free": max(0, free-keepFree), "FreeKnown": known})
 }
 
 var (

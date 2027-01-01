@@ -1,4 +1,4 @@
-{{define "content"}}{{$d := .Data}}{{$s := $d.S}}<div class="wrap read"><h1>This computer</h1>{{template "tabs" args "host" .Duty}}
+{{define "content"}}{{$d := .Data}}{{$s := $d.S}}<div class="wrap read">{{template "tabs" .}}<h1>This computer</h1>
 {{if not $d.On}}<p>On a Raspberry Pi you can change the Wi-Fi, the clock, the drive and the power here. This outpost was started in another way, so whoever runs the machine does that.</p>
 <p>To use this page, <a href="/docs/RASPBERRY#a-system-that-is-already-there">set the computer up with one command</a>. It works on many computers with Linux.</p><p><a class="button" href="/pi">Set up another Raspberry Pi</a></p>
 {{else if $d.Fault}}<p class="error" role="alert">{{t $d.Fault}} Restart the computer. If that does not help, run <code>sudo openoutpost setup</code> on it.</p>

@@ -1,4 +1,4 @@
-{{define "content"}}{{$d := .Data}}<div class="wrap read"{{if $d.Busy}} data-refresh="/operator/content"{{end}}><h1>Library content</h1>{{template "tabs" args "content" .Duty}}
+{{define "content"}}{{$d := .Data}}<div class="wrap read"{{if $d.Busy}} data-refresh="/operator/content"{{end}}>{{template "tabs" .}}<h1>Library content</h1>
 <p>{{if $d.FreeKnown}}<strong>{{size $d.Free}} free</strong> on the drive that holds the library.{{end}} {{if $d.Pending}}Downloads still need {{size $d.Pending}}.{{end}}</p>
 <section id="downloads"><div data-live="downloads">{{if $d.Jobs}}<h2>Downloads</h2><ul class="list">{{range $d.Jobs}}<li class="item"><strong>{{.Title}}</strong>
 <p class="meta">{{if eq .State "downloading"}}{{size .Got}} of {{size .Bytes}}, {{.Percent}}%{{with .Left}}, {{t .}}{{end}}{{else if eq .State "checking"}}Checking it against the publisher's checksum{{else if eq .State "done"}}In the library{{else if eq .State "failed"}}Stopped at {{.Percent}}%{{else if eq .State "paused"}}Paused at {{.Percent}}%{{else}}Waiting, {{size .Bytes}}{{end}}</p>

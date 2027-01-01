@@ -1,4 +1,4 @@
-{{define "content"}}{{$d := .Data}}<div class="wrap read"><h1>Certificate</h1>{{template "tabs" args "certificate" .Duty}}
+{{define "content"}}{{$d := .Data}}<div class="wrap read">{{template "tabs" .}}<h1>Certificate</h1>
 {{if not $d.On}}<p>The secure address is turned off, so no certificate is in use. Start the outpost without <code>-https ""</code> to turn it on.</p>{{else}}
 {{if $d.Error}}<p class="error" role="alert">{{t $d.Error}}</p>{{end}}
 {{if eq $d.Done "names"}}<p class="notice" role="status">Saved. {{if $d.Town}}<a href="/operator/town">See which names the town's certificate covers</a>{{else}}Devices need the <a href="/outpost-ca.crt">new certificate</a> to use a name you just added. The other addresses work as before.{{end}}</p>{{end}}

@@ -214,15 +214,10 @@ func (s *Server) showOperator(w http.ResponseWriter, r *http.Request, status int
 	}
 	if duty.Sees() {
 		d["Looks"] = s.looks(r)
-		d["Hidden"] = s.presentAll(s.db.List(func(i store.Item) bool { return i.Hidden }))
 	}
 	if duty.Steward() {
 		d["Agree"] = s.pendingViews(r)
-		d["Removed"], d["Accepted"] = s.db.Removed(), r.URL.Query().Get("accepted") != ""
 		d["Few"] = len(s.acc.Holders(accounts.Steward)) < 2
-	}
-	if duty.Liaison() {
-		d["Keys"] = s.allKeys()
 	}
 	if duty.Technician() {
 		d["LastBackup"], d["NeedsBackup"] = s.needsBackup()
@@ -238,7 +233,7 @@ func (s *Server) showOperator(w http.ResponseWriter, r *http.Request, status int
 				mine = append(mine, x)
 			}
 		}
-		d["Mine"] = mine
+		d["Mine"], d["Tools"] = mine, s.dutyTools(r, duty)
 	}
 	s.render(w, r, status, "operator", "Duties", "operator", d)
 }
@@ -274,7 +269,7 @@ func (s *Server) moderate(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			s.note(s.signed(r, accounts.Steward, "accept"))
-			http.Redirect(w, r, "/operator?accepted=1#removed", http.StatusSeeOther)
+			http.Redirect(w, r, "/operator/posts?accepted=1#removed", http.StatusSeeOther)
 			return
 		}
 		if !ok {

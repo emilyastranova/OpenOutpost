@@ -1,4 +1,4 @@
-{{define "content"}}{{$d := .Data}}<div class="wrap"{{if $d.Busy}} data-refresh="/operator/apps"{{end}}><h1>App shelf</h1>{{template "tabs" args "apps" .Duty}}
+{{define "content"}}{{$d := .Data}}<div class="wrap"{{if $d.Busy}} data-refresh="/operator/apps"{{end}}>{{template "tabs" .}}<h1>App shelf</h1>
 <p>Keep installers here for phones and computers. Visitors find them under <a href="/apps">Apps</a>, and you can take them to other outposts in a <a href="/carry">parcel</a>.</p>
 <div data-live="apps">{{if $d.Jobs}}<h2>Downloads</h2><ul class="list">{{range $d.Jobs}}<li class="item"><strong>{{.Name}}</strong> {{if eq .State "downloading"}}{{if .Total}}{{size .Got}} of {{size .Total}}<br><progress max="100" value="{{.Percent}}">{{.Percent}}%</progress>{{else}}Looking for the right version{{end}}{{else if eq .State "failed"}}<span class="error">Not saved: {{t .Error}}</span>{{else if eq .State "done"}}Ready{{else}}Waiting{{end}}</li>{{end}}</ul>
 {{if $d.Busy}}<form method="post" action="/operator/apps"><button name="do" value="stop">Stop</button></form>{{end}}{{end}}</div>

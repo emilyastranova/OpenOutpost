@@ -1,0 +1,4 @@
+{{define "content"}}{{$d := .Data}}{{$v := .}}<div class="wrap read">{{template "tabs" .}}<h1>Signing keys</h1>
+<p>Confirm a key only after comparing its fingerprint with its owner in person.</p>
+{{if $d.Keys}}<ul class="list">{{range $d.Keys}}<li class="item"><strong>{{.Author}}</strong> {{if .Endorsed}}<span class="tag signed">Verified</span>{{end}}<p class="fp">{{.Fingerprint}}</p><div class="moderate">{{if .Endorsed}}{{template "act" args .ID "unendorse" "Withdraw" $v.Here}}{{else}}{{template "act" args .ID "endorse" "I have confirmed this key" $v.Here}}{{end}}{{template "act" args .ID "remove" "Remove" $v.Here}}</div></li>{{end}}</ul>{{else}}<p>None yet.</p>{{end}}
+</div>{{end}}

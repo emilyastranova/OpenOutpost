@@ -1,4 +1,4 @@
-{{define "content"}}{{$d := .Data}}<div class="wrap read"><h1>Name and contacts</h1>{{template "tabs" args "branding" .Duty}}
+{{define "content"}}{{$d := .Data}}<div class="wrap read">{{template "tabs" .}}<h1>Name and contacts</h1>
 {{if $d.Error}}<p class="error" role="alert">{{t $d.Error}}</p>{{end}}{{if $d.Saved}}<p class="notice" role="status">Saved.</p>{{end}}
 <form method="post" action="/operator/branding" enctype="multipart/form-data" class="form">
 {{if .Duty.Steward}}<label>Name of this outpost <span class="hint">such as the place or the group it serves, like “Longmont Library”.</span><input name="name" maxlength="80" required value="{{$d.Name}}"></label>

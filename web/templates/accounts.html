@@ -1,4 +1,4 @@
-{{define "content"}}{{$d := .Data}}<div class="wrap read"><h1>Accounts and roles</h1>{{template "tabs" args "accounts" .Duty}}
+{{define "content"}}{{$d := .Data}}<div class="wrap read">{{template "tabs" .}}<h1>Accounts and roles</h1>
 {{if $d.Error}}<p class="error" role="alert">{{t $d.Error}}</p>{{end}}
 {{if $d.Code}}<div class="receipt" role="status"><p>New recovery code for <strong>{{$d.CodeFor}}</strong>. Give it to them in person. They use it with “I can't sign in” to get back in and set up a passkey or password. It is shown only once.</p><p class="code">{{$d.Code}}</p></div>{{end}}
 <section><h2>{{count (len $d.List) "account" "accounts"}}</h2><p>Give each kind of work to people who want to do it, or make someone an operator, who can do everything. <a href="/who">Who does what</a></p><p><a href="#posting">Who can post and make an account</a></p>

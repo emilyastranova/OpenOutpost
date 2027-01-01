@@ -238,7 +238,7 @@ func (s *Server) bookRules(w http.ResponseWriter, r *http.Request) {
 		s.message(w, r, 500, "Nothing was changed", err.Error())
 		return
 	}
-	http.Redirect(w, r, "/operator/files?saved=1#visitors", http.StatusSeeOther)
+	http.Redirect(w, r, "/operator/books?saved=1", http.StatusSeeOther)
 }
 
 // arrived records new files and shows them in the library.

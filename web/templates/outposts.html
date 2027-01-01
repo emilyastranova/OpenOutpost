@@ -1,5 +1,5 @@
 {{define "do"}}<form method="post" action="/operator/outposts"><input type="hidden" name="code" value="{{index . 0}}"><button name="do" value="{{index . 1}}">{{index . 2}}</button></form>{{end}}
-{{define "content"}}{{$d := .Data}}<div class="wrap read"><h1>Other outposts</h1>{{template "tabs" args "outposts" .Duty}}
+{{define "content"}}{{$d := .Data}}<div class="wrap read">{{template "tabs" .}}<h1>Other outposts</h1>
 {{if $d.Error}}<p class="error" role="alert">{{t $d.Error}}.</p>{{end}}{{with $d.Receipt}}{{template "receipt" .}}{{end}}
 <p>This outpost is <strong>{{.Site}}</strong>{{with .Brand.Tagline}}, {{.}}{{end}}. <a href="/operator/branding">Change the name</a></p><p>Its code. Give it to other outposts, so they know a parcel is really from you.</p><p class="code">{{$d.Code}}</p>
 <section id="waiting"><h2>Waiting for you</h2>

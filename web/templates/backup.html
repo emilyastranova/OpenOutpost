@@ -1,4 +1,4 @@
-{{define "content"}}{{$d := .Data}}<div class="wrap read"><h1>Backup</h1>{{template "tabs" args "backup" .Duty}}
+{{define "content"}}{{$d := .Data}}<div class="wrap read">{{template "tabs" .}}<h1>Backup</h1>
 {{if $d.Error}}<p class="error" role="alert">{{t $d.Error}}.</p>{{end}}
 {{if not $d.Secure}}<p class="notice">This connection is not encrypted, so others on the network could read a backup or its password. Use the secure address, or do this on the outpost itself.</p>{{end}}
 {{with $d.Staged}}<section id="restore"><h2>Restore this backup?</h2>

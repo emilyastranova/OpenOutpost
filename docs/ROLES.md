@@ -25,9 +25,13 @@ Aim for three stewards. If one is away and another loses their phone, one is lef
 
 People with a role see the outpost like everyone else until they choose **On duty** in the menu behind their picture. That counts for one device and ends after 12 hours. Lock a phone that stays signed in, because it can go on duty without a password.
 
+## The Duties page
+
+It starts with what needs someone, such as reports, parcels that wait or a backup that is due. Below are the tools for your roles, in groups, with a line on what each does and how it is set. Every page there leads back to **Duties** at the top.
+
 ## Books from visitors
 
-Librarians add files. They can also let others add e-books (.epub), under **Add files**, **Books from visitors**: nobody, people with an account, or guests too. It is off at first, and sets how large one book and all of them may be.
+Librarians add files. They can also let others add e-books (.epub), under Duties, **Books from visitors**: nobody, people with an account, or guests too. It is off at first. The same page sets how large one book and all of them may be, and lists what visitors added.
 
 These books are marked as from the community. Librarians can remove any of them, and people with an account can remove their own. Guests cannot, and where only people with an account may post, guests cannot add books either.
 

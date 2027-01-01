@@ -270,3 +270,11 @@ code{overflow-wrap:anywhere}.moderate form{display:flex;flex-wrap:wrap;gap:.5rem
 @media(max-width:30rem){.ways{grid-template-columns:1fr 1fr}.covers{grid-template-columns:repeat(auto-fill,minmax(6.2rem,1fr));gap:1.1rem .8rem}}
 .meter{max-width:40rem;margin:.6rem 0 1rem}.meter p{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.2rem 1rem;margin:0 0 .3rem}.meter progress{display:block}.meter.low progress{accent-color:var(--community)}.meter.full progress{accent-color:var(--bad)}.meter.full strong{color:var(--bad)}
 .uses .item{display:grid;grid-template-columns:1fr auto;gap:.2rem 1rem}.uses progress{grid-column:1/-1;max-width:none;height:.4rem}
+/* Duties: what needs someone first, then every tool with a line about it. */
+.on-duty{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.4rem 1.2rem;margin:-.4rem 0 1rem}.on-duty p,.on-duty form{margin:0}
+.needs{max-width:44rem}.calm{padding:.8rem 1rem;border-left:.45rem solid var(--outpost);background:var(--sheet)}
+.duty ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(17.5rem,1fr));gap:.7rem}.duty h2{margin:1.8rem 0 .6rem}
+.duty a{display:flex;flex-direction:column;height:100%;padding:.8rem 1rem;background:var(--sheet);border:1px solid var(--line);border-radius:.5rem;color:var(--ink);text-decoration:none}
+.duty a:hover{border-color:var(--link)}.duty strong{color:var(--link)}.duty a:hover strong{text-decoration:underline}.duty span{font-size:.95rem;line-height:1.4}
+.duty em{font-style:normal;font-size:.92rem;color:var(--mute);margin-top:auto;padding-top:.45rem}.duty em.bad{color:var(--community);font-weight:600}
+@media(max-width:600px){.duty ul{gap:0;border:1px solid var(--line);border-radius:.5rem;overflow:hidden;background:var(--sheet)}.duty li+li{border-top:1px solid var(--line)}.duty a{border:0;border-radius:0;padding:.6rem .9rem}.duty em{padding-top:.1rem}.duty h2{margin:1.3rem 0 .4rem}}

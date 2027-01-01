@@ -156,7 +156,7 @@ func TestEditsTravel(t *testing.T) {
 	if rc.Refused == 0 || rc.Added != 0 {
 		t.Errorf("%+v", rc)
 	}
-	page := b.get("/operator")
+	page := b.get("/operator/posts")
 	has(t, page, "Bridge closed", "from Alder", "Accept it again")
 	if n := strings.Count(page, "Accept it again"); n != 1 {
 		t.Error("listed", n, "times")

@@ -41,7 +41,7 @@ func TestTwoOutpostsOneAddress(t *testing.T) {
 		t.Fatal(st)
 	}
 	there.login()
-	has(t, there.get("/operator"), "Overview")
+	has(t, there.get("/operator"), "Accounts and roles", "This machine")
 	has(t, ann.get("/operator"), "Operator password")
 	has(t, ann.get("/account"), "<strong>ann</strong>", "Sign out")
 	has(t, there.get("/account"), "<strong>ann-b</strong>")

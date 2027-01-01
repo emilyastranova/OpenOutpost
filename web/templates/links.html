@@ -12,7 +12,7 @@
 <p class="meta">{{.There}}% arrived there, and {{.Back}}% of the answers came back, after {{.Trip}} on average.</p></li>{{end}}</ul>
 {{else if or .Done (gt .Sent 2) (not $v.Testing)}}<p>{{if $v.Testing}}Nobody has answered.{{else}}Nobody answered.{{end}} The other outpost needs a link with the same settings and the same shared words, either turned on or being tested. {{if .Echo}}This outpost hears its own messages, so its own equipment works.{{end}}</p>{{end}}
 {{if and .Echo .Heard}}<p class="hint">This outpost also hears itself.</p>{{end}}{{else}}{{if .Testing}}<p>The test is about to start.</p>{{end}}{{end}}{{end}}
-{{define "content"}}{{$d := .Data}}<div class="wrap read"{{if $d.Busy}} data-refresh="/operator/links"{{end}}><h1>Links</h1>{{template "tabs" args "links" .Duty}}
+{{define "content"}}{{$d := .Data}}<div class="wrap read"{{if $d.Busy}} data-refresh="/operator/links"{{end}}>{{template "tabs" .}}<h1>Links</h1>
 {{if $d.Error}}<p class="error" role="alert">{{t $d.Error}}.</p>{{end}}
 <p>Links bring news between visits by runners, for example by radio. Use as many as you have, of any kind: they fill in for each other when one fails. Bulletins go first. Pictures and files still travel with a runner. <a href="/docs/LINKS">How links work</a></p>
 {{range $d.List}}{{$v := .}}<section id="link-{{.ID}}"><h2>{{.Kind.Name}}</h2><p class="meta">{{index .Set "device"}}{{if .Words}}, with shared words{{end}}</p>
