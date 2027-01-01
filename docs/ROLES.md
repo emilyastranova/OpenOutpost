@@ -39,6 +39,12 @@ These books are marked as from the community. Librarians can remove any of them,
 
 **Storage**, under **More**, shows everyone how full the outpost is and what takes up the room. The library page shows it too. Once a drive is nearly full, it asks people to talk to a librarian before they bring something large.
 
+## Load
+
+Technicians see under Duties, **Load**, how busy the processor, the memory and the network are, and how much of that is OpenOutpost itself. The numbers change every few seconds while the page is open. In the e-ink view, press **Measure again**. Nothing is measured while nobody looks. Linux shows all of it, and Windows the processor and memory. A Mac shows none, and Android may hide some.
+
+The version of OpenOutpost is there too, and at the foot of every page for everyone.
+
 ## Reports
 
 Anyone can report a post, reply, page or place, with or without an account. It stays up until a moderator decides:

@@ -34,6 +34,7 @@ import (
 	"openoutpost/internal/host"
 	"openoutpost/internal/lang"
 	"openoutpost/internal/library"
+	"openoutpost/internal/load"
 	"openoutpost/internal/plugins"
 	"openoutpost/internal/store"
 	bundled "openoutpost/plugins"
@@ -90,6 +91,7 @@ type Server struct {
 	pages     map[string]*template.Template
 	assets    map[string]asset
 	assetHash string
+	meter     load.Meter
 	english   *tongue
 	tongues   map[string]*tongue
 	langs     []*lang.Language
@@ -447,6 +449,7 @@ type view struct {
 	BrandV               string
 	Data                 any
 	Demo                 string // how often a public demo starts over, or ""
+	Version              string // of this program
 	New                  bool   // a Raspberry Pi or similar that nobody has set up yet
 	Better, Near         string // secure addresses that would serve this visitor better, or ""
 }
@@ -463,7 +466,7 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, page
 		Brand: c.Branding, BrandV: c.Branding.version(),
 		Site: c.Name, Title: l.text(title), Lang: l.code(), Metric: s.metric(r), Langs: s.choices(l), LangNote: l.note(), Section: section, Here: r.URL.RequestURI(),
 		Eink: wantsEink(r), Theme: theme(r), Duty: s.duty(r), Duties: s.duties(r), User: s.user(r), Fresh: s.takeFresh(w, r), Saved: r.URL.Query().Get("saved") != "", AccountsOnly: c.AccountsOnly, Nav: s.plug.Nav(l.language()), Ways: s.plug.Ways(), Kept: s.plug.Kept(), HasMap: s.hasMap(), HasApps: s.hasKind("app"), V: l.v,
-		Rendered: time.Now().Unix(), Data: data, Demo: s.DemoEvery(), Pulse: pulse,
+		Rendered: time.Now().Unix(), Data: data, Demo: s.DemoEvery(), Pulse: pulse, Version: s.opt.Version,
 	}
 	if v.Eink { // where the menu is a page of its own, the app cannot see what is in it
 		v.Kept = append([]string{"/bulletins", "/outposts", "/keys", "/setup"}, v.Kept...)
@@ -802,6 +805,7 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("POST /operator/card", s.need(accounts.Technician, s.cardWrite))
 	m.HandleFunc("GET /operator/first", s.need(accounts.Steward, s.first))
 	m.HandleFunc("POST /operator/first", s.need(accounts.Steward, s.firstSave))
+	m.HandleFunc("GET /operator/load", s.need(accounts.Technician, s.loadPage))
 	m.HandleFunc("GET /operator/host", s.need(accounts.Technician, s.hostPage))
 	m.HandleFunc("POST /operator/host", s.need(accounts.Technician, s.hostSave))
 	m.HandleFunc("GET /resources", s.resources)

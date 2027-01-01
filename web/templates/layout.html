@@ -43,7 +43,7 @@
 {{template "content" .}}
 </main>
 <footer><div class="wrap">{{template "display" .}}
-{{if and .Eink .Serves}}{{template "viewas" .}}{{end}}</div></footer>
+{{if and .Eink .Serves}}{{template "viewas" .}}{{end}}<p class="hint">OpenOutpost {{.Version}}</p></div></footer>
 {{if .Eink}}<div class="pager" data-pager hidden><button type="button" data-turn="-1">Previous screen</button><button type="button" data-turn="1">Next screen</button></div>{{end}}
 </body>
 </html>

@@ -455,7 +455,7 @@ func (s *Server) packs(h hiding, l *tongue) []pack {
 }
 
 func (s *Server) apiPacks(w http.ResponseWriter, r *http.Request) {
-	reply(w, r, 200, map[string]any{"packs": s.packs(s.hides(r), tongueOf(r)), "layout": s.speak(r).v + s.config().Branding.version() + s.config().Name + strings.Join(s.hides(r).list(), "")})
+	reply(w, r, 200, map[string]any{"packs": s.packs(s.hides(r), tongueOf(r)), "layout": s.opt.Version + s.speak(r).v + s.config().Branding.version() + s.config().Name + strings.Join(s.hides(r).list(), "")})
 }
 
 func (s *Server) apiCreate(w http.ResponseWriter, r *http.Request) {

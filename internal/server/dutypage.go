@@ -8,6 +8,7 @@ import (
 
 	"openoutpost/internal/accounts"
 	"openoutpost/internal/library"
+	"openoutpost/internal/load"
 	"openoutpost/internal/store"
 )
 
@@ -135,6 +136,12 @@ func (s *Server) dutyTools(r *http.Request, duty accounts.Duty) (out []dutyGroup
 			}
 		}
 		add(true, dutyTool{"/operator/plugins", "Plugins", "Turn on a calendar, market, games and more, or add your own.", some(on, "%d is on", "%d are on"), false})
+		memory := ""
+		used, known := load.Memory()
+		if known && used >= 90 {
+			memory = "The memory is nearly full"
+		}
+		add(!demo, dutyTool{"/operator/load", "Load", "How busy the processor, the memory and the network are.", memory, memory != ""})
 		add(true, dutyTool{"/operator/host", "This computer", "Wi-Fi, clock, restarting and turning off.", "", false})
 		add(true, dutyTool{"/operator/certificate", "Certificate", "The secure address, and sharing a certificate in a town.", "", false})
 		add(!demo, dutyTool{"/pi", "Set up a Raspberry Pi", "Make a memory card for another outpost.", "", false})

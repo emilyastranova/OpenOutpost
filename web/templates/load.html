@@ -1,0 +1,12 @@
+{{define "scripts"}}<script src="/static/load.js?v={{.V}}" defer></script>{{end}}
+{{define "content"}}{{$n := .Data.Now}}<div class="wrap read">{{template "tabs" .}}<h1>Load</h1>
+<p>How busy the computer is that this outpost runs on. It runs OpenOutpost {{.Version}}.</p>
+<div data-load><h2>Processor</h2>
+{{if $n.KnowsCPU}}<div class="meter{{if ge $n.CPU 90}} low{{end}}"><p><strong>{{$n.CPU}}% busy</strong> <span>{{count .Data.Cores "core" "cores"}}</span></p><progress max="100" value="{{$n.CPU}}" aria-hidden="true"></progress></div>
+<p class="hint">OpenOutpost itself: {{$n.OwnCPU}}%.</p>{{else}}<p>This system does not say how busy its processor is.</p>{{end}}
+<h2>Memory</h2>
+{{if $n.KnowsMemory}}<div class="meter{{if ge $n.Memory 90}} low{{end}}"><p><strong>{{$n.Memory}}% in use</strong> <span>{{size $n.Used}} of {{size $n.Total}}</span></p><progress max="100" value="{{$n.Memory}}" aria-hidden="true"></progress></div>
+{{if $n.Own}}<p class="hint">OpenOutpost itself: {{size $n.Own}}.</p>{{end}}{{else}}<p>This system does not say how much memory is in use.</p>{{end}}
+<h2>Network</h2>
+{{if $n.KnowsNet}}<ul class="list">{{range $n.Nets}}<li class="item"><strong>{{if .WiFi}}Wi-Fi{{else}}Cable or other{{end}}</strong> <code>{{.Name}}</code><p>Receives {{size .In}} a second, sends {{size .Out}} a second</p><p class="meta">Since the computer started: {{size .AllIn}} received, {{size .AllOut}} sent</p></li>{{end}}</ul>{{else}}<p>This system does not say how busy its network is.</p>{{end}}</div>
+<p><a class="button" href="/operator/load">Measure again</a></p></div>{{end}}
