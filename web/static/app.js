@@ -433,7 +433,6 @@
   each("textarea[data-md]", function (t, i) {
     var label = t.parentNode, div = function (c) { var d = doc.createElement("div"); d.className = c; return d; }, box = div("md"), top = div("md-top"), card = div("md-card"), bar = div("md-bar"), look = div("md-look prose"), see, people = mentions(t, card);
     function button(m, f) {
-      if (i.value.charAt(0) === "\u2022") return; // dots stand for a password that only the outpost knows
       var b = doc.createElement("button"); b.type = "button"; b.className = "quiet";
       if (eink || !m[4]) b.textContent = m[0]; else b.appendChild(icon(m[4]));
       if (m[1] !== m[0] || !eink) { b.title = m[1] + (m[3] ? " (" + (/Mac|iP/.test(navigator.platform) ? "\u2318" : "Ctrl+") + m[3].toUpperCase() + ")" : ""); b.setAttribute("aria-label", m[1]); }
