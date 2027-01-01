@@ -27,7 +27,7 @@ A network cable works with every model that has a socket for it.
 
 | Way | Good for | Address |
 | --- | --- | --- |
-| **Its own Wi-Fi** | Anywhere, without a router. People join it with their phones. | `http://outpost.internal` |
+| **Its own Wi-Fi** | Anywhere, without a router. People join it with their phones. | `http://outpost.internal`, or `http://outpost.local` on an iPhone |
 | **Join a Wi-Fi** | A home, a school or a library that has one | `http://outpost.local` |
 | **USB cable** | One computer, or repairs. The Pi gets its power from the same cable. | `http://10.73.1.1` |
 
@@ -110,7 +110,7 @@ This also means that whoever can take the card out can get in. Keep the Pi where
 | No Wi-Fi after 15 minutes | Look at the card in a computer. `openoutpost-report.txt` says what happened. |
 | There is no report | The system did not start. Write the card again, and check that it is the version from December 2025 or later. |
 | It cannot join your Wi-Fi | The Zero W, the 3 B and older adapters only see 2.4 GHz. Guest networks often keep devices apart, so nobody can reach it there. |
-| The welcome page does not open | Open `http://outpost.internal`. Turn off mobile data if the phone keeps leaving the Wi-Fi. |
+| The welcome page does not open | Open `http://outpost.internal`, or `http://outpost.local` on an iPhone. Turn off mobile data if the phone keeps leaving the Wi-Fi. |
 | People get thrown off | The built-in Wi-Fi manages about 8 devices at once on many models. Use an access point at the network cable for more. |
 | “The power supply is too weak” | Use the right one, with a short cable. |
 | Nothing happens with the USB cable | Many cables only charge. Try another one, and the port marked USB on a Zero. |

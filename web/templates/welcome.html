@@ -1,9 +1,19 @@
 {{define "content"}}{{$d := .Data}}<div class="wrap read"><h1>Welcome to {{.Site}}</h1>
-{{if $d.In}}<p>This device stays connected now. Open the browser that you always use, and type this address:</p><p class="address">{{$d.Any}}</p>
-<p>If this window has a button such as <strong>Done</strong>, press it first. If the device asks, stay connected without Internet.</p><p><a href="/">Or look around in this window</a></p>
-{{else}}{{with .Brand.Tagline}}<p>{{.}}</p>{{end}}
-<p>You are on the Wi-Fi of this outpost. It works without the Internet, and has a library, maps and a board for messages.</p>
-<form method="post" action="/welcome"><button class="main">Stay connected</button></form>
-<p>The address to use in your browser:</p><p class="address">{{$d.Any}}</p>
+{{if not $d.In}}{{with .Brand.Tagline}}<p>{{.}}</p>{{end}}
+<p>You are on the Wi-Fi of this outpost. It works without the Internet, and has a library, maps and a board for messages.</p>{{end}}
+{{if $d.Window}}<p class="notice">This small window only connects you to the Wi-Fi. To use the outpost, go to your normal browser.</p>{{end}}
+<ol class="steps">
+<li><h2>Copy this address</h2><p class="address"><span id="address">{{$d.Address}}</span></p>
+<p data-copy-line hidden><button type="button" data-copy="#address">Copy the address</button> <span role="status" data-copied></span></p>
+{{if ne $d.Address $d.Any}}<p class="hint">If it does not open, try <strong>{{$d.Any}}</strong>.</p>{{end}}</li>
+<li><h2>Stay connected{{if $d.In}} <span class="tag signed">Done</span>{{end}}</h2>
+{{if not $d.In}}<form method="post" action="/welcome"><button class="main">Stay connected</button></form>{{end}}
+{{if eq $d.Device "ios"}}<p>Then press <strong>Done</strong> in the corner of this window. If it only says <strong>Cancel</strong>, press that, and choose <strong>Use Without Internet</strong>.</p>
+{{else if eq $d.Device "android"}}<p>This window may close by itself. If Android says that there is no Internet, choose to <strong>keep using this connection without Internet</strong>. Otherwise it leaves this Wi-Fi again.</p>
+{{else}}<p>If the device asks, stay connected without Internet.</p>{{end}}</li>
+<li><h2>Open it in your browser</h2><p>{{if eq $d.Device "ios"}}Open Safari, or the browser that you always use, and paste the address at the top.{{else if eq $d.Device "android"}}Open Chrome, or the browser that you always use, and paste the address at the top.{{else}}Paste the address at the top of the browser that you always use.{{end}}</p></li></ol>
+<h2>Nothing to sign up for</h2>
+<p>{{if $d.Guests}}You can read and post without an account.{{else}}You can read everything without an account. You only need one to post.{{end}} You also do not need to install a certificate. That is only for the app, which keeps pages on your device for when you are out of range.</p>
 <p class="hint">This Wi-Fi has no Internet. While you are on it, your phone may not use mobile data. Leave the Wi-Fi when you are done.</p>
-{{if .New}}<p class="notice">This outpost is new, and not set up yet. Do you have its code? <a href="/operator">Set it up</a></p>{{end}}{{end}}</div>{{end}}
+<p><a href="/">{{if $d.Window}}Or look around in this window{{else}}Look around{{end}}</a></p>
+{{if .New}}<p class="notice">This outpost is new, and not set up yet. Do you have its code? <a href="/operator">Set it up</a></p>{{end}}</div>{{end}}

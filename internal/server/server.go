@@ -465,7 +465,9 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, page
 		}
 	}
 	v.New = s.fresh()
-	v.Better, v.Near = s.betterURL(r)
+	if page != "welcome" { // which says that none of this is needed
+		v.Better, v.Near = s.betterURL(r)
+	}
 	v.Face = faceURL(v.User)
 	v.OnDuty, v.Serves = v.Duty != 0, v.Demo == "" && v.User.Duty() != 0
 	if v.Duties.Liaison() {

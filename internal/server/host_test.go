@@ -178,11 +178,33 @@ func TestWelcome(t *testing.T) {
 	if r.StatusCode != 302 || !strings.HasPrefix(r.Header.Get("Location"), "http://10.73.0.1") || !strings.HasSuffix(r.Header.Get("Location"), "/welcome") {
 		t.Fatal(r.StatusCode, r.Header)
 	}
-	has(t, x.get("/welcome"), "Stay connected", "outpost.internal")
+	has(t, x.get("/welcome"), "Stay connected", "outpost.internal", `data-copy="#address"`, "read and post without an account")
+	hasNot(t, x.get("/welcome"), "data-better")
+	page := func(agent string) string {
+		q := httptest.NewRequest("GET", "http://10.73.0.1/welcome", nil)
+		q.Header.Set("User-Agent", agent)
+		w := httptest.NewRecorder()
+		x.s.Handler().ServeHTTP(w, q)
+		return w.Body.String()
+	}
+	const iPhone = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+	const android = "Mozilla/5.0 (Linux; Android 15; Pixel 8; wv) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36"
+	x.s.update(func(c *Config) error { c.Name, c.Address = "Moab Library", "moab-abcd.local"; return nil })
+	p := page(iPhone)
+	has(t, p, `<span id="address">http://moab-abcd.local`, "http://outpost.local", "Use Without Internet", "small window")
+	hasNot(t, p, "outpost.internal", "Android")
+	p = page(android)
+	has(t, p, `<span id="address">http://moab-abcd.local`, "http://outpost.internal", "keep using this connection without Internet")
+	hasNot(t, p, "http://outpost.local", "Safari")
+	hasNot(t, page("Mozilla/5.0 (Windows NT 10.0; Win64; x64)"), "small window")
+	x.s.update(func(c *Config) error { c.Name, c.AccountsOnly = defaultName, true; return nil })
+	p = page(iPhone)
+	has(t, p, `<span id="address">http://outpost.local`, "only need one to post")
+	hasNot(t, p, "moab-abcd", "If it does not open")
 	q := httptest.NewRequest("POST", "http://10.73.0.1/welcome", nil)
 	w := httptest.NewRecorder()
 	x.s.Handler().ServeHTTP(w, q)
-	has(t, w.Body.String(), "stays connected now")
+	has(t, w.Body.String(), `<span class="tag signed">Done</span>`)
 	if r := ask("connectivitycheck.gstatic.com", "/generate_204"); r.StatusCode != 204 {
 		t.Error(r.StatusCode)
 	}

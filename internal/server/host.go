@@ -177,7 +177,7 @@ func (s *Server) hostSave(w http.ResponseWriter, r *http.Request) {
 			return nil
 		}))
 		s.note(e)
-		s.render(w, r, 200, "hostwait", "The network is changing", "operator", map[string]any{"N": in, "Own": s.ownURL(), "Plain": plainURL("outpost.local", s.opt.HTTPPort), "Any": plainURL(host.AnyName, s.opt.HTTPPort), "First": s.fresh()})
+		s.render(w, r, 200, "hostwait", "The network is changing", "operator", map[string]any{"N": in, "Own": s.ownURL(), "Plain": plainURL("outpost.local", s.opt.HTTPPort), "Any": plainURL(anyName(r), s.opt.HTTPPort), "First": s.fresh()})
 		return
 	case "restart", "off", "library":
 		s.note(e)
@@ -332,5 +332,21 @@ func (s *Server) welcome(w http.ResponseWriter, r *http.Request) {
 	if in {
 		s.welcomed.add(clientIP(r))
 	}
-	s.render(w, r, 200, "welcome", "Welcome", "", map[string]any{"In": in, "Any": strings.TrimPrefix(plainURL(host.AnyName, s.opt.HTTPPort), "http://"), "Own": s.ownURL()})
+	c, device := s.config(), deviceOf(r.UserAgent())
+	near := plainURL(anyName(r), s.opt.HTTPPort)
+	at := near
+	if c.Address != "" && !s.opt.Unlisted && !s.unnamed() { // it changes with the first name
+		at = plainURL(c.Address, s.opt.HTTPPort)
+	}
+	// Windows opens its normal browser, and the others a small window.
+	s.render(w, r, 200, "welcome", "Welcome", "", map[string]any{"In": in, "Address": at, "Any": near, "Device": device, "Window": device != "windows", "Guests": !c.AccountsOnly})
+}
+
+// anyName is the name of whatever outpost is near. Apple's devices do not find
+// the one in .internal, and some others do not find the one in .local.
+func anyName(r *http.Request) string {
+	if d := deviceOf(r.UserAgent()); d == "ios" || d == "mac" { // iPads may say that they are a Mac
+		return "outpost.local"
+	}
+	return host.AnyName
 }

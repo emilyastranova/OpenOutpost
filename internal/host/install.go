@@ -212,12 +212,12 @@ func sentence(n Network, problem string) string {
 	if problem != "" {
 		s = problem + ". "
 		if n.Mode == Join && n.Own.Name != "" {
-			return s + "Until then, join the Wi-Fi " + n.Own.Name + " and open http://" + AnyName
+			return s + "Until then, join the Wi-Fi " + n.Own.Name + " and open http://" + AnyName + ", or http://outpost.local on an iPhone"
 		}
 	}
 	switch n.Mode {
 	case Own:
-		s += "Join the Wi-Fi " + n.Own.Name + " and open http://" + AnyName
+		s += "Join the Wi-Fi " + n.Own.Name + " and open http://" + AnyName + ", or http://outpost.local on an iPhone"
 	case Join:
 		s += "In the network " + n.Join.Name + ", open http://outpost.local"
 	default:

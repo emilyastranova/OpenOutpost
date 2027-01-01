@@ -655,6 +655,18 @@
 
   each("[data-print]", function (b) { b.hidden = false; b.onclick = function () { window.print(); }; });
 
+  // Without https there is no clipboard to write to, but a selection can be
+  // copied. Where even that fails, the address is at least selected.
+  each("[data-copy]", function (b) {
+    var line = b.parentNode, said = line.querySelector("[data-copied]"); line.hidden = false;
+    b.onclick = function () {
+      var all = doc.createRange(), sel = window.getSelection(), ok = false;
+      all.selectNodeContents($(b.getAttribute("data-copy"))); sel.removeAllRanges(); sel.addRange(all);
+      try { ok = doc.execCommand("copy"); } catch (e) { /* not allowed here */ }
+      said.textContent = ok ? "Copied." : "Press and hold the selected address to copy it.";
+    };
+  });
+
   // --- A better address ---------------------------------------------------
   // Asking for the secure address fails quietly unless this device trusts the
   // certificate. So people are led to the certificate first, and to the address
