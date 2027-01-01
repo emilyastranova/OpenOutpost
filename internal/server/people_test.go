@@ -540,3 +540,13 @@ func TestConfirming(t *testing.T) {
 	cy.form("/account/recover", "username", "cy", "recovery", code, "password", "a good password")
 	has(t, cy.get("/account"), "Sign out")
 }
+
+func TestSlowForms(t *testing.T) {
+	x := start(t)
+	p := x.get("/account")
+	for _, a := range []string{"/account/sign-in", "/account/new"} {
+		has(t, p, `action="`+a+`" class="form" data-slow`)
+	}
+	has(t, x.get("/account?recover=1"), `action="/account/recover" class="form" data-slow`)
+	has(t, x.get("/operator"), `action="/operator/login" class="form" data-slow`)
+}

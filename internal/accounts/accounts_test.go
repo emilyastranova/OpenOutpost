@@ -262,3 +262,26 @@ func TestOldAccounts(t *testing.T) {
 		t.Errorf("%+v", a)
 	}
 }
+
+// Accounts from before recovery codes were checked quickly still have slow ones.
+func TestOldRecoveryCode(t *testing.T) {
+	s, err := Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, rec, err := s.Create("ann", "a good password")
+	if err != nil || !strings.HasPrefix(s.Get(a.ID).Password, "pbkdf2$150000$") || !strings.HasPrefix(s.Get(a.ID).Recovery, "pbkdf2$1000$") {
+		t.Fatal(err, s.Get(a.ID))
+	}
+	s.change(a.ID, func(x *Account) error { x.Recovery = hash(rec); return nil })
+	_, next, err := s.Recover("ann", rec, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err = s.Recover("ann", next, "another password"); err != nil {
+		t.Error(err)
+	}
+	if _, err = s.SignIn("ann", "another password"); err != nil {
+		t.Error(err)
+	}
+}

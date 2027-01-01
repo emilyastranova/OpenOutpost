@@ -27,6 +27,7 @@ On the **Set up this device** page, press **Download the certificate**. The file
 | Device | What to do |
 | --- | --- |
 | Android | Open Settings and search for **CA certificate**. Tap **CA certificate**, not the ones for VPN, apps or Wi-Fi. Tap **Install anyway**, and choose `outpost-ca.crt` from your downloads. |
+| Firefox on Android | Easier in Chrome. To stay with Firefox, do the step for Android first. Then open **Settings**, **About Firefox**, and tap the logo five times. Go back to **Settings**, open **Secret Settings**, and turn on **Use third party CA certificates**. Close Firefox completely afterwards. |
 | iPhone or iPad | Use Safari. Open Settings, tap **Profile Downloaded**, and install it. Then go to **General**, **About**, **Certificate Trust Settings**, and turn it on. |
 | Windows | Open the file and choose **Install Certificate**, **Current User**, **Place all certificates in the following store**, and then **Trusted Root Certification Authorities**. |
 | Mac | Open the file. In Keychain Access, open the certificate, and under **Trust** choose **Always Trust**. |

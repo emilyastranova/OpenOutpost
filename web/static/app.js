@@ -666,6 +666,24 @@
     };
   });
 
+  // Checking a password takes seconds on a small computer, so say that it goes
+  // on, and do not let people start it twice.
+  each("form[data-slow]", function (f) {
+    var line = doc.createElement("div"), off = [];
+    line.hidden = true; line.setAttribute("data-slow-line", "");
+    line.innerHTML = '<p role="status"></p><progress></progress>';
+    f.appendChild(line);
+    f.addEventListener("submit", function (ev) {
+      setTimeout(function () { // once the form is on its way, with the button that was pressed
+        if (ev.defaultPrevented || off.length) return;
+        each("button", function (b) { if (!b.disabled && f.contains(b)) { b.disabled = true; off.push(b); } });
+        line.hidden = false; line.firstChild.textContent = "Working on it. A small outpost can take several seconds.";
+      }, 0);
+    });
+    // Coming back to this page later.
+    window.addEventListener("pageshow", function () { off.forEach(function (b) { b.disabled = false; }); off = []; line.hidden = true; });
+  });
+
   // --- A better address ---------------------------------------------------
   // Asking for the secure address fails quietly unless this device trusts the
   // certificate. So people are led to the certificate first, and to the address
@@ -702,9 +720,9 @@
   }
   function stepOne(done) { var s = $("[data-step=trust]"); if (!s) return; s.querySelector("[data-done]").hidden = !done; s.querySelector("[data-todo]").hidden = done; }
   if (setup) {
-    var ua = navigator.userAgent, device = /iPhone|iPad|iPod/.test(ua) || /Macintosh/.test(ua) && navigator.maxTouchPoints > 1 ? "ios" : /Android/.test(ua) ? "android" : /Firefox/.test(ua) ? "firefox" : /Windows/.test(ua) ? "windows" : /Macintosh/.test(ua) ? "mac" : "linux";
+    var ua = navigator.userAgent, device = /iPhone|iPad|iPod/.test(ua) || /Macintosh/.test(ua) && navigator.maxTouchPoints > 1 ? "ios" : /Android/.test(ua) ? /Firefox/.test(ua) ? "firefox-android" : "android" : /Firefox/.test(ua) ? "firefox" : /Windows/.test(ua) ? "windows" : /Macintosh/.test(ua) ? "mac" : "linux";
     each("details[data-device]", function (e) { if (e.getAttribute("data-device") === device) { e.open = true; e.parentNode.insertBefore(e, $("details[data-device]")); } });
-    each("[data-only]", function (e) { var d = e.getAttribute("data-device"); e.hidden = d !== (device === "ios" || device === "android" ? device : "computer"); });
+    each("[data-only]", function (e) { var d = e.getAttribute("data-device"); e.hidden = d !== (device === "ios" ? device : /android/.test(device) ? "android" : "computer"); });
     var retry = $("[data-check]");
     if (retry) retry.onclick = function () { var o = $("[data-check-said]"); retry.disabled = true; o.textContent = "Checking"; look().then(function (is) { retry.disabled = false; o.textContent = is === "none" ? "Not yet. This device does not trust the certificate." : ""; }); };
   }

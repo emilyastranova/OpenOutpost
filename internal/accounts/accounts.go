@@ -28,6 +28,7 @@ import (
 
 const (
 	rounds       = 150000
+	codeRounds   = 1000
 	Short        = 12 * time.Hour       // a session on a shared computer
 	Long         = 180 * 24 * time.Hour // on someone's own device
 	maxPasskeys  = 10
@@ -92,7 +93,6 @@ type Store struct {
 	names  map[string]string // from Key of usernames and display names to IDs
 
 	challenges map[string]challenge
-	decoy      string
 }
 
 func Open(dir string) (*Store, error) {
@@ -199,7 +199,14 @@ func letter() int {
 	}
 }
 
-func hash(secret string) string {
+func hash(secret string) string { return hashWith(secret, rounds) }
+
+// hashCode is for recovery codes. They are 20 random letters, so nobody can
+// guess one, however fast it is checked. A Raspberry Pi Zero takes seconds for
+// a password.
+func hashCode(c string) string { return hashWith(c, codeRounds) }
+
+func hashWith(secret string, rounds int) string {
 	salt := random(16)
 	k, err := pbkdf2.Key(sha256.New, secret, []byte(salt), rounds, 32)
 	if err != nil {
@@ -351,7 +358,7 @@ func (s *Store) add(a *Account) (*Account, string, error) {
 		return nil, "", err
 	}
 	rec := code(4)
-	a.Username, a.Recovery, a.Created = name, hash(rec), time.Now().Unix()
+	a.Username, a.Recovery, a.Created = name, hashCode(rec), time.Now().Unix()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if err := s.free(name); err != nil {
@@ -380,11 +387,12 @@ var (
 
 // prove checks a secret. An unknown name takes as long as a known one.
 func (s *Store) prove(name, secret, kind string) *Account {
-	s.mu.Lock()
-	if s.decoy == "" {
-		s.decoy = hash("decoy")
+	n := rounds
+	if kind == recoveryName {
+		n = codeRounds
 	}
-	decoy := s.decoy
+	decoy := fmt.Sprintf("pbkdf2$%d$%s$%s", n, random(16), random(32)) // matches nothing
+	s.mu.Lock()
 	a, h := s.copyOf(s.byKey(Key(name))), decoy
 	s.mu.Unlock()
 	// Typing "Ann Lee" for ann-lee is fine, but a display name is no login.
@@ -435,7 +443,7 @@ func (s *Store) Recover(name, rec, password string) (*Account, string, error) {
 		p = hash(password)
 	}
 	next := code(4)
-	r := hash(next)
+	r := hashCode(next)
 	return a, next, s.change(a.ID, func(x *Account) error {
 		if x.Recovery != a.Recovery { // used a moment ago
 			return ErrRecovery
@@ -449,7 +457,7 @@ func (s *Store) Recover(name, rec, password string) (*Account, string, error) {
 // NewRecovery replaces the recovery code.
 func (s *Store) NewRecovery(id string) (string, error) {
 	next := code(4)
-	h := hash(next)
+	h := hashCode(next)
 	return next, s.change(id, func(x *Account) error { x.Recovery = h; return nil })
 }
 
