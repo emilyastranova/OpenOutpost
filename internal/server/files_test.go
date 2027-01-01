@@ -87,7 +87,7 @@ func TestAddFiles(t *testing.T) {
 	}
 	page = x.get("/library") // listed once, as a collection
 	has(t, page, "Old films", "4 files, started by")
-	hasNot(t, page, "Talk 10", `id="Old films"`)
+	hasNot(t, page, "Talk 10", "/library/Old%20films")
 	has(t, x.get("/library/Old%20films/talk%2010.mkv"), "In the collection", `href="/community/`+in+`"`)
 	has(t, x.get("/api/v1/posts/"+in), `Old films/talk 2.mkv`)
 	has(t, x.get("/new"), `/community/`+in)
@@ -109,7 +109,8 @@ func TestAddFiles(t *testing.T) {
 	has(t, x.get("/community/"+other), "Third cut")
 	hasNot(t, x.get("/community/"+in), "Third cut")
 	x.form("/operator/files/edit", "path", p, "title", "Third cut", "in", "")
-	has(t, x.get("/library"), `id="Old films"`, "Third cut") // on the shelf of its folder
+	has(t, x.get("/shelf/all?folder=Old+films"), "<h1>Old films", "Third cut")
+	has(t, x.get("/shelf/files"), "Third cut", "Talk 10") // whatever collection they are in
 	if x.s.folderFor(other) != "Apps files" || x.s.folderFor("nothing") != "General" {
 		t.Error("wrong folder", x.s.folderFor(other))
 	}
@@ -132,7 +133,8 @@ func TestAddFiles(t *testing.T) {
 
 	// Without its collection, the files are on a shelf again.
 	x.form("/operator/moderate", "target", in, "action", "hide", "reason", "spam")
-	has(t, x.get("/library"), `id="Old films"`, "Talk 10")
+	hasNot(t, x.get("/library"), "4 files, started by")
+	has(t, x.get("/shelf/files"), "Talk 10")
 }
 
 func TestGather(t *testing.T) {
@@ -152,7 +154,6 @@ func TestGather(t *testing.T) {
 	has(t, x.get("/operator/files?in="+in), "Novels, 2 files")
 	x.form("/operator/files/gather", "in", in, "shelf", "Novels")
 	has(t, x.get("/community/"+in), "Wells and pumps", "Ada Vale", "Part 1", "Sound")
-	hasNot(t, x.get("/library"), `id="Novels"`)
 	has(t, x.get("/library/Novels/a.epub"), "In the collection")
 	_, body := x.do("GET", "/export?what=page:"+in+"&format=zip", "", "")
 	z, err := zip.NewReader(strings.NewReader(body), int64(len(body)))

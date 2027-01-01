@@ -1,10 +1,10 @@
-{{define "content"}}{{$a := .Data}}{{$v := .}}{{$p := $a.Page}}<article class="wrap read"><p class="crumb"><a href="/library#collections">Library</a></p>
+{{define "content"}}{{$a := .Data}}{{$v := .}}{{$p := $a.Page}}<article class="wrap read"><p class="crumb"><a href="/shelf/collections">Library</a></p>
 <h1>{{$a.Title}}</h1>
 {{if $a.Notice}}<p class="notice">{{t $a.Notice}} <a href="/community/{{$a.Root}}">Read the current version</a></p>{{end}}
 {{template "prov" $a.Prov}}
 <div class="prose">{{$a.HTML}}</div>
-{{if $a.Add}}<p><a class="button" href="/community/new?in={{$a.Root}}">Add a page</a>{{if $v.Duty.Librarian}} <a class="button" href="/operator/files?in={{$a.Root}}">Add files</a>{{end}}</p>{{else}}<p class="hint">Only the person who started this collection and their helpers can add pages.{{template "guestlink" $a.Access}}</p>{{end}}
-{{with $a.Col.Files}}<section id="files"><h2>{{count (len .) "file" "files"}}</h2>{{template "docs" .}}</section>{{end}}
+{{if $a.Add}}<p><a class="button" href="/community/new?in={{$a.Root}}">Add a page</a>{{if $v.Duty.Librarian}} <a class="button" href="/operator/files?in={{$a.Root}}">Add files</a>{{else if $a.Books}} <a class="button" href="/books/add?in={{$a.Root}}">Add a book</a>{{end}}</p>{{else}}<p class="hint">Only the person who started this collection and their helpers can add pages.{{template "guestlink" $a.Access}}</p>{{end}}
+{{with $a.Col.Files}}<section id="files"><h2>{{count (len .) "file" "files"}}</h2>{{with covers . true}}{{template "cards" .}}{{end}}{{with covers . false}}{{template "things" .}}{{end}}</section>{{end}}
 {{if or $a.Col.Pages $a.Col.Out (not $a.Col.Files)}}<section id="pages">{{with $a.Col.Pages}}<h2>{{count (len .) "page" "pages"}}</h2>{{end}}
 {{if $a.Col.Pages}}<ul class="list">{{range $a.Col.Pages}}<li class="item"><a href="{{.URL}}"><strong>{{.Title}}</strong></a><p class="meta">{{.Author}}{{template "handle" .}}, {{date .Time}} {{template "tag" .Prov}}</p></li>{{end}}</ul>{{else}}<p>Nothing in it yet.</p>{{end}}
 {{if and $a.Curate (or $a.Col.Pages $a.Col.Out)}}<details class="curate"><summary>Choose what is in it</summary><p>A page you take out stays in the library, under Community pages.</p><ul class="list">{{range $a.Col.Pages}}<li class="item"><form method="post" action="/community/{{$a.Root}}/pages"><input type="hidden" name="page" value="{{.Root}}"><span>{{.Title}}</span> <button name="do" value="out">Take out</button></form></li>{{end}}

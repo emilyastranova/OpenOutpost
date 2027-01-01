@@ -16,8 +16,8 @@ To leave out what came from certain outposts, send their codes in an `X-Hide` he
 
 | Address | Returns |
 | --- | --- |
-| `GET status` | `name`, `handle` (what follows the `@` in usernames from here), `about` (what it is for), `outpost` (a short ID), `address` (one that no other outpost has, or empty), `version`, `api`, `app` (changes when pages and scripts do), `time`, `cursor`, `pulse` (differs when anything that pages show may have changed, so ask for this often and for the rest only then) |
-| `GET library` | `documents` and `archives`. `collection` is the ID of the collection a document is in, if any |
+| `GET status` | `name`, `handle` (what follows the `@` in usernames from here), `about` (what it is for), `outpost` (a short ID), `address` (one that no other outpost has, or empty), `version`, `api`, `app` (changes when pages and scripts do), `time`, `cursor`, `pulse` (differs when anything that pages show may have changed, so ask for this often and for the rest only then), `space` with the bytes that are `free` for more and the `total` of the drive, if known |
+| `GET library` | `documents` and `archives`. `collection` is the ID of the collection a document is in, if any. `class` is where the library shows it: `books`, `documents`, `pages`, `videos`, `sound`, `pictures` or `files`. Where a file says so, there are also `author`, `isbn`, `subjects`, `series`, `publisher`, `published` and `summary` |
 | `GET docs/PATH` | A library page, or details of a file |
 | `GET articles/ARCHIVE/NS/PATH` | An archive article |
 | `GET search?q=WORDS&limit=20` | `results`. Each has an `api` address that fetches it. Add `&deep=1` for a [deep search](#deep-search). |

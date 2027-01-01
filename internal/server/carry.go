@@ -245,7 +245,7 @@ func (s *Server) proof(name, sum string, info library.SourceInfo) *carry.Signed 
 			return &old
 		}
 	}
-	info.Proof, info.Outpost, info.Code = nil, "", ""
+	info.Proof, info.Outpost, info.Code, info.Adder = nil, "", "", "" // accounts mean nothing elsewhere
 	x, err := s.net.id.Sign("file", carry.Claim{Outpost: s.config().Name, Path: name, SHA256: sum, Info: info})
 	if err != nil {
 		return nil
@@ -744,6 +744,8 @@ func (s *Server) takeFile(f carry.File, r io.Reader, p *carry.Parcel) (string, e
 		}
 	}
 	info := claim.Info
+	info.By, info.Adder = clip(info.By, 60), ""
+	info.Tidy()
 	info.SHA256, info.Outpost, info.Code = f.SHA256, clip(claim.Outpost, 80), code
 	info.Proof, _ = json.Marshal(f.Proof)
 	if err := s.place(r, filepath.Join(s.opt.LibraryDir, ".downloads"), filepath.Join(s.opt.LibraryDir, filepath.FromSlash(rel)), 0o644); err != nil {

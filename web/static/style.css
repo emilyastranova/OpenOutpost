@@ -252,3 +252,21 @@ code{overflow-wrap:anywhere}.moderate form{display:flex;flex-wrap:wrap;gap:.5rem
 .map-buttons{z-index:1}
 .notice.setup{margin:0;border-width:0 0 2px;text-align:center}.notice.setup a{white-space:nowrap;font-weight:700;margin:0 .6rem}.notice.setup button{min-height:0;padding:.3rem .7rem}ol.steps{list-style:none;padding:0;counter-reset:step}ol.steps>li{counter-increment:step;position:relative;padding:.2rem 0 1rem 3.2rem}ol.steps>li::before{content:counter(step);position:absolute;left:0;top:.25rem;width:2.1rem;height:2.1rem;line-height:2.1rem;border-radius:50%;text-align:center;font-weight:700;background:var(--pine);color:var(--pine-ink)}ol.steps h2{margin:.3rem 0 .6rem}ol.steps .tag{vertical-align:middle}ol.steps details{margin:.5rem 0}
 .net-part{display:grid;gap:1rem;width:100%;justify-items:start}.net-part[hidden]{display:none}.net-part>label:not(.radio){width:100%;font-weight:600}.form .net-part>button.quiet{margin-top:-.6rem;padding:.3rem .7rem;font-size:.92rem}.address{font-size:1.4rem;font-weight:700;overflow-wrap:anywhere}.rows>label.radio{display:flex;width:100%}
+
+/* The library: ways in, and books by their covers. */
+.ways{list-style:none;margin:1rem 0 1.6rem;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(9.5rem,1fr));gap:.7rem}
+.ways a{display:grid;grid-template-columns:auto 1fr;gap:.35rem .6rem;align-items:center;height:100%;padding:.8rem .9rem;background:var(--sheet);border:1px solid var(--line);border-radius:.5rem;color:var(--ink);text-decoration:none}
+.ways a:hover{border-color:var(--link)}.ways a:hover strong{text-decoration:underline}.ways strong{grid-column:1/-1;line-height:1.25}.ways span{justify-self:end;grid-row:1;grid-column:2;color:var(--mute);font-variant-numeric:tabular-nums}
+.icon{width:1.7rem;height:1.7rem;fill:none;stroke:var(--outpost);stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}
+.covers{list-style:none;margin:1rem 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(8.5rem,1fr));gap:1.4rem 1.1rem}
+.covers .item{border:0;padding:0;min-width:0}.covers a{color:var(--ink)}.covers strong{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;line-height:1.25;margin-top:.5rem}
+.covers .item p{font-size:.92rem;line-height:1.35}
+.face-of{display:block;position:relative;aspect-ratio:2/3;border:1px solid var(--line);border-radius:.25rem;overflow:hidden;background:var(--sheet)}
+.face-of img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.blank{position:absolute;inset:0;padding:1.1rem .8rem;border-left:.45rem solid var(--outpost);font-family:var(--read);font-size:1.05rem;line-height:1.25;overflow:hidden}
+.sift{display:flex;flex-wrap:wrap;gap:.7rem;align-items:end;margin:1rem 0}.sift label{font-weight:600;flex:1 1 8.5rem}.sift .grow{flex:4 1 15rem}.sift input,.sift select{display:block;width:100%;margin-top:.2rem}
+.leaf span{align-self:center}.about{margin:1rem 0}.about div{display:flex;gap:.8rem;padding:.3rem 0}.about dt{flex:0 0 6.5rem;color:var(--mute)}.about dd{margin:0;overflow-wrap:anywhere}
+.extras{border:1px solid var(--line);border-radius:.4rem;padding:.7rem .9rem}.extras[open]{display:grid;gap:.9rem}.extras summary,.legends summary,.blurb summary{cursor:pointer;font-weight:600}.legends{margin-top:2rem}
+@media(max-width:30rem){.ways{grid-template-columns:1fr 1fr}.covers{grid-template-columns:repeat(auto-fill,minmax(6.2rem,1fr));gap:1.1rem .8rem}}
+.meter{max-width:40rem;margin:.6rem 0 1rem}.meter p{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.2rem 1rem;margin:0 0 .3rem}.meter progress{display:block}.meter.low progress{accent-color:var(--community)}.meter.full progress{accent-color:var(--bad)}.meter.full strong{color:var(--bad)}
+.uses .item{display:grid;grid-template-columns:1fr auto;gap:.2rem 1rem}.uses progress{grid-column:1/-1;max-width:none;height:.4rem}

@@ -54,7 +54,8 @@ Outposts can also exchange bulletins, posts and replies between visits by runner
 ## What is in it
 
 - **One file, nothing to install.** The web interface and every library are inside the program. There is no database or runtime to set up.
-- **Library.** Reads [Kiwix](https://kiwix.org) ZIM archives (Wikipedia, medical wikis, repair guides), Markdown, PDF, video and audio. Librarians can download Wikipedia and other essentials from inside the site, with sizes shown before anything is fetched.
+- **Library.** Reads [Kiwix](https://kiwix.org) ZIM archives (Wikipedia, medical wikis, repair guides), Markdown, PDF, video and audio. Librarians can download Wikipedia and other essentials from inside the site, with sizes shown before anything is fetched. They can also let visitors add e-books, which is off at first.
+- **Sorted by itself.** Books, videos, sound, documents and the rest each have a page of their own. Books are shown by their covers, and found by title, author, ISBN, series or category. All of that is read from the file, and librarians can correct it.
 - **Search inside everything.** Build an index to search every word at once, or save the space and let visitors run a slower deep search.
 - **Clear origins.** Every page says whether it is a backup, was added by the outpost, or came from the community. Checksums catch changed files.
 - **Board and community pages.** Anyone can contribute, with or without an account. Text can be formatted with buttons or by typing Markdown, with a preview. Type `@` to mention someone, here or at another outpost, and it shows up in their news. Posts can have pictures, which are made small unless someone needs the full detail. The board reads like a timeline, with replies, likes and other reactions. Authors can edit or delete what they wrote, and anyone can see what an edit changed. Operators can pin, endorse, hide and remove. PGP signatures are optional.

@@ -103,28 +103,11 @@ const (
 // Face makes a profile picture: the middle of a picture as a square of at most
 // 512 pixels. It is always compressed again, so the limits hold for anything.
 func Face(data []byte) ([]byte, error) {
-	cfg, kind, err := image.DecodeConfig(bytes.NewReader(data))
-	if err != nil {
-		return nil, ErrType
-	}
-	limit := maxOther
-	if kind == "jpeg" {
-		limit = maxJPEG
-	}
-	if cfg.Width < 1 || cfg.Height < 1 || cfg.Width > limit/cfg.Height {
-		return nil, errors.New("that picture has too many pixels for this outpost to handle. Make it smaller and try again")
-	}
 	one.Lock()
 	defer one.Unlock()
-	turn := 1
-	if kind == "jpeg" {
-		if _, turn, err = stripJPEG(data); err != nil {
-			return nil, errors.New("that picture is damaged")
-		}
-	}
-	src, _, err := image.Decode(bytes.NewReader(data))
+	src, turn, err := decode(data)
 	if err != nil {
-		return nil, errors.New("that picture is damaged")
+		return nil, err
 	}
 	b := src.Bounds()
 	n := min(b.Dx(), b.Dy())
@@ -145,6 +128,44 @@ func Face(data []byte) ([]byte, error) {
 			return buf.Bytes(), nil
 		}
 	}
+}
+
+// Small makes a small copy for lists of many pictures.
+func Small(data []byte, side int) ([]byte, error) {
+	one.Lock()
+	defer one.Unlock()
+	src, turn, err := decode(data)
+	if err != nil {
+		return nil, err
+	}
+	var buf bytes.Buffer
+	err = jpeg.Encode(&buf, rotate(shrink(src, side), turn), &jpeg.Options{Quality: 74})
+	return buf.Bytes(), err
+}
+
+func decode(data []byte) (src image.Image, turn int, err error) {
+	cfg, kind, err := image.DecodeConfig(bytes.NewReader(data))
+	if err != nil {
+		return nil, 0, ErrType
+	}
+	limit := maxOther
+	if kind == "jpeg" {
+		limit = maxJPEG
+	}
+	if cfg.Width < 1 || cfg.Height < 1 || cfg.Width > limit/cfg.Height {
+		return nil, 0, errors.New("that picture has too many pixels for this outpost to handle. Make it smaller and try again")
+	}
+	turn = 1
+	if kind == "jpeg" {
+		if _, turn, err = stripJPEG(data); err != nil {
+			return nil, 0, errors.New("that picture is damaged")
+		}
+	}
+	src, _, err = image.Decode(bytes.NewReader(data))
+	if err != nil {
+		return nil, 0, errors.New("that picture is damaged")
+	}
+	return src, turn, nil
 }
 
 // shrink averages blocks of pixels down to at most side, on white.

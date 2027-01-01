@@ -11,9 +11,10 @@ import (
 	"openoutpost/internal/backup"
 )
 
-// isLarge reports whether an operator is sending a file of any size.
+// isLarge reports whether someone is sending a large file. Operators can send
+// any size, and books from visitors have a limit of their own.
 func isLarge(r *http.Request) bool {
-	return r.Method == http.MethodPost && (r.URL.Path == "/operator/backup/upload" || r.URL.Path == "/operator/files/upload" || r.URL.Path == "/operator/apps/upload" || r.URL.Path == "/operator/pi/upload")
+	return r.Method == http.MethodPost && (r.URL.Path == "/operator/backup/upload" || r.URL.Path == "/operator/files/upload" || r.URL.Path == "/operator/apps/upload" || r.URL.Path == "/operator/pi/upload" || r.URL.Path == "/books/add")
 }
 
 func (s *Server) backupPage(w http.ResponseWriter, r *http.Request) { s.showBackup(w, r, 200, "") }

@@ -25,6 +25,16 @@ Aim for three stewards. If one is away and another loses their phone, one is lef
 
 People with a role see the outpost like everyone else until they choose **On duty** in the menu behind their picture. That counts for one device and ends after 12 hours. Lock a phone that stays signed in, because it can go on duty without a password.
 
+## Books from visitors
+
+Librarians add files. They can also let others add e-books (.epub), under **Add files**, **Books from visitors**: nobody, people with an account, or guests too. It is off at first, and sets how large one book and all of them may be.
+
+These books are marked as from the community. Librarians can remove any of them, and people with an account can remove their own. Guests cannot, and where only people with an account may post, guests cannot add books either.
+
+## Storage
+
+**Storage**, under **More**, shows everyone how full the outpost is and what takes up the room. The library page shows it too. Once a drive is nearly full, it asks people to talk to a librarian before they bring something large.
+
 ## Reports
 
 Anyone can report a post, reply, page or place, with or without an account. It stays up until a moderator decides:

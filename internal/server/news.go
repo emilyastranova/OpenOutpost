@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"html/template"
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 	"time"
@@ -146,7 +147,7 @@ func (s *Server) libraryNews(since int64, h hiding) (out []newsItem) {
 	}
 	shelves, _, cols := s.arranged(h)
 	for _, x := range shelves {
-		add(x.Name, "/library#"+x.Name, x.Name, x.Docs)
+		add(x.Name, "/shelf/all?folder="+url.QueryEscape(x.Name), x.Name, x.Docs)
 	}
 	for _, c := range cols {
 		add(c.Title, c.URL, c.Root(), c.Files)

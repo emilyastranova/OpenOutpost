@@ -27,6 +27,9 @@ var errBook = errors.New("this is not a readable e-book")
 // Book is an open e-book.
 type Book struct {
 	Title, Author, Language string
+	Publisher, Published    string // the second is a date
+	Series, Summary         string // the second may be HTML
+	Identifiers, Subjects   []string
 	Cover                   string // path of a picture in the book
 	Locked                  bool   // by the shop that sold it
 	Chapters                []Chapter
@@ -48,9 +51,16 @@ type pkg struct {
 	Titles    []string `xml:"metadata>title"`
 	Creators  []string `xml:"metadata>creator"`
 	Languages []string `xml:"metadata>language"`
+	Issuers   []string `xml:"metadata>publisher"`
+	Dates     []string `xml:"metadata>date"`
+	About     []string `xml:"metadata>description"`
+	IDs       []string `xml:"metadata>identifier"`
+	Subjects  []string `xml:"metadata>subject"`
 	Metas     []struct {
 		Name    string `xml:"name,attr"`
 		Content string `xml:"content,attr"`
+		Is      string `xml:"property,attr"`
+		Text    string `xml:",chardata"`
 	} `xml:"metadata>meta"`
 	Items []struct {
 		ID    string `xml:"id,attr"`
@@ -115,11 +125,28 @@ func (b *Book) load() error {
 		}
 	}
 	b.Author = strings.Join(by, ", ")
-	cover := ""
+	b.Publisher, b.Published = first(p.Issuers), first(p.Dates)
+	b.Identifiers, b.Subjects = p.IDs[:min(len(p.IDs), 20)], p.Subjects[:min(len(p.Subjects), 50)]
+	if len(p.About) > 0 {
+		b.Summary = p.About[0][:min(len(p.About[0]), 20_000)]
+	}
+	cover, number := "", ""
 	for _, m := range p.Metas {
-		if m.Name == "cover" {
+		switch {
+		case m.Name == "cover":
 			cover = m.Content
+		case m.Name == "calibre:series":
+			b.Series = oneLine(m.Content)
+		case m.Name == "calibre:series_index":
+			number = strings.TrimSuffix(oneLine(m.Content), ".0")
+		case m.Is == "belongs-to-collection" && b.Series == "":
+			b.Series = oneLine(m.Text)
+		case m.Is == "group-position" && number == "":
+			number = oneLine(m.Text)
 		}
+	}
+	if b.Series != "" && number != "" && len(number) < 8 {
+		b.Series += " " + number
 	}
 	paths, nav, ncx := map[string]string{}, "", ""
 	for _, i := range p.Items {

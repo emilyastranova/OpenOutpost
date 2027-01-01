@@ -53,19 +53,11 @@ func (s *Server) home(w http.ResponseWriter, r *http.Request) {
 	contacts := s.config().Branding.Contacts
 	official, _ := s.bulletins()
 	official = h.posts(official)
-	shelves, loose, cols := s.arranged(h)
+	_, _, cols := s.arranged(h)
 	s.render(w, r, 200, "home", "", "home", map[string]any{
 		"Contacts":  contacts[:min(len(contacts), 4)],
 		"Bulletins": official[:min(len(official), 4)],
-		"Pinned":    pinned, "Recent": recent, "Basics": basics, "Shelves": shelves,
-		"Archives": s.lib.Archives(), "Community": loose, "Collections": cols, "Soon": s.soon(6, h, tongueOf(r)),
-	})
-}
-
-func (s *Server) libraryIndex(w http.ResponseWriter, r *http.Request) {
-	shelves, loose, cols := s.arranged(s.hides(r))
-	s.render(w, r, 200, "library", "Library", "library", map[string]any{
-		"Basics": basics, "Shelves": shelves, "Archives": s.lib.Archives(), "Community": loose, "Collections": cols,
+		"Pinned":    pinned, "Recent": recent, "Tiles": s.ways(h, cols, s.DemoEvery() != ""), "Soon": s.soon(6, h, tongueOf(r)),
 	})
 }
 
@@ -487,6 +479,9 @@ func (s *Server) find(q string, limit int, h hiding) []hit {
 		x := hit{Title: d.Title, URL: "/library/" + escapePath(d.Path), In: d.Shelf, Prov: d.Prov}
 		if c := s.holds(d); c != nil {
 			x.In = c.Title
+		}
+		if d.Class == library.Books || d.Author != "" {
+			x.Snippet = strings.Join(slices.DeleteFunc([]string{d.Author, d.Series}, func(s string) bool { return s == "" }), ", ")
 		}
 		if d.Kind == "page" {
 			x.Snippet = library.Snippet(clean.HTML(library.Markdown(d.Body), nil).Text, q)

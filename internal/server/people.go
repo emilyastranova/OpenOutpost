@@ -390,6 +390,7 @@ type accountPage struct {
 	Proved, KeyHere             bool // confirmed a short while ago; has a passkey for this address
 	Posts                       []post
 	Listed                      []plugins.Result
+	Books                       []library.Doc
 	Profile                     accounts.Profile // as typed, with empty rows to fill in
 }
 
@@ -423,6 +424,7 @@ func (s *Server) showAccount(w http.ResponseWriter, r *http.Request, status int,
 		d.KeyHere = keys && slices.ContainsFunc(d.User.Passkeys, func(k accounts.Passkey) bool { return k.Site == site })
 		mine := s.acc.Owned(d.User.ID)
 		d.Posts = s.presentAll(s.db.List(func(i store.Item) bool { return i.Replaces == "" && !i.Hidden && slices.Contains(mine, i.ID) }))
+		d.Books = s.booksOf(d.User.ID)
 		d.Listed = s.plug.Mine(d.User.ID, tongueOf(r).language())
 	}
 	title := "Sign in"

@@ -1,0 +1,13 @@
+{{define "content"}}{{$d := .Data}}{{$v := .}}<div class="wrap"><p class="crumb"><a href="/library">Library</a></p>
+<h1>{{if $d.Folder}}{{$d.Folder}}{{else}}{{t $d.Title}}{{end}}</h1>
+{{if $d.Basics}}<p>Short lessons for beginners. They come with every outpost.</p><ul class="list">{{range $d.Basics}}<li class="item"><a href="/docs/{{.ID}}"><strong>{{t .Title}}</strong></a><p class="meta">{{t .About}}</p></li>{{end}}</ul>
+{{else if eq $d.ID "collections"}}<p>Things that belong together, gathered by people on this network. You can add pages to most of them.</p><p><a class="button" href="/community/new?collection=1">Start a collection</a></p>{{if $d.Cols}}<ul class="list">{{range $d.Cols}}{{template "colrow" .}}{{end}}</ul>{{else}}<p>There are none yet.</p>{{end}}
+{{else}}{{if $d.Filters}}<form action="/shelf/{{$d.ID}}" class="sift" role="search">{{with $d.Folder}}<input type="hidden" name="folder" value="{{.}}">{{end}}
+<label class="grow">Find<input type="search" name="q" value="{{$d.Q}}"{{if eq $d.ID "books"}} placeholder="Title, author, ISBN or category"{{end}}></label>
+{{if $d.Subjects}}<label>Category<select name="cat"><option value="">All</option>{{range $d.Subjects}}<option{{if eq . $d.Cat}} selected{{end}}>{{.}}</option>{{end}}</select></label>{{end}}
+<label>Sort by<select name="sort"><option value="">{{if $d.Q}}Best match{{else}}Title{{end}}</option>{{if $d.Q}}<option value="title"{{if eq $d.Sort "title"}} selected{{end}}>Title</option>{{end}}<option value="author"{{if eq $d.Sort "author"}} selected{{end}}>Author</option><option value="new"{{if eq $d.Sort "new"}} selected{{end}}>Newest first</option></select></label>
+<button>Show</button></form>{{end}}
+{{if eq $d.ID "pages"}}<p><a class="button" href="/community/new">Write a page</a></p>{{else if $v.Duty.Librarian}}<p><a class="button" href="/operator/files">Add files</a></p>{{else if and $d.Books (eq $d.ID "books")}}<p><a class="button" href="/books/add">Add a book</a></p>{{end}}
+{{if or $d.Q $d.Cat}}<p class="sifted" role="status">{{$d.N}} of {{$d.All}} match. <a href="/shelf/{{$d.ID}}">Show all</a>{{if $d.Q}} <a href="/search?q={{$d.Q}}">Search inside everything</a>{{end}}</p>{{end}}
+{{if $d.Things}}{{if $d.Covers}}{{template "cards" $d.Things}}{{else}}{{template "things" $d.Things}}{{end}}{{else if not (or $d.Q $d.Cat)}}<p>There is nothing here yet.</p>{{end}}
+{{if gt $d.Pages 1}}<nav class="turn leaf" aria-label="Pages">{{with $d.Prev}}<a class="button" rel="prev" href="{{.}}">Previous</a>{{end}} <span>Page {{$d.Page}} of {{$d.Pages}}</span> {{with $d.Next}}<a class="button" rel="next" href="{{.}}">Next</a>{{end}}</nav>{{end}}{{end}}</div>{{end}}

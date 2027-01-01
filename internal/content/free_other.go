@@ -2,5 +2,5 @@
 
 package content
 
-// Free is not available on this system.
-func Free(string) (int64, bool) { return 0, false }
+// Disk is not available on this system.
+func Disk(string) (free, total int64, ok bool) { return 0, 0, false }

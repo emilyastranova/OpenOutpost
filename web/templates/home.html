@@ -10,13 +10,8 @@
 <div data-fresh="soon">{{if $d.Soon}}<section class="soon-box"><h2>Coming up</h2>{{template "soon" $d.Soon}}</section>{{end}}</div>
 <div data-fresh="pinned">{{if $d.Pinned}}<section class="pinned"><h2>Pinned</h2><ul class="list">{{range $d.Pinned}}{{template "row" .}}{{end}}</ul></section>{{end}}</div>
 <div class="cols">
-<section><h2>Library</h2>
-<ul class="list"><li class="item"><a href="/library#basics"><strong>Basic skills</strong></a><p class="meta">{{range $i, $g := $d.Basics}}{{if $i}}, {{end}}{{t $g.Title}}{{end}}</p></li></ul>
-{{if $d.Archives}}{{template "archives" $d.Archives}}{{end}}
-{{if $d.Shelves}}<ul class="list">{{range $d.Shelves}}<li class="item"><a href="/library#{{.Name}}"><strong>{{.Name}}</strong></a><p class="meta">{{count (len .Docs) "item" "items"}}</p></li>{{end}}</ul>{{end}}
-{{if $d.Collections}}<ul class="list">{{range $d.Collections}}<li class="item"><a href="{{.URL}}"><strong>{{.Title}}</strong></a><p class="meta">{{template "holds" .}} {{template "tag" .Prov}}</p></li>{{end}}</ul>{{end}}
-{{if $d.Community}}<ul class="list"><li class="item"><a href="/library#community"><strong>Community pages</strong></a><p class="meta">{{count (len $d.Community) "page" "pages"}} <span class="tag community">Community</span></p></li></ul>{{end}}
-{{if not (or $d.Archives $d.Shelves $d.Community $d.Collections)}}<p>There is nothing else here yet. A librarian can add files, and anyone can <a href="/community/new">write a page</a>.</p>{{end}}
+<section><h2><a href="/library">Library</a></h2>
+{{template "tiles" $d.Tiles}}
 </section>
 <section><h2>Board</h2>
 <div data-fresh="recent">{{if $d.Recent}}<ul class="list">{{range $d.Recent}}{{template "row" .}}{{end}}</ul>{{else}}<p>No posts yet.</p>{{end}}</div>

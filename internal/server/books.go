@@ -70,6 +70,8 @@ type bookView struct {
 	In       *post // the collection it is in
 	Cover    string
 	Locked   bool
+	Mine     bool // the visitor added it
+	Arrived  bool // just now
 	First    string
 	Parts    []bookPart
 	Listed   bool   // the book names its chapters
@@ -84,7 +86,7 @@ func (s *Server) bookPage(w http.ResponseWriter, r *http.Request, d library.Doc)
 		return
 	}
 	defer b.Close()
-	v := bookView{Doc: d, In: s.holds(d), Author: b.Author, Locked: b.Locked, First: chapterURL(d, 0)}
+	v := bookView{Doc: d, In: s.holds(d), Author: b.Author, Mine: s.bookMine(r, d), Arrived: r.FormValue("done") != "", Locked: b.Locked, First: chapterURL(d, 0)}
 	if bookMedia(b.Cover) != "" {
 		v.Cover = bookFileURL(d, b.Cover)
 	}
@@ -177,6 +179,7 @@ func (s *Server) bookFile(w http.ResponseWriter, r *http.Request) {
 // bookIndexes makes the text of books searchable. Books are small next to
 // archives, so this happens by itself, in the background.
 type bookIndexes struct {
+	also func(*library.Library, func() bool) // more to do for new books
 	dir  string
 	mu   sync.Mutex
 	busy bool
@@ -219,6 +222,9 @@ func (x *bookIndexes) wake(lib *library.Library) {
 		defer x.done.Done()
 		for again := true; again; {
 			x.round(lib)
+			if x.also != nil {
+				x.also(lib, x.stopped)
+			}
 			x.mu.Lock()
 			again, x.more = x.more && !x.stop, false
 			x.busy = again

@@ -73,7 +73,11 @@ func apiError(w http.ResponseWriter, r *http.Request, status int, msg string) {
 
 func (s *Server) apiStatus(w http.ResponseWriter, r *http.Request) {
 	cursor := s.db.Seq()
-	reply(w, r, 200, map[string]any{"name": s.config().Name, "handle": s.config().handle(), "software": "openoutpost", "version": s.opt.Version, "api": 1, "app": s.speak(r).v, "guests": !s.config().AccountsOnly, "about": s.config().Branding.Tagline, "outpost": s.sid(), "address": s.ownURL(), "key": s.net.id.Key, "code": s.ownCode(), "time": time.Now().Unix(), "cursor": cursor, "pulse": s.pulse()})
+	out := map[string]any{"name": s.config().Name, "handle": s.config().handle(), "software": "openoutpost", "version": s.opt.Version, "api": 1, "app": s.speak(r).v, "guests": !s.config().AccountsOnly, "about": s.config().Branding.Tagline, "outpost": s.sid(), "address": s.ownURL(), "key": s.net.id.Key, "code": s.ownCode(), "time": time.Now().Unix(), "cursor": cursor, "pulse": s.pulse()}
+	if x := s.space(); x.Known && s.DemoEvery() == "" {
+		out["space"] = map[string]int64{"free": x.Free, "total": x.Total}
+	}
+	reply(w, r, 200, out)
 }
 
 func (s *Server) apiLibrary(w http.ResponseWriter, r *http.Request) {
@@ -83,7 +87,16 @@ func (s *Server) apiLibrary(w http.ResponseWriter, r *http.Request) {
 		if c := s.holds(d); c != nil {
 			in = c.Root()
 		}
-		docs = append(docs, map[string]any{"collection": in, "path": d.Path, "title": d.Title, "type": d.Kind, "shelf": d.Shelf, "size": d.Size, "provenance": d.Prov, "file": "/files/" + escapePath(d.Path)})
+		x := map[string]any{"collection": in, "path": d.Path, "title": d.Title, "type": d.Kind, "class": d.Class, "shelf": d.Shelf, "size": d.Size, "provenance": d.Prov, "file": "/files/" + escapePath(d.Path)}
+		for k, v := range map[string]string{"author": d.Author, "isbn": d.ISBN, "series": d.Series, "publisher": d.Publisher, "published": d.Published, "summary": d.Summary} {
+			if v != "" {
+				x[k] = v
+			}
+		}
+		if len(d.Subjects) > 0 {
+			x["subjects"] = d.Subjects
+		}
+		docs = append(docs, x)
 	}
 	reply(w, r, 200, map[string]any{"documents": docs, "archives": s.lib.Archives()})
 }

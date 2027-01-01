@@ -1,11 +1,13 @@
 {{define "content"}}{{$b := .Data}}{{$f := path $b.Doc.Path}}<article class="wrap read" data-book="{{$b.Doc.Path}}">
-{{with $b.In}}<p class="crumb">In the collection <a href="{{.URL}}">{{.Title}}</a></p>{{end}}
-<h1>{{$b.Doc.Title}}</h1>{{with $b.Author}}<p class="book-by">{{.}}</p>{{end}}
+{{with $b.In}}<p class="crumb">In the collection <a href="{{.URL}}">{{.Title}}</a></p>{{else}}<p class="crumb"><a href="/shelf/books">Books</a></p>{{end}}
+<h1>{{$b.Doc.Title}}</h1>{{with $b.Doc.Author}}<p class="book-by">{{.}}</p>{{end}}
+{{if $b.Arrived}}<p class="notice" role="status">The book is in the library now.</p>{{end}}
 {{template "prov" $b.Doc.Prov}}
 {{with $b.Cover}}<p class="cover"><img src="{{.}}" alt=""></p>{{end}}
 {{if $b.Locked}}<p class="notice">This book is locked by the shop that sold it, so only that shop's own app can open it.</p>{{else}}
 <p><a class="button main" href="{{$b.First}}">Start reading</a> <a class="button" data-continue hidden>Continue</a></p>
+{{template "facts" $b.Doc}}{{with $b.Doc.Summary}}<details class="blurb" open><summary>About this book</summary><p>{{.}}</p></details>{{end}}
 <h2>Contents</h2><ul class="contents">{{range $b.Parts}}<li><a href="{{.URL}}">{{if .Title}}{{.Title}}{{else}}Part {{.N}}{{end}}</a></li>{{end}}</ul>{{end}}
 <div class="after">{{if not $b.Locked}}<p data-with="{{$b.With}}" data-bytes="{{$b.Unpacked}}"><button type="button" data-save hidden>Save for offline</button> <span data-save-status role="status"></span></p>{{end}}
 <p><a class="button" href="/files/{{$f}}" download>Download the e-book, {{size $b.Doc.Size}}</a></p>
-{{if .Duty.Librarian}}<p><a href="/operator/files/edit?path={{$b.Doc.Path}}">Edit details or remove</a></p>{{end}}</div></article>{{end}}
+{{if .Duty.Librarian}}<p><a href="/operator/files/edit?path={{$b.Doc.Path}}">Edit details or remove</a></p>{{else if $b.Mine}}<p>You added this book. <a href="/books/remove?path={{$b.Doc.Path}}">Remove it</a></p>{{end}}</div></article>{{end}}

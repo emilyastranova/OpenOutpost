@@ -74,7 +74,11 @@ type Config struct {
 	AccountsOnly bool `json:"accounts_only,omitempty"`
 	NoSignUp     bool `json:"no_sign_up,omitempty"`
 	ImageLimit   int  `json:"image_limit_mb,omitempty"` // space for contributed pictures
-	Kilometres   bool `json:"kilometres,omitempty"`     // instead of miles, for those who did not choose
+	// Who may add e-books besides librarians: nobody, "accounts" or "guests".
+	Books      string `json:"books,omitempty"`
+	BookSize   int    `json:"book_size_mb,omitempty"`
+	BookRoom   int    `json:"book_room_mb,omitempty"` // for all of them
+	Kilometres bool   `json:"kilometres,omitempty"`   // instead of miles, for those who did not choose
 }
 
 type Server struct {
@@ -201,6 +205,7 @@ func New(opt Options) (*Server, error) {
 	s.plug.Load(s.config().Plugins)
 	s.idx = newIndexes(filepath.Join(opt.DataDir, "index"))
 	s.books = newBookIndexes(filepath.Join(opt.DataDir, "index", "books"))
+	s.books.also = s.makeCovers
 	s.down = content.NewManager(content.Kiwix(), s.lib, opt.LibraryDir, filepath.Join(opt.DataDir, "downloads.json"))
 	s.down.OnDone = s.downloaded
 	s.books.wake(s.lib)
@@ -374,7 +379,15 @@ var funcs = template.FuncMap{
 		}
 		return n + " " + many
 	},
-	"t":    func(v any) string { return fmt.Sprint(v) }, // in another language: translate
+	"t": func(v any) string { return fmt.Sprint(v) }, // in another language: translate
+	"covers": func(l []library.Doc, yes bool) (out []thing) { // books are shown by their covers
+		for _, d := range l {
+			if (d.Class == library.Books) == yes {
+				out = append(out, thingOf(d))
+			}
+		}
+		return
+	},
 	"args": func(v ...any) []any { return v },
 	"join": func(l []string) string { return strings.Join(l, ", ") },
 }
@@ -660,6 +673,8 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("GET /search", s.search)
 	m.HandleFunc("GET /library", s.libraryIndex)
 	m.HandleFunc("GET /library/{path...}", s.libraryDoc)
+	m.HandleFunc("GET /shelf/{kind}", s.shelfPage)
+	m.HandleFunc("GET /cover/{path...}", s.cover)
 	m.HandleFunc("GET /files/{path...}", s.libraryFile)
 	m.HandleFunc("GET /read/{zim}/{$}", s.readMain)
 	m.HandleFunc("GET /browse/{zim}", s.browse)
@@ -688,6 +703,7 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("POST /operator/looks", s.need(judges, s.lookSave))
 	m.HandleFunc("POST /operator/agree", s.need(accounts.Steward, s.agree))
 	m.HandleFunc("GET /who", s.whoPage)
+	m.HandleFunc("GET /space", s.spacePage)
 	m.HandleFunc("GET /decision/{id}", s.decisionPage)
 	m.HandleFunc("POST /decision/{id}", s.decisionPage)
 	m.HandleFunc("GET /keys", s.keys)
@@ -737,6 +753,11 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("POST /operator/backup/do", s.need(accounts.Technician, s.backupDo))
 	m.HandleFunc("GET /operator/files", s.need(accounts.Librarian, s.filesPage))
 	m.HandleFunc("POST /operator/files/upload", s.need(accounts.Librarian, s.filesUpload))
+	m.HandleFunc("POST /operator/files/visitors", s.need(accounts.Librarian, s.bookRules))
+	m.HandleFunc("GET /books/add", s.bookAdd)
+	m.HandleFunc("POST /books/add", s.bookTake)
+	m.HandleFunc("GET /books/remove", s.bookRemove)
+	m.HandleFunc("POST /books/remove", s.bookRemove)
 	m.HandleFunc("POST /operator/files/gather", s.need(accounts.Librarian, s.filesGather))
 	m.HandleFunc("GET /operator/files/edit", s.need(accounts.Librarian, s.fileEdit))
 	m.HandleFunc("POST /operator/files/edit", s.need(accounts.Librarian, s.fileEdit))

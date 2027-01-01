@@ -72,19 +72,24 @@ type From struct {
 type Doc struct {
 	Path   string     `json:"path"`
 	Title  string     `json:"title"`
-	Author string     `json:"author,omitempty"` // of a book
-	Kind   string     `json:"type"`             // page, book, pdf, video, audio, image, map, app, file
+	Author string     `json:"author,omitempty"`
+	Class  string     `json:"class"` // where the library shows it, such as books
+	Kind   string     `json:"type"`  // page, book, pdf, video, audio, image, map, app, file
 	Shelf  string     `json:"shelf"`
 	Size   int64      `json:"size"`
 	Prov   Provenance `json:"provenance"`
 	Info   SourceInfo `json:"-"`
 	Body   string     `json:"-"`
+	Details
 
 	file, lower string
-	bookTitle   string
+	found       found
 	mod         time.Time
 	sum         string
 }
+
+// Text is what can be searched, in lower case. It begins with the title.
+func (d Doc) Text() string { return d.lower }
 
 func (d Doc) File() string { return d.file }
 
@@ -124,6 +129,17 @@ type SourceInfo struct {
 	Download  string `json:"download,omitempty"` // where the copy came from, if not the source itself
 	// The collection that a file is in, by the ID of its page.
 	Collection string `json:"collection,omitempty"`
+	// What a librarian wrote in place of what the file says:
+	Author   string   `json:"author,omitempty"`
+	ISBN     string   `json:"isbn,omitempty"`
+	Series   string   `json:"series,omitempty"`
+	Subjects []string `json:"subjects,omitempty"`
+	Class    string   `json:"class,omitempty"`
+	// For books that a visitor added: their name, and the ID of their account,
+	// which stays at this outpost.
+	By    string `json:"by,omitempty"`
+	Guest bool   `json:"guest,omitempty"`
+	Adder string `json:"adder,omitempty"`
 	// For apps:
 	About    string `json:"about,omitempty"`
 	Platform string `json:"platform,omitempty"`
@@ -280,21 +296,27 @@ func (l *Library) Rescan() error {
 			info.Retrieved = first(info.Retrieved, meta["retrieved"])
 			info.License = first(info.License, meta["license"])
 		}
-		if d.Kind == "book" {
-			// Opening each book again would slow down every scan.
+		if d.Kind == "book" || d.Kind == "pdf" || d.Kind == "image" {
+			// Opening each file again would slow down every scan.
 			if old := before[rel]; old != nil && old.Size == d.Size && old.mod.Equal(d.mod) {
-				d.Kind, d.Author, d.bookTitle = old.Kind, old.Author, old.bookTitle
+				d.Kind, d.found = old.Kind, old.found
+			} else if d.Kind == "pdf" {
+				d.found = fromPDF(file)
+			} else if d.Kind == "image" {
+				d.found.cover = smallable(rel)
 			} else if b, err := epub.Open(file); err != nil {
 				d.Kind = "file" // it can still be downloaded
 			} else {
-				d.Author, d.bookTitle = b.Author, b.Title
+				d.found = fromBook(b)
 				b.Close()
 			}
-			d.Title = first(d.bookTitle, d.Title)
+			if m := inName.FindStringSubmatch(path.Base(rel)); m != nil && d.found.ISBN == "" {
+				d.found.ISBN = ISBN(m[1])
+			}
 		}
-		d.Title = first(info.Title, d.Title)
 		d.Prov, d.sum, d.Info = provenance(info), info.SHA256, info
-		d.lower = strings.ToLower(d.Title + "\n" + d.Author + "\n" + d.Body)
+		d.describe()
+		d.lower = d.text()
 		docs[rel] = d
 		list = append(list, d)
 		return nil
@@ -321,6 +343,8 @@ func (l *Library) Rescan() error {
 	return nil
 }
 
+func (a *Archive) Modified() time.Time { return a.mod }
+
 func (a *Archive) describe(info SourceInfo) {
 	z := a.Zim
 	a.Name = slug(strings.TrimSuffix(path.Base(a.rel), path.Ext(a.rel)))
@@ -338,6 +362,11 @@ func provenance(i SourceInfo) Provenance {
 	p := Provenance{Kind: Outpost, Origin: i.Origin, Retrieved: i.Retrieved, License: i.License}
 	if i.Origin != "" {
 		p.Kind = Source
+	} else if i.By != "" {
+		p.Kind, p.Author, p.Guest = Community, i.By, i.Guest
+		if !i.Guest && i.Code == "" {
+			p.User = i.By
+		}
 	}
 	if i.SHA256 != "" {
 		p.Integrity = Checking
@@ -524,7 +553,7 @@ func (l *Library) Problems() []string {
 
 // Search ranks local documents by how well they match every word in q.
 func (l *Library) Search(q string, limit int) []Doc {
-	words := strings.Fields(strings.ToLower(q))
+	words := Terms(q)
 	type hit struct {
 		d Doc
 		n int

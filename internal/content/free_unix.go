@@ -4,11 +4,14 @@ package content
 
 import "syscall"
 
-// Free returns the space available in a folder, if it can be found out.
-func Free(dir string) (int64, bool) {
+// Disk returns the space available in a folder and how much its drive holds,
+// if it can be found out. What the system keeps for itself is in neither.
+func Disk(dir string) (free, total int64, ok bool) {
 	var s syscall.Statfs_t
 	if syscall.Statfs(dir, &s) != nil {
-		return 0, false
+		return 0, 0, false
 	}
-	return int64(s.Bavail) * int64(s.Bsize), true
+	size := int64(s.Bsize)
+	free = max(0, int64(s.Bavail)) * size
+	return free, (int64(s.Blocks)-int64(s.Bfree))*size + free, true
 }

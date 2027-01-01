@@ -25,7 +25,7 @@ func TestCollections(t *testing.T) {
 	lib := guest.get("/library")
 	_, lib, _ = strings.Cut(lib, "<main") // the menu has headings too
 	has(t, lib, "Write a page", "Start a collection")
-	if strings.Index(lib, "Write a page") > strings.Index(lib, "<h2>") {
+	if strings.Index(lib, "Write a page") > strings.Index(lib, `class="ways"`) {
 		t.Error("Write a page is below the lists")
 	}
 	anna.form("/community", "collection", "1", "title", "Anna's Recipes", "adding", "everyone") // no text needed

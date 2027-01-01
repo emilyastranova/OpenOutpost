@@ -206,9 +206,9 @@ func (s *Server) showCollection(w http.ResponseWriter, r *http.Request, a articl
 	by := s.actor(r, "")
 	s.render(w, r, 200, "collection", a.Title, "library", struct {
 		article
-		Col         collection
-		Add, Curate bool
-	}{a, c, s.mayAdd(c.post, by), s.mayCurate(c.post, by)})
+		Col                collection
+		Add, Curate, Books bool
+	}{a, c, s.mayAdd(c.post, by), s.mayCurate(c.post, by), s.takesBooks()})
 }
 
 // curate takes a page out of a collection, or puts it back. The page itself

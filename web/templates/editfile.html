@@ -2,6 +2,11 @@
 <p class="meta">{{$d.Doc.Path}}, {{size $d.Doc.Size}}</p>{{if $d.Error}}<p class="error" role="alert">{{t $d.Error}}.</p>{{end}}
 <form method="post" action="/operator/files/edit" class="form"><input type="hidden" name="path" value="{{$d.Doc.Path}}">
 <label>Title<input name="title" maxlength="200" value="{{$d.Title}}"></label>
+<label>Author <span class="hint">more than one with a comma between them</span><input name="author" maxlength="200" value="{{$d.Doc.Author}}"></label>
+<label>ISBN <span class="hint">the number by the bar code of a book</span><input name="isbn" maxlength="20" inputmode="text" value="{{$d.Doc.ISBN}}"></label>
+<label>Series<input name="series" maxlength="200" value="{{$d.Doc.Series}}"></label>
+<label>Categories <span class="hint">with a comma between them, such as history, farming</span><input name="subjects" maxlength="1000" value="{{join $d.Doc.Subjects}}"></label>
+{{if or (eq $d.Doc.Kind "pdf") (eq $d.Doc.Kind "file")}}<label>Show it under<select name="class"><option value="">Decide by the file</option><option value="books"{{if eq $d.Info.Class "books"}} selected{{end}}>Books</option><option value="documents"{{if eq $d.Info.Class "documents"}} selected{{end}}>Documents</option><option value="files"{{if eq $d.Info.Class "files"}} selected{{end}}>Other files</option></select></label>{{end}}
 <label>Collection<select name="in"><option value="">None</option>{{range $d.Cols}}<option value="{{.Root}}"{{if eq .Root $d.Info.Collection}} selected{{end}}>{{.Title}}</option>{{end}}</select></label>
 <label>Where it came from <span class="hint">publisher or web address. It is then marked as a backup of that.</span><input name="origin" maxlength="300" value="{{$d.Info.Origin}}"></label>
 <label>Saved on <span class="hint">such as 2026-12-26</span><input name="retrieved" maxlength="10" value="{{$d.Info.Retrieved}}"></label>

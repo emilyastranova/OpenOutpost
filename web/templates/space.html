@@ -1,0 +1,7 @@
+{{define "content"}}{{$d := .Data}}<div class="wrap read"><h1>Storage</h1>
+{{template "meter" $d.Space}}
+{{if $d.Space.Known}}<p>{{if eq $d.Space.Level "full"}}No more files can be added until a librarian removes something.{{else if eq $d.Space.Level "low"}}This outpost is nearly full. Ask a librarian before you bring something large.{{else}}There is room for more.{{end}}{{if $d.Space.Level}} <a href="/who">Who does what</a>{{end}}</p>{{else}}<p>This system does not say how much room is left.</p>{{end}}
+{{if $d.Uses}}<h2>What takes up the room</h2><ul class="list uses">{{range $d.Uses}}<li class="item"><a href="{{.URL}}"><strong>{{t .Title}}</strong></a> <span class="size">{{size .Size}}</span>{{if .Percent}}<progress max="100" value="{{.Percent}}" aria-hidden="true"></progress>{{end}}</li>{{end}}</ul>{{end}}
+{{if $d.Rest}}<p class="hint">Everything else on the drive, such as the system and search indexes: {{size $d.Rest}}.</p>{{end}}
+{{if $d.Apart}}<h2>Posts, pictures and accounts</h2><p>These are on another drive than the library.</p>{{template "meter" $d.Data}}{{end}}
+{{if .Duty.Librarian}}<p><a class="button" href="/operator/content">Library content</a></p>{{end}}</div>{{end}}

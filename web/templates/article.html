@@ -1,13 +1,13 @@
 {{define "content"}}{{$a := .Data}}{{$v := .}}<article class="wrap read">
 {{with $a.In}}<p class="crumb">In the collection <a href="{{.URL}}">{{.Title}}</a></p>{{end}}
 <h1>{{$a.Title}}</h1>
-{{if $a.Notice}}<p class="notice">{{t $a.Notice}} <a href="/community/{{$a.Root}}">Read the current version</a></p>{{end}}
+{{with $a.Doc}}{{with .Author}}<p class="book-by">{{.}}</p>{{end}}{{end}}{{if $a.Notice}}<p class="notice">{{t $a.Notice}} <a href="/community/{{$a.Root}}">Read the current version</a></p>{{end}}
 {{template "prov" $a.Prov}}
 {{with $a.Doc}}{{$f := path .Path}}
 {{if eq .Kind "video"}}<video controls preload="metadata" src="/files/{{$f}}"></video>
 {{else if eq .Kind "audio"}}<audio controls preload="metadata" src="/files/{{$f}}"></audio>
 {{else if eq .Kind "image"}}<img src="/files/{{$f}}" alt="{{.Title}}">{{end}}
-{{if ne .Kind "page"}}<p>{{if eq .Kind "map"}}<a class="button" href="/maps#map={{$f}}">Open the map</a>{{else if ne .Kind "app"}}<a class="button" href="/files/{{$f}}" data-media>Open</a>{{end}} <a class="button" href="/files/{{$f}}" download>Download, {{size .Size}}</a></p>{{end}}{{end}}
+{{if ne .Kind "page"}}<p>{{if eq .Kind "map"}}<a class="button" href="/maps#map={{$f}}">Open the map</a>{{else if ne .Kind "app"}}<a class="button" href="/files/{{$f}}" data-media>Open</a>{{end}} <a class="button" href="/files/{{$f}}" download>Download, {{size .Size}}</a></p>{{end}}{{template "facts" .}}{{end}}
 {{if $a.App}}<p>This page is a small program from the archive. <a href="/browse/{{$a.Archive.Name}}">Browse a plain list instead</a> or <a href="{{$a.Original}}">open it full size</a>.</p>
 <p class="notice" data-frame-note hidden>This part runs inside the archive, so it only works in range of the outpost.</p>
 <iframe class="original" src="{{$a.Original}}" title="{{$a.Title}}" sandbox="allow-scripts allow-popups allow-forms allow-modals" allow="fullscreen; autoplay" allowfullscreen></iframe>{{else}}<div class="prose">{{$a.HTML}}</div>{{end}}

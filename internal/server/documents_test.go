@@ -57,11 +57,12 @@ func FuzzParseDocuments(f *testing.F) {
 
 func TestBasics(t *testing.T) {
 	x := start(t)
-	page, home := x.get("/library"), x.get("/")
-	has(t, home, "/library#basics")
+	page, home := x.get("/shelf/basics"), x.get("/")
+	has(t, home, "/shelf/basics")
+	has(t, x.get("/library"), "/shelf/basics")
 	for _, g := range basics {
 		has(t, page, "/docs/"+g.ID)
-		has(t, x.get("/docs/"+g.ID), g.Title, "/library#basics", "More basic skills")
+		has(t, x.get("/docs/"+g.ID), g.Title, "/shelf/basics", "More basic skills")
 		if g.ID != "DEVICE" { // which is about the outpost itself
 			has(t, x.get("/docs/"+g.ID), "not from an official source")
 		}

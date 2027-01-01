@@ -1,12 +1,12 @@
 package server
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
-	"log"
 	"mime/multipart"
 	"net/http"
 	"net/url"
@@ -33,6 +33,7 @@ type arrival struct {
 	Rel   string // where it is in the library
 	URL   string
 	Error string
+	Doc   *library.Doc // with what was read from it
 }
 
 // arrivals remembers the last files that were sent, for the page that follows.
@@ -71,7 +72,7 @@ func (s *Server) filesPage(w http.ResponseWriter, r *http.Request) {
 	came := s.arrivals.get(r.FormValue("done"))
 	for i, a := range came {
 		if d, ok := s.lib.Doc(a.Rel); ok {
-			came[i].URL, came[i].Name = "/library/"+escapePath(d.Path), d.Title
+			came[i].URL, came[i].Name, came[i].Doc = "/library/"+escapePath(d.Path), d.Title, &d
 			if d.Kind == "app" {
 				came[i].URL = "/apps"
 			}
@@ -80,8 +81,12 @@ func (s *Server) filesPage(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	free, known := content.Free(s.opt.LibraryDir)
+	c := s.config()
+	one, all := c.bookLimits()
+	added, used := s.booksAdded()
 	s.render(w, r, 200, "files", "Add files", "library", map[string]any{"In": in, "Cols": cols, "Shelves": shelves,
-		"Came": came, "Free": max(0, free-keepFree), "FreeKnown": known})
+		"Came": came, "Free": max(0, free-keepFree), "FreeKnown": known,
+		"Who": c.Books, "BookSize": one >> 20, "BookRoom": all >> 20, "Added": added, "Used": used, "Members": c.AccountsOnly, "Saved": r.FormValue("saved") != ""})
 }
 
 var (
@@ -137,7 +142,10 @@ func (s *Server) folderFor(collection string) string {
 	if !ok {
 		return "General"
 	}
-	name := strings.Join(strings.Fields(c.Title), " ")
+	return s.folderNamed(strings.Join(strings.Fields(c.Title), " "))
+}
+
+func (s *Server) folderNamed(name string) string {
 	if l := strings.ToLower(name); l == "apps" || l == "kiwix" || l == "maps" {
 		name += " files"
 	}
@@ -153,8 +161,8 @@ func (s *Server) folderFor(collection string) string {
 }
 
 type details struct {
-	title string
-	info  library.SourceInfo
+	title, author string // for a single file
+	info          library.SourceInfo
 }
 
 func (s *Server) filesUpload(w http.ResponseWriter, r *http.Request) {
@@ -193,6 +201,10 @@ func (s *Server) filesUpload(w http.ResponseWriter, r *http.Request) {
 				d.info.Origin = clip(v, 300)
 			case "license":
 				d.info.License = clip(v, 100)
+			case "author":
+				d.author = clip(v, 200)
+			case "books":
+				d.info.Class = library.Books
 			}
 			continue
 		}
@@ -201,7 +213,7 @@ func (s *Server) filesUpload(w http.ResponseWriter, r *http.Request) {
 		}
 		a := arrival{Name: p.FileName()}
 		info := d.info
-		if rel, err := s.takeUpload(p, &info); err != nil {
+		if rel, err := s.takeUpload(p, &info, nil); err != nil {
 			a.Error = err.Error()
 		} else if a.Rel = rel; info.SHA256 != "" {
 			keep[rel] = info
@@ -212,33 +224,16 @@ func (s *Server) filesUpload(w http.ResponseWriter, r *http.Request) {
 		s.message(w, r, 400, "Nothing was added", "Choose a file first.")
 		return
 	}
-	if i, ok := keep[came[0].Rel]; ok && len(came) == 1 { // a title only fits one file
-		i.Title = d.title
+	if i, ok := keep[came[0].Rel]; ok && len(came) == 1 && d.title+d.author != "" { // a title only fits one file
+		i.Title, i.Author = d.title, d.author
 		keep[came[0].Rel] = i
 	}
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		for rel, i := range keep {
-			if err := s.lib.Record(rel, i); err != nil {
-				log.Print("library: ", err)
-			}
-		}
-		if err := s.lib.Rescan(); err != nil {
-			log.Print("library: ", err)
-		}
-		s.idx.refresh()
-		s.books.wake(s.lib)
-	}()
-	select { // a check of a very large file may have to end first
-	case <-done:
-	case <-time.After(10 * time.Second):
-	}
+	s.arrived(keep)
 	http.Redirect(w, r, fmt.Sprintf("/operator/files?done=%d&in=%s", s.arrivals.set(came), d.info.Collection), http.StatusSeeOther)
 }
 
-// takeUpload puts a file in the library as it arrives.
-func (s *Server) takeUpload(p *multipart.Part, info *library.SourceInfo) (string, error) {
+// takeUpload puts a file in the library as it arrives. check can refuse it.
+func (s *Server) takeUpload(p *multipart.Part, info *library.SourceInfo, check func(file string) error) (string, error) {
 	name := plainName(p.FileName(), 150)
 	switch {
 	case name == "":
@@ -253,6 +248,12 @@ func (s *Server) takeUpload(p *multipart.Part, info *library.SourceInfo) (string
 	folder := "Kiwix"
 	if !isZim {
 		folder = s.folderFor(info.Collection)
+		if info.Collection == "" {
+			if folder = library.FolderFor(name); info.Class == library.Books {
+				folder = "Books"
+			}
+			folder = s.folderNamed(folder)
+		}
 	}
 	tmpDir, dir := filepath.Join(s.opt.LibraryDir, ".downloads"), filepath.Join(s.opt.LibraryDir, folder)
 	if isZim {
@@ -282,6 +283,11 @@ func (s *Server) takeUpload(p *multipart.Part, info *library.SourceInfo) (string
 		return "", err
 	}
 	f.Close()
+	if check != nil {
+		if err := check(f.Name()); err != nil {
+			return "", err
+		}
+	}
 	if isZim {
 		z, err := zim.Open(f.Name())
 		if err != nil {
@@ -340,7 +346,7 @@ func (s *Server) fileEdit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_, _, cols := s.arranged(s.hides(r))
-	v := map[string]any{"Doc": d, "Title": d.Title, "Info": d.Info, "Cols": cols}
+	v := map[string]any{"Doc": d, "Title": d.Title, "Info": d.Info, "Cols": cols, "To": "/operator/files/edit"}
 	back := "/library"
 	if c := s.holds(d); c != nil {
 		back = c.URL
@@ -358,7 +364,36 @@ func (s *Server) fileEdit(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, back, http.StatusSeeOther)
 	default:
 		i := d.Info
-		i.Title, i.Origin = clip(r.FormValue("title"), 200), clip(r.FormValue("origin"), 300)
+		i.Origin = clip(r.FormValue("origin"), 300)
+		// Only what differs from the file itself is kept, so that the rest
+		// follows if the file is replaced.
+		title, author, about := d.Found()
+		unless := func(name, same string, most int) string {
+			if v := clip(strings.Join(strings.Fields(r.FormValue(name)), " "), most); v != same {
+				return v
+			}
+			return ""
+		}
+		i.Title, i.Author = unless("title", title, 200), unless("author", author, 200)
+		if r.PostForm.Has("isbn") {
+			n := strings.TrimSpace(r.FormValue("isbn"))
+			if i.ISBN = library.ISBN(n); n != "" && i.ISBN == "" {
+				v["Title"], v["Error"] = cmp.Or(i.Title, title), "This is not a complete ISBN. Look for 10 or 13 digits near the bar code, or leave it empty"
+				s.render(w, r, 400, "editfile", "Edit details", "library", v)
+				return
+			}
+			if i.ISBN == about.ISBN {
+				i.ISBN = ""
+			}
+			i.Series = unless("series", about.Series, 200)
+			if i.Subjects = nil; unless("subjects", strings.Join(about.Subjects, ", "), 1000) != "" {
+				i.Subjects = library.Subjects(strings.Split(r.FormValue("subjects"), ",")...)
+			}
+			i.Class = ""
+			if c := r.FormValue("class"); c == library.Books || c == library.Documents || c == library.Others {
+				i.Class = c
+			}
+		}
 		i.License, i.Retrieved = clip(r.FormValue("license"), 100), strings.TrimSpace(r.FormValue("retrieved"))
 		if in, sent := r.PostForm["in"]; sent {
 			i.Collection = ""

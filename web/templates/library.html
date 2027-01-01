@@ -1,17 +1,15 @@
 {{define "content"}}{{$d := .Data}}<div class="wrap">
 <h1>Library</h1>
-<form action="/search" class="search" role="search"><input type="search" name="q" aria-label="Search the library"><button>Search</button></form>
-<p class="start"><a class="button" href="/community/new">Write a page</a> <a class="button" href="/community/new?collection=1">Start a collection</a>{{if .Duty.Librarian}} <a class="button" href="/operator/files">Add files</a>{{end}}</p>
-<dl class="legend">
+<form action="/search" class="search" role="search"><input type="search" name="q" aria-label="Search the library" placeholder="Title, author, ISBN or any words"><button>Search</button></form>
+<p class="start">{{if .Duty.Librarian}}<a class="button" href="/operator/files">Add files</a> {{else if $d.Books}}<a class="button" href="/books/add">Add a book</a> {{end}}<a class="button" href="/community/new">Write a page</a> <a class="button" href="/community/new?collection=1">Start a collection</a></p>
+{{template "tiles" $d.Tiles}}
+{{if $d.New}}<section id="new-books"><h2>Newest books</h2>{{template "cards" $d.New}}{{if gt $d.AllBooks (len $d.New)}}<p><a href="/shelf/books">All {{$d.AllBooks}} books</a></p>{{end}}</section>{{end}}
+{{if $d.Collections}}<section id="collections"><h2>Collections</h2><p>Things that belong together, gathered by people on this network. You can add pages to most of them.</p><ul class="list">{{range $d.Collections}}{{template "colrow" .}}{{end}}</ul>{{if gt $d.AllCols (len $d.Collections)}}<p><a href="/shelf/collections">All {{$d.AllCols}} collections</a></p>{{end}}</section>{{end}}
+{{if $d.Community}}<section id="community"><h2>Newest pages from people here</h2><ul class="list">{{range $d.Community}}<li class="item"><a href="{{.URL}}"><strong>{{.Title}}</strong></a><p class="meta">{{.Author}}, {{date .Time}} {{template "tag" .Prov}}</p></li>{{end}}</ul>{{if gt $d.AllLoose (len $d.Community)}}<p><a href="/shelf/pages?sort=new">All pages</a></p>{{end}}</section>{{end}}
+{{if $d.Space.Known}}<section id="space"><h2><a href="/space">How full this outpost is</a></h2>{{template "meter" $d.Space}}</section>{{end}}
+<details class="legends"><summary>What the marks mean</summary><dl class="legend">
 <div><dt><span class="tag source">Backup</span></dt><dd>A copy of something published elsewhere, with its source named.</dd></div>
 <div><dt><span class="tag outpost">Outpost</span></dt><dd>Added by this outpost.</dd></div>
-<div><dt><span class="tag community">Community</span></dt><dd>Written by someone on this network. Judge it for yourself.</dd></div>
-</dl>
-<section id="basics"><h2>Basic skills</h2><p>Short lessons for beginners. They come with every outpost.</p><ul class="list">{{range $d.Basics}}<li class="item"><a href="/docs/{{.ID}}"><strong>{{t .Title}}</strong></a><p class="meta">{{t .About}}</p></li>{{end}}</ul></section>
-{{if not .Demo}}<section id="resources"><h2>Outpost resources</h2><ul class="list">{{template "go" args "/resources" "Sheets to print" "How to connect to this outpost, cards to hand out, contacts and more, with QR codes"}}</ul></section>{{end}}
-{{if $d.Collections}}<section id="collections"><h2>Collections</h2><p>Things that belong together, gathered by people on this network. You can add pages to most of them.</p><ul class="list">{{range $d.Collections}}{{template "colrow" .}}{{end}}</ul></section>{{end}}
-{{if $d.Archives}}<section><h2>Archives</h2>{{template "archives" $d.Archives}}</section>{{end}}
-{{range $d.Shelves}}<section id="{{.Name}}"><h2>{{.Name}}</h2>{{template "docs" .Docs}}</section>{{end}}
-<section id="community"><h2>Community pages</h2>
-{{if $d.Community}}<ul class="list">{{range $d.Community}}<li class="item"><a href="{{.URL}}"><strong>{{.Title}}</strong></a><p class="meta">{{.Author}}, {{date .Time}} {{template "tag" .Prov}}</p></li>{{end}}</ul>{{else}}<p>{{if $d.Collections}}All pages are in collections.{{else}}Nobody has written one yet.{{end}}</p>{{end}}</section>
+<div><dt><span class="tag community">Community</span></dt><dd>Written or added by someone on this network. Judge it for yourself.</dd></div>
+</dl></details>
 </div>{{end}}

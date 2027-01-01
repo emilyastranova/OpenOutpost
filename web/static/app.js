@@ -824,9 +824,10 @@
   var up = $("form[data-upload]");
   if (up && window.FormData && window.XMLHttpRequest) up.addEventListener("submit", function (ev) {
     ev.preventDefault();
-    var box = up.querySelector("[data-upload-status]"), line = box.querySelector("p"), bar = box.querySelector("progress"), b = up.querySelector("button.main"), l = up.elements.file.files, sum = 0, awake = null, free = up.getAttribute("data-free");
+    var box = up.querySelector("[data-upload-status]"), line = box.querySelector("p"), bar = box.querySelector("progress"), b = up.querySelector("button.main"), l = up.elements.file.files, sum = 0, awake = null, free = up.getAttribute("data-free"), most = up.getAttribute("data-most");
     Array.prototype.forEach.call(l, function (f) { sum += f.size; });
     box.hidden = false;
+    if (most && sum > Number(most)) { line.textContent = "This file is larger than this outpost takes."; return; }
     if (free && sum > Number(free)) { line.textContent = "There is not enough space at the outpost for that."; return; }
     var x = new XMLHttpRequest(), leave = function (e) { e.preventDefault(); e.returnValue = ""; };
     function end(t) { window.removeEventListener("beforeunload", leave); if (awake) awake.release().catch(function () {}); if (t) { line.textContent = t; b.disabled = false; } }
@@ -920,7 +921,7 @@
         // no page without its scripts.
         return Promise.all(more.map(function (u) {
           // Pictures never change under the same address, so one copy will do.
-          return cache.match(u).then(function (hit) { return hit && u.indexOf("/images/") === 0 ? hit : cache.add(u).then(function () { return cache.match(u); }); })
+          return cache.match(u).then(function (hit) { return hit && /^\/(images|cover)\//.test(u) ? hit : cache.add(u).then(function () { return cache.match(u); }); })
             .then(function (x) { return x ? x.clone().blob() : null; }).then(function (b) { return b ? b.size : 0; }).catch(function () { return 0; });
         })).then(function (sizes) { return cache.put(url, r).then(function () { return sizes; }); }).then(function (sizes) {
           return { title: h ? h.textContent : url, bytes: sizes.reduce(function (a, b) { return a + b; }, html.length), more: more };
@@ -1018,13 +1019,20 @@
       whole = true; l = l.concat("/library", "/menu", "/carry", "/carry/read", "/carry/genuine", "/write", "/community/new", "/community/new?collection=1", (doc.body.getAttribute("data-keep") || "").split(" ").filter(Boolean));
       each(".top nav a,footer nav a", function (a) { var u = a.pathname + a.search; if (a.origin === location.origin && !/^\/(operator|account|kit)/.test(u) && l.indexOf(u) < 0) l.push(u); });
     }
-    return l.reduce(function (p, u) {
+    function one(p, u) {
       return p.then(function () { return savePage(cache, u); }).then(function (s) {
         var menu = load("menu", {}), old = menu[u] || [], used = {}, idx = savedList(); menu[u] = s.more; keep("menu", menu);
         [menu, idx].forEach(function (o) { Object.keys(o).forEach(function (k) { (o === menu ? o[k] : o[k].more || []).forEach(function (m) { used[m] = 1; }); }); });
         return Promise.all(old.filter(function (m) { return !used[m]; }).map(function (m) { return cache["delete"](m); }));
       }).catch(function () {});
-    }, Promise.resolve()).then(function () { if (whole) keep("menued", Date.now()); return shelve(true); }).catch(function () {}); // or else again in a while
+    }
+    return l.reduce(one, Promise.resolve()).then(function () {
+      // The first page of each kind of thing in the library.
+      return whole ? cache.match("/library").then(function (r) { return r ? r.text() : ""; }).then(function (t) {
+        var d = new DOMParser().parseFromString(t, "text/html");
+        return Array.prototype.map.call(d.querySelectorAll("a[data-shelf]"), function (a) { return a.getAttribute("href"); }).reduce(one, Promise.resolve());
+      }) : null;
+    }).then(function () { if (whole) keep("menued", Date.now()); return shelve(true); }).catch(function () {}); // or else again in a while
   }
   // shelve puts what someone carries among the saved pages. It runs when there
   // is something new, and when a list it adds to was fetched again.
@@ -1273,12 +1281,14 @@
     others();
     var el = function (tag, text, props) { var e = doc.createElement(tag); if (text) e.textContent = text; for (var k in props || {}) e[k] = props[k]; return e; };
     var size = function (n) { return n < 1e6 ? Math.max(1, Math.round(n / 1000)) + " KB" : (n / 1e6).toFixed(1) + " MB"; };
-    // The saved copy of the library knows the names of archives and shelves.
-    var shelf = store.match("/library").then(function (r) { return r ? r.text() : ""; }).then(function (t) {
-      var names = {}, d = new DOMParser().parseFromString(t, "text/html");
-      Array.prototype.forEach.call(d.querySelectorAll("main section"), function (s) {
-        var h = s.querySelector("h2");
-        Array.prototype.forEach.call(s.querySelectorAll(".item>a[href]"), function (a) { var u = a.getAttribute("href"); names[u] = /^\/read\//.test(u) ? a.textContent : h ? h.textContent : ""; });
+    // The saved pages of the library know the names of what is in them.
+    var shelf = store.cache("saved").then(function (c) { return c.keys(); }).then(function (l) {
+      return Promise.all(l.filter(function (k) { return /^\/(library|shelf\/[\w-]+)$/.test(new URL(k.url).pathname); }).map(function (k) { return store.match(k).then(function (r) { return r.text(); }); }));
+    }).then(function (pages) {
+      var names = {};
+      pages.forEach(function (t) {
+        var d = new DOMParser().parseFromString(t, "text/html"), h = d.querySelector("h1");
+        Array.prototype.forEach.call(d.querySelectorAll("main .item>a[href]"), function (a) { var u = a.getAttribute("href"), s = a.querySelector("strong"); if (!names[u] || names[u] === "Library") names[u] = /^\/read\//.test(u) ? (s || a).textContent : h ? h.textContent : ""; });
       });
       each(".top nav a", function (a) { var u = a.getAttribute("href"); if (!names[u]) names[u] = a.textContent; });
       return names;

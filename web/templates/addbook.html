@@ -1,0 +1,11 @@
+{{define "content"}}{{$d := .Data}}<div class="wrap read"><p class="crumb"><a href="/library">Library</a></p><h1>Add a book</h1>
+{{if $d.Waits}}<p class="notice" role="status">The book arrived. It shows up in the library once the check of another file has finished.</p>{{end}}
+<p>You can add e-books that end in <strong>.epub</strong>, up to {{size $d.Most}} each. Everyone here can read and download them, and they are marked as from the community.</p>
+<p>Only add books that you may share, such as your own, or ones that are free to copy. Books that a shop has locked do not work.</p>
+<form method="post" action="/books/add" enctype="multipart/form-data" class="form" data-upload data-most="{{$d.Most}}">
+{{if .User}}<p class="as">Adding as <strong>@{{.User.Username}}</strong></p>{{else if not .OnDuty}}<label>Your name <span class="hint">optional</span><input name="author" maxlength="60" autocomplete="nickname" data-remember="author"></label><p class="hint">Without an account, only a librarian can remove the book again. <a href="/account?back=/books/add">Sign in or make one</a></p>{{end}}
+{{if $d.Cols}}<label>Collection<select name="in"><option value="">None</option>{{range $d.Cols}}<option value="{{.Root}}"{{if eq .Root $d.In}} selected{{end}}>{{.Title}}</option>{{end}}</select></label>{{end}}
+<label>License <span class="hint">if you know it</span><input name="license" maxlength="100"></label>
+<label>E-book<input type="file" name="file" accept=".epub,application/epub+zip" required></label>
+<button class="main">Add to the library</button><div data-upload-status hidden><p role="status"></p><progress max="100" value="0"></progress></div>
+<p class="hint">Keep this page open until the book has arrived.</p></form></div>{{end}}
