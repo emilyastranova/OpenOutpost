@@ -141,7 +141,8 @@
       $("[data-entry]").hidden = true; $("[data-receipt]").hidden = false; window.scrollTo(0, 0);
     });
   }
-  // How this device signed in last time.
+  // How this device signed in last time: "key", "password", or "broken" if it
+  // could not use a passkey.
   function way(w) {
     try { if (w) localStorage.setItem("signs-in-with", w); return localStorage.getItem("signs-in-with"); } catch (e) { return null; }
   }
@@ -160,15 +161,21 @@
       go(form).catch(function (e) {
         if (!e.device || e.left || e.name === "InvalidStateError") { failed(e); return; }
         show(false);
-        say(go === join ? "No passkey was made, so choose a password instead. You can add a passkey later." : "No passkey was used. Sign in with your username and password instead.");
+        // Above the password, or the keyboard of a phone would cover it.
+        status.className = "notice"; pass.parentNode.insertBefore(status, pass);
+        // Saying no, or having no passkey, is different from a device that cannot.
+        if (e.name !== "NotAllowedError") {
+          way("broken");
+          say("Passkeys do not work on this device right now. The problem is in the device or its password app, not in this outpost. " + (go === join ? "Choose a password instead." : "Sign in with your username and password instead."));
+        } else say(go === join ? "No passkey was made, so choose a password instead. You can add a passkey later." : "No passkey was used. Sign in with your username and password instead.");
         var to = form.elements.password; if (go === enter && !form.elements.username.value) to = form.elements.username;
         to.focus();
       });
     }
     other.addEventListener("click", function () { touched = true; leave(); out = status; say(""); show(!first); });
     key.querySelector("button").addEventListener("click", start);
-    form.addEventListener("submit", function (ev) { if (first) { ev.preventDefault(); start(); } else way("password"); });
-    show(!form.hasAttribute("data-password-first") && !(go === enter && way() === "password"));
+    form.addEventListener("submit", function (ev) { if (first) { ev.preventDefault(); start(); } else if (way() !== "broken") way("password"); });
+    show(!form.hasAttribute("data-password-first") && way() !== "broken" && !(go === enter && way() === "password"));
     // Without a screen lock or a security key, a password is the way in.
     if (PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable) PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().then(function (ok) { if (!ok && !touched) show(false); }).catch(function () {});
   });
